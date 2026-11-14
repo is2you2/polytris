@@ -1,0 +1,217 @@
+import { createServer } from 'node:http';
+import { createReadStream } from 'node:fs';
+import { realpath, stat } from 'node:fs/promises';
+import { resolve, sep, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer, WebSocket } from 'ws';
+import { discoverAddresses, networkInfo, invitationUrls } from './network.js';
+import { createRooms, roomSnapshot, tokenMatches, validateSignal, ProtocolError, requireValue } from './rooms.js';
+
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.map': 'application/json' };
+function json(res, status, data) {
+ if (res.destroyed) return;
+ res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+ res.end(JSON.stringify(data));
+}
+async function body(req) {
+ requireValue(req.headers['content-type']?.split(';')[0].trim() === 'application/json', 'INVALID_CONTENT_TYPE', 'Use application/json.', 415);
+ const chunks = await new Promise((resolve, reject) => {
+  let size = 0;
+  const chunks = [];
+  req.on('data', chunk => {
+   size += chunk.length;
+   if (size > 4096) { reject(new ProtocolError('BODY_TOO_LARGE', 'Request body is too large.', 413)); return; }
+   chunks.push(chunk);
+  });
+  req.on('end', () => resolve(chunks));
+  req.on('error', reject);
+  req.on('aborted', () => reject(new ProtocolError('REQUEST_ABORTED', 'Request aborted.')));
+ });
+ try {
+  const value = JSON.parse(Buffer.concat(chunks).toString());
+  requireValue(value && typeof value === 'object' && !Array.isArray(value), 'INVALID_JSON', 'Expected a JSON object.');
+  return value;
+ } catch (error) { if (error instanceof ProtocolError) throw error; throw new ProtocolError('INVALID_JSON', 'Invalid JSON.'); }
+}
+
+export function createPolytrisServer({ addresses = discoverAddresses(), clientPort, staticDir = fileURLToPath(new URL('./build', import.meta.url)), heartbeatMs = 15_000, joinTimeoutMs = 5_000, pendingRoomMs = 60_000, maxRooms = 64 } = {}) {
+ const rooms = createRooms({ maxRooms, pendingRoomMs });
+ const peers = new Set();
+ let port = 0, timer, stopping = false;
+ const network = () => networkInfo(addresses, port, clientPort ?? port);
+ const publicRoom = room => ({ ...roomSnapshot(room), joinUrls: invitationUrls(network(), room.id) });
+ function originAllowed(origin) {
+  if (!origin) return true; // Native clients and same-process Electron integrations.
+  const info = network();
+  return [info.local.origin, info.local.clientOrigin, ...info.addresses.flatMap(a => [a.origin, a.clientOrigin]), ...['127.0.0.1', '[::1]'].flatMap(host => [`http://${host}:${port}`, `http://${host}:${clientPort ?? port}`])].includes(origin);
+ }
+ function send(peer, message) {
+  if (!peer || peer.ws.readyState !== WebSocket.OPEN) return;
+  if (peer.ws.bufferedAmount > 1_048_576) { peer.ws.terminate(); return; }
+  peer.ws.send(JSON.stringify(message));
+ }
+ function roomPeers(room) { return [room.host, ...room.slots.map(s => s.peer)].filter(Boolean); }
+ function broadcast(room, message) { for (const peer of roomPeers(room)) send(peer, message); }
+ function closeRoom(room, reason) {
+  rooms.remove(room);
+  for (const peer of roomPeers(room)) {
+   peer.room = null;
+   send(peer, { type: 'room-closed', roomId: room.id, reason });
+   peer.ws.close(1000, reason);
+  }
+  room.host = null;
+  for (const slot of room.slots) slot.peer = null;
+ }
+ function detach(peer) {
+  clearTimeout(peer.joinTimer);
+  peers.delete(peer);
+  const room = peer.room;
+  if (!room) return;
+  peer.room = null;
+  if (room.host === peer) { closeRoom(room, 'host-disconnected'); return; }
+  const slot = room.slots.find(s => s.peer === peer);
+  if (!slot) return;
+  slot.peer = null;
+  // The host must release held buttons and close the old RTCPeerConnection for this generation.
+  send(room.host, { type: 'peer-left', roomId: room.id, playerId: slot.playerId, generation: slot.generation, releaseAll: true });
+  broadcast(room, { type: 'room-state', room: publicRoom(room) });
+ }
+ function handle(peer, message) {
+  requireValue(message && typeof message === 'object' && !Array.isArray(message), 'INVALID_MESSAGE', 'Expected a JSON object.');
+  if (message.type === 'join') {
+   requireValue(!peer.room, 'ALREADY_JOINED', 'This connection already joined a room.');
+   requireValue(typeof message.roomId === 'string' && /^[a-f0-9]{12}$/.test(message.roomId), 'INVALID_ROOM_ID', 'Invalid room ID.');
+   rooms.prune();
+   const room = rooms.get(message.roomId);
+   requireValue(message.role === 'host' || message.role === 'participant', 'INVALID_ROLE', 'Invalid role.');
+   if (message.role === 'host') {
+    requireValue(tokenMatches(room.hostToken, message.hostToken), 'INVALID_HOST_TOKEN', 'Invalid host token.', 403);
+    requireValue(!room.host, 'HOST_CONNECTED', 'The host is already connected.', 409);
+    room.host = peer; peer.playerId = 0; peer.generation = 0;
+   } else {
+    requireValue(room.host, 'HOST_NOT_READY', 'The host must join first.', 409);
+    const slot = room.slots.find(s => !s.peer);
+    requireValue(slot, 'ROOM_FULL', 'No controller slot is available.', 409);
+    slot.peer = peer; slot.generation++; peer.playerId = slot.playerId; peer.generation = slot.generation;
+   }
+   peer.room = room; peer.role = message.role;
+   clearTimeout(peer.joinTimer);
+   send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room) });
+   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', roomId: room.id, playerId: peer.playerId, generation: peer.generation });
+   broadcast(room, { type: 'room-state', room: publicRoom(room) });
+   return;
+  }
+  requireValue(peer.room, 'NOT_JOINED', 'Join a room first.');
+  const room = peer.room;
+  if (message.type === 'signal') {
+   const signal = validateSignal(message.signal, peer.role);
+   let destination;
+   if (peer.role === 'host') {
+    const slot = room.slots.find(s => s.playerId === message.to);
+    requireValue(slot?.peer, 'PEER_NOT_CONNECTED', 'The controller slot is empty.', 409);
+    requireValue(message.generation === slot.generation, 'STALE_GENERATION', 'The controller slot has been replaced.', 409);
+    destination = slot.peer;
+   } else {
+    requireValue(message.to === undefined || message.to === 0, 'INVALID_TARGET', 'Participants can signal only the host.', 403);
+    destination = room.host;
+   }
+   send(destination, { type: 'signal', roomId: room.id, from: peer.playerId, to: destination.playerId, generation: peer.role === 'host' ? destination.generation : peer.generation, signal });
+   return;
+  }
+  if (message.type === 'chat') {
+   requireValue(typeof message.text === 'string' && message.text.trim().length > 0 && message.text.length <= 1000, 'INVALID_CHAT', 'Chat must contain 1–1000 characters.');
+   const now = Date.now();
+   peer.chatTimes = peer.chatTimes.filter(t => now - t < 10_000);
+   requireValue(peer.chatTimes.length < 5, 'CHAT_RATE_LIMIT', 'Too many chat messages.', 429);
+   peer.chatTimes.push(now);
+   broadcast(room, { type: 'chat', roomId: room.id, from: peer.playerId, generation: peer.generation, text: message.text.trim(), timestamp: new Date(now).toISOString() });
+   return;
+  }
+  if (message.type === 'leave') { detach(peer); send(peer, { type: 'left' }); peer.ws.close(1000, 'left-room'); return; }
+  throw new ProtocolError('UNKNOWN_MESSAGE', 'Unknown message type.');
+ }
+ const http = createServer(async (req, res) => {
+  try {
+   requireValue(originAllowed(req.headers.origin), 'ORIGIN_NOT_ALLOWED', 'Origin is not allowed.', 403);
+   if (req.headers.origin) { res.setHeader('Access-Control-Allow-Origin', req.headers.origin); res.setHeader('Vary', 'Origin'); }
+   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); res.end(); return; }
+   const url = new URL(req.url, 'http://localhost');
+   if (req.method === 'GET' && url.pathname === '/api/health') { json(res, 200, { ok: true }); return; }
+   if (req.method === 'GET' && url.pathname === '/api/network') { json(res, 200, network()); return; }
+   if (req.method === 'POST' && url.pathname === '/api/rooms') {
+    rooms.prune(); const room = rooms.create(await body(req)); json(res, 201, { ...publicRoom(room), hostToken: room.hostToken }); return;
+   }
+   const roomPath = /^\/api\/rooms\/([a-f0-9]{12})$/.exec(url.pathname);
+   if (req.method === 'GET' && roomPath) { rooms.prune(); json(res, 200, publicRoom(rooms.get(roomPath[1]))); return; }
+   if (url.pathname.startsWith('/api/') || url.pathname === '/ws') { json(res, 404, { error: 'NOT_FOUND' }); return; }
+   requireValue(req.method === 'GET' || req.method === 'HEAD', 'METHOD_NOT_ALLOWED', 'Method not allowed.', 405);
+   let root;
+   try { root = await realpath(staticDir); } catch {
+    if (url.pathname === '/') { json(res, 200, { message: 'Development API server. Run npm run dev for the client. Static files will be served from server/build when present.', network: network() }); return; }
+    throw new ProtocolError('NOT_FOUND', 'Static build is not present.', 404);
+   }
+   let path;
+   try { path = decodeURIComponent(url.pathname); } catch { throw new ProtocolError('INVALID_PATH', 'Invalid path.'); }
+   requireValue(!path.includes('\0') && !path.includes('\\'), 'INVALID_PATH', 'Invalid path.');
+   const requested = resolve(root, `.${path === '/' ? '/index.html' : path}`);
+   requireValue(requested.startsWith(`${root}${sep}`), 'NOT_FOUND', 'Not found.', 404);
+   let file, info;
+   try { file = await realpath(requested); info = await stat(file); } catch { throw new ProtocolError('NOT_FOUND', 'Not found.', 404); }
+   requireValue(file.startsWith(`${root}${sep}`) && info.isFile(), 'NOT_FOUND', 'Not found.', 404);
+   res.writeHead(200, { 'Content-Type': mime[extname(file)] ?? 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': path.startsWith('/_app/immutable/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+   if (req.method === 'HEAD') res.end(); else createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  } catch (error) { json(res, error instanceof ProtocolError ? error.status : 500, { error: error instanceof ProtocolError ? error.code : 'INTERNAL_ERROR', message: error instanceof ProtocolError ? error.message : 'Internal server error.' }); }
+ });
+ http.requestTimeout = 10_000;
+ const ws = new WebSocketServer({ noServer: true, maxPayload: 65_536, perMessageDeflate: false });
+ http.on('upgrade', (req, socket, head) => {
+  let path;
+  try { path = new URL(req.url, 'http://localhost').pathname; } catch { socket.destroy(); return; }
+  if (stopping || path !== '/ws' || !originAllowed(req.headers.origin) || peers.size >= 256) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+  ws.handleUpgrade(req, socket, head, client => ws.emit('connection', client));
+ });
+ ws.on('connection', socket => {
+  const peer = { ws: socket, room: null, alive: true, chatTimes: [], windowAt: Date.now(), messages: 0 };
+  peers.add(peer);
+  peer.joinTimer = setTimeout(() => { socket.close(1008, 'join-timeout'); socket.terminate(); }, joinTimeoutMs);
+  peer.joinTimer.unref();
+  socket.on('pong', () => { peer.alive = true; });
+  socket.on('close', () => detach(peer));
+  socket.on('error', () => { detach(peer); socket.terminate(); });
+  socket.on('message', (raw, binary) => {
+   try {
+    requireValue(!binary, 'INVALID_MESSAGE', 'Use JSON text messages.');
+    const now = Date.now();
+    if (now - peer.windowAt >= 1000) { peer.windowAt = now; peer.messages = 0; }
+    requireValue(++peer.messages <= 240, 'RATE_LIMIT', 'Too many messages.', 429);
+    let message;
+    try { message = JSON.parse(raw.toString()); } catch { throw new ProtocolError('INVALID_JSON', 'Invalid JSON.'); }
+    handle(peer, message);
+   } catch (error) {
+    send(peer, { type: 'error', code: error instanceof ProtocolError ? error.code : 'INTERNAL_ERROR', message: error instanceof ProtocolError ? error.message : 'Internal server error.' });
+    if (!(error instanceof ProtocolError) || error.code === 'RATE_LIMIT') socket.close(1008, 'protocol-error');
+   }
+  });
+ });
+ return {
+  http, ws,
+  network,
+  async start({ port: requestedPort = 8101, host = '0.0.0.0' } = {}) {
+   await new Promise((resolve, reject) => { http.once('error', reject); http.listen(requestedPort, host, () => { http.off('error', reject); resolve(); }); });
+   port = http.address().port;
+   timer = setInterval(() => {
+    rooms.prune();
+    for (const peer of peers) { if (!peer.alive) { detach(peer); peer.ws.terminate(); } else { peer.alive = false; peer.ws.ping(); } }
+   }, heartbeatMs);
+   timer.unref();
+   return network();
+  },
+  async stop() {
+   stopping = true; clearInterval(timer);
+   for (const room of [...rooms.values()]) closeRoom(room, 'server-stopping');
+   for (const peer of peers) { clearTimeout(peer.joinTimer); peer.ws.terminate(); }
+   await new Promise(resolve => ws.close(resolve));
+   if (http.listening) await new Promise(resolve => { http.close(resolve); http.closeIdleConnections(); });
+  }
+ };
+}

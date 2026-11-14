@@ -6,7 +6,8 @@ Steam 배포를 목표로 하는 Electron 게임이며, Svelte 클라이언트�
 
 - `src/lib/components`: 게임 화면 컴포넌트
 - `src/lib/services/*.svelte.ts`: 화면 상태와 설정
-- `npm run dev`: 개발 실행
+- `npm run dev`: Svelte 개발 클라이언트 (8100)
+- `npm run dev:server`: LAN API·WebSocket 서버 (8101)
 - `npm run check`: 타입 및 Svelte 검사
 - `npm test`: 게임 규칙 테스트 (Node.js 22.8 이상)
 - `npm run build`: `build/`에 정적 클라이언트 생성
@@ -44,3 +45,6 @@ Esc로도 일시정지할 수 있습니다. 화면 컨트롤러는 방향키와 
 
 
 게임 화면은 HUD와 게임 메뉴까지 Canvas 2D 하나로 그리고, 가상 입력기는 별도 DOM 레이어로 구성합니다. 멀티 모드에서 플레이어 수를 지정하면 호스트가 해당 수만큼 Canvas를 준비하고 참가자 화면은 숨겨서 렌더링합니다. 현재 멀티는 연결 준비 화면이며, 실제 WebRTC 시그널링과 협동·대전 규칙은 후속 구현 대상입니다. 구현 경계와 연결 순서는 [리모트 플레이 설계](docs/remote-play.md)를 참고하세요.
+
+
+LAN 서버는 `server/index.js`에서 실행하며, Vite가 `/api`와 `/ws`를 프록시합니다. 내부망 주소 목록, 방 생성·슬롯 배정, 호스트↔참가자 시그널링, 방 채팅과 연결 해제를 제공합니다. API와 메시지 규격은 [서버 개발 문서](server/README.md)를 참고하세요. 클라이언트의 실제 WebRTC 연결과 채팅·QR 화면은 아직 연결하지 않았습니다.

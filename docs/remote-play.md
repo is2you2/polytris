@@ -11,7 +11,7 @@
 - `InputController.svelte`는 `send(ControllerMessage)` 콜백만 요구한다. 방향키·A/B/C·START에 대해 `{ type: 'press' | 'release', source, button }` 또는 `{ type: 'releaseAll' }`을 전달한다. Canvas 좌표·게임 상태·호스트 여부에 의존하지 않는다. 호스트는 콜백을 공통 입력 처리기에 연결하고, 참가자는 콜백을 DataChannel 송신에 연결한다. 수신 영상은 video로 표시하고 그 위에 동일한 입력기를 배치한다.
 - `controller-input.ts`의 호스트 어댑터가 논리 버튼을 게임 동작이나 메뉴 동작으로 해석한다. 참가자는 일시정지 상태 등을 추측하거나 게임 로직을 실행할 필요가 없다. Canvas에서 모바일 패드를 다시 그리거나 패드의 화면 좌표를 전송하지 않는다.
 - `capture(playerId, fps=30)`는 해당 Canvas의 MediaStream을 지연 생성하고 캐시한다. 종료 시 비디오 트랙을 stop하고 숨긴 Canvas도 제거한다. 여러 peer가 같은 트랙을 공유하면 peer 종료 시 host 소유 트랙을 임의로 stop하지 않는다.
-- 멀티 모드에서 2~4인 선택과 인원별 Canvas 생성은 구현되어 있다. 현재는 모두 연결 준비 화면을 그린다. 시그널 서버, 원격 참가 페이지, RTCPeerConnection, 대전/협동 규칙은 아직 구현되지 않았다. 여러 싱글 보드를 협동이라고 취급하지 않는다.
+- 멀티 모드에서 2~4인 선택과 인원별 Canvas 생성은 구현되어 있다. 현재는 모두 연결 준비 화면을 그린다. `server/`에 LAN 주소 탐색·방/슬롯 배정·호스트 전용 시그널 릴레이·채팅·끊김 확인 서버가 구현되어 있다. 클라이언트 연결, 원격 참가 페이지, RTCPeerConnection, 대전/협동 규칙은 아직 구현되지 않았다. 서버 API와 메시지 규격은 [서버 개발 문서](../server/README.md)를 참고한다. 여러 싱글 보드를 협동이라고 취급하지 않는다.
 
 ## 다음 단계의 연결 순서
 
