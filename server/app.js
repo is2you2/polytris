@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
@@ -103,6 +104,15 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
   }
   requireValue(peer.room, 'NOT_JOINED', 'Join a room first.');
   const room = peer.room;
+  if (message.type === 'start') {
+   requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can start a match.', 403);
+   requireValue(!room.match, 'MATCH_ALREADY_STARTED', 'This match has already started.', 409);
+   requireValue(room.slots.every(slot => slot.peer), 'MATCH_NOT_READY', 'All controller slots must be connected.', 409);
+   room.match = { id: randomBytes(8).toString('hex'), seed: randomBytes(4).readUInt32LE(), sequenceVersion: 1, startedAt: new Date().toISOString() };
+   broadcast(room, { type: 'match-start', roomId: room.id, match: room.match });
+   broadcast(room, { type: 'room-state', room: publicRoom(room) });
+   return;
+  }
   if (message.type === 'signal') {
    const signal = validateSignal(message.signal, peer.role);
    let destination;

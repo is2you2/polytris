@@ -98,3 +98,12 @@ test('server/build hosting supports invitations and immutable assets without exp
  const asset=await fetch(`${f.base}/_app/immutable/entry.js`);assert.match(asset.headers.get('cache-control'),/immutable/);assert.match(asset.headers.get('content-type'),/javascript/);
  assert.equal((await f.request('/escape.txt')).status,404);assert.equal((await f.request('/%2e%2e/private.txt')).status,404);assert.equal((await f.request('/api/unknown')).status,404);
 });
+
+test('only the host starts a full room; match seed is shared and retained for replacement slots',async t=>{
+ const f=await fixture(t),r=await room(f,2),h=await host(t,f,r);
+ h.send({type:'start'});assert.equal((await h.next('error')).code,'MATCH_NOT_READY');
+ const p=await participant(t,f,r);p.send({type:'start'});assert.equal((await p.next('error')).code,'HOST_ONLY');
+ h.send({type:'start'});const start=await h.next('match-start'),remote=await p.next('match-start');assert.deepEqual(start.match,remote.match);assert.ok(Number.isInteger(start.match.seed));assert.equal(start.match.sequenceVersion,1);
+ h.send({type:'start'});assert.equal((await h.next('error')).code,'MATCH_ALREADY_STARTED');
+ p.socket.close();await p.closed;await h.next('peer-left');const replacement=await participant(t,f,r);assert.deepEqual(replacement.joined.room.match,start.match);
+});

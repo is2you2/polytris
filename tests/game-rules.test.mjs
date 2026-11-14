@@ -53,10 +53,10 @@ test('grounded movements cannot reset the lock delay indefinitely',()=>{
 });
 test('multiple rows clear together, combo increases, empty placements break it',()=>{
  let s=act(almostClear(stateWith()),'drop',random);
- assert.equal(s.lines,2);assert.equal(s.combo,1);assert.equal(s.lastClear,2);assert.ok(s.board.every(r=>r.every(c=>!c)));
+ assert.equal(s.lines,2);assert.equal(s.combo,2);assert.equal(s.lastClear,2);assert.ok(s.board.every(r=>r.every(c=>!c)));
  const before=s.score;s=act(almostClear(s),'drop',random);
- assert.equal(s.lines,4);assert.equal(s.combo,2);assert.equal(s.bestCombo,2);assert.equal(s.score-before,536);
- s=act({...s,active:square},'drop',random);assert.equal(s.combo,0);assert.equal(s.bestCombo,2);
+ assert.equal(s.lines,4);assert.equal(s.combo,4);assert.equal(s.bestCombo,4);assert.equal(s.score-before,636);
+ s=act({...s,active:square},'drop',random);assert.equal(s.combo,0);assert.equal(s.bestCombo,4);
 });
 test('cleared rows compact remaining cells down without mutating the source',()=>{
  const b=emptyBoard();b[19]=Array(10).fill('mint');b[18][3]='blue';
@@ -75,8 +75,8 @@ test('paused and ended games ignore actions and time',()=>{
  for(const status of ['paused','over']) { const s={...stateWith(),status};assert.equal(act(s,'drop',random),s);assert.equal(advance(s,10000,random),s); }
 });
 test('difficulty grows complexity while retaining majority four-cell blocks',()=>{
- assert.deepEqual(difficulty(0),{level:1,maxCells:4,complexChance:0,remaining:10});
- assert.equal(difficulty(10).maxCells,5);assert.equal(difficulty(20).maxCells,6);assert.equal(difficulty(100).maxCells,8);
+ assert.deepEqual(difficulty(0),{level:1,maxCells:4,complexChance:0,remaining:5,experience:0,progress:0});
+ assert.equal(difficulty(5).maxCells,5);assert.equal(difficulty(10).maxCells,6);assert.equal(difficulty(100).maxCells,8);
  assert.ok(difficulty(1000).complexChance<.5);
  let s={...stateWith(),lines:40};s=act(s,'drop',()=>0);assert.equal(s.next.at(-1).cells.length,8);
  s=act({...s,board:emptyBoard()},'drop',()=>.99);assert.equal(s.next.at(-1).cells.length,4);

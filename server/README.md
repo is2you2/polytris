@@ -88,6 +88,14 @@ QR에는 `joinUrls` 중 선택한 URL만 넣습니다. 호스트 권한 값은 �
 
 ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJSON() }` 형식으로 보냅니다. ICE 수집 종료는 `candidate: null`입니다. 호스트가 ICE를 보낼 때도 대상 슬롯과 generation을 지정합니다. 서버는 실제 WS에 배정된 `from`과 generation을 붙여 수신자에게 전달합니다. 참가자는 다른 참가자에게 시그널을 보낼 수 없습니다. 호스트가 offer를 만들고 참가자가 answer를 반환하는 순서입니다.
 
+호스트가 모든 컨트롤러 연결 및 WebRTC 준비를 확인한 다음 `{ "type": "start" }`를 보내면 서버가 공통 시드를 한 번 발급하고 방 전체에 다음을 보냅니다. 호스트 외의 요청과 중복 시작, 빈 슬롯이 있는 시작은 거부합니다.
+
+```json
+{ "type": "match-start", "roomId": "abcdef123456", "match": { "id": "경기 ID", "seed": 123456789, "sequenceVersion": 1, "startedAt": "ISO 시각" } }
+```
+
+공개 방 상태와 `joined.room`에도 `match`가 포함됩니다 (시작 전에는 null). 참가자가 교체되어도 같은 시드와 경기 ID를 유지합니다. 클라이언트의 실제 경기 시작 연결은 후속 구현 대상입니다. 대전의 기본 순서는 [게임 진행 규칙](../docs/gameplay.md)을 따릅니다.
+
 시그널링 후에도 WS는 유지합니다:
 
 ```json
