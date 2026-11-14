@@ -5,7 +5,7 @@ import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 export type CanvasView = {
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
- playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; reducedMotion?:boolean; time?:number; endAge?:number;
+ playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
 };
 const palette:Record<string,string>={mint:'#ffe2a4',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb',garbage:'#ec647e'};
 const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
@@ -42,7 +42,7 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
- const s=view.state;const l=arenaLayout(width,height,s.status);
+ const s=view.state;const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection);
  partyBackdrop(ctx,width,height,view.time??0,Boolean(view.reducedMotion));
  label(ctx,view.mode==='single'?'SOLO PARTY':view.mode==='coop'?'CHAOS TOGETHER':'GIFT EXCHANGE',l.compact?14:32,25);
  if(!l.compact)text(ctx,view.mode==='single'?'싱글 플레이':view.mode==='coop'?'협동 플레이':'대전',l.compact?76:110,18,l.compact?17:22);
@@ -88,6 +88,22 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
   ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);
   if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);
   box(ctx,l.menu,'#34233f','#ac7f9f',14);
+  if(selection){
+   label(ctx,'THE MOST RIDICULOUS BLOCK',l.menu.x+22,l.menu.y+18);
+   text(ctx,'오늘의 황당한 블록은?',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
+   text(ctx,`${s.score.toLocaleString()}점 · 최대 ${s.collection.maxCells}칸 중 한 조각을 골라주세요.`,l.menu.x+22,l.menu.y+75,10,'#cfb4d4');
+   for(const t of l.targets){
+    if(t.command==='pick-shape'){
+     const selected=t.selectionIndex===selection.selected;
+     box(ctx,t,selected?'#654267':'#291e37',selected?'#ffe2a4':'#775c80',8);
+     const shape=s.collection.shapes[t.selectionIndex!];preview(ctx,shape,{x:t.x+7,y:t.y+6,width:t.width-14,height:t.height-22});
+     text(ctx,`${shape.cells.length}칸${selected?' · 선택':''}`,t.x+t.width/2,t.y+t.height-13,9,selected?'#ffe2a4':'#b69cbd','center');
+    }else button(ctx,t,t.command==='confirm-shape');
+   }
+   const previous=l.targets.find(t=>t.command==='previous-shapes')!;
+   text(ctx,`${selection.selected+1} / ${selection.count} · 방향키로 선택`,l.menu.x+l.menu.width/2,previous.y+8,9,'#bfa3c7','center');
+   return l;
+  }
   label(ctx,s.status==='over'?'THAT WAS A PARTY!':'TAKE A LITTLE BREAK',l.menu.x+22,l.menu.y+20);text(ctx,s.status==='over'?'이건 좀 황당했죠?':'잠깐, 숨 고르기.',l.menu.x+22,l.menu.y+42,21,'#ffe2a4','left',800);
   if(s.status==='over'){text(ctx,`${s.score.toLocaleString()} 점`,l.menu.x+22,l.menu.y+82,27,'#ffa9c9');text(ctx,`${s.lines}줄 · 가장 신났던 ${s.bestCombo}줄 콤보`,l.menu.x+22,l.menu.y+122,11,'#c6acce');}
   l.targets.forEach((t,i)=>button(ctx,t,i===view.menuIndex));

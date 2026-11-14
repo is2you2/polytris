@@ -9,6 +9,11 @@ export type InputMessage =
  | { type:'confirm' };
 export type GamePort = {
  readonly state: GameState;
+ readonly selectionPending?:boolean;
+ readonly selectedBlockIndex?:number;
+ moveSelection?(direction:number):void;
+ selectBlock?(index:number):void;
+ confirmSelection?():void;
  act(action:Action):void;
  togglePause():void;
  pause():void;
@@ -24,10 +29,16 @@ export function createCanvasInput(game: GamePort, exit:()=>void) {
  }
  function command(command:CanvasCommand) {
   held.clear();
+  if(game.selectionPending){
+   if(command==='confirm-shape')game.confirmSelection?.();
+   else if(command==='previous-shapes')game.selectBlock?.(Math.max(0,(game.selectedBlockIndex??0)-6));
+   else if(command==='next-shapes')game.selectBlock?.(Math.min(game.state.collection.shapes.length-1,(game.selectedBlockIndex??0)+6));
+   return;
+  }
   if(command==='exit')exit();
   else if(command==='restart')game.restart();
   else if(command==='pause'||command==='resume')game.togglePause();
-  else game.act(command);
+  else if(!['confirm-shape','previous-shapes','next-shapes','pick-shape'].includes(command))game.act(command as Action);
   syncStatus();
  }
  return {
@@ -38,10 +49,12 @@ export function createCanvasInput(game: GamePort, exit:()=>void) {
    if(message.type==='release'){held.delete(message.source);return;}
    if(message.type==='command'){command(message.command);return;}
    if(message.type==='navigate'){
+    if(game.selectionPending){game.moveSelection?.(message.direction);return;}
     if(game.state.status!=='running'){const count=game.state.status==='paused'?3:2;menuIndex=(menuIndex+message.direction+count)%count;}
     return;
    }
    if(message.type==='confirm'){
+    if(game.selectionPending){game.confirmSelection?.();return;}
     if(game.state.status==='running')command('pause');
     else {const choices:CanvasCommand[]=game.state.status==='paused'?['resume','restart','exit']:['restart','exit'];command(choices[menuIndex]);}
     return;

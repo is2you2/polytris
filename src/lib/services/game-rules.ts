@@ -1,3 +1,4 @@
+import { collectBlock, type BlockCollection } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
 
 // Rendering- and transport-independent rules, shared by future multiplayer modes.
@@ -16,6 +17,7 @@ export const VERSUS_PIECES_PER_LEVEL = 12;
 export type Piece = Shape & { x: number; y: number; spawnCells?: Cell[] };
 export type GameState = {
  board: string[][];
+ collection:BlockCollection;
  active: Piece;
  next: Shape[];
  incoming: Shape[];
@@ -127,7 +129,7 @@ export function newGame(source:Random|GameOptions = Math.random):GameState {
   if(mode==='versus')shapes.push(versusPieceAt(seed,i));
   else {const drawn=draw(0,bag,random);bag=drawn.bag;shapes.push(drawn.shape);}
  }
- return { board:Array.from({length:HEIGHT},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
+ return { collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:HEIGHT},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
 }
 function takeNext(state:GameState,lines:number,random:Random){
  if(state.incoming.length)return {active:spawn(state.incoming[0]),incoming:state.incoming.slice(1),next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex};
@@ -163,7 +165,8 @@ export function clearRows(board: string[][]): { board: string[][]; count: number
  return { board: [...Array.from({ length: count }, () => Array<string>(WIDTH).fill('')), ...remaining], count, rows:board.flatMap((colors,y)=>colors.every(Boolean)?[{y,colors:[...colors]}]:[]) };
 }
 function lock(state: GameState, random: Random): GameState {
- if (state.active.cells.some(c => state.active.y + c.y < 0)) return { ...state, status: 'over' };
+ const used=collectBlock(state.collection,state.active);
+ if (state.active.cells.some(c => state.active.y + c.y < 0)) return { ...state,collection:used,status:'over' };
  const board = state.board.map(row => [...row]);
  for (const c of state.active.cells) board[state.active.y + c.y][state.active.x + c.x] = state.active.color;
  const cleared = clearRows(board);
@@ -173,7 +176,7 @@ function lock(state: GameState, random: Random): GameState {
  const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
  const queued=takeNext(state,lines,random);
  const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,levelBefore:difficulty(state.lines).level,levelAfter:difficulty(lines).level,attackCells:attackSize(cleared.count,combo)}:state.lastEvent;
- return {...state,...queued,board:cleared.board,lines,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
+ return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
 }
 export function act(state: GameState, action: Action, random: Random = Math.random): GameState {
  if (state.status !== 'running') return state;
@@ -181,7 +184,7 @@ export function act(state: GameState, action: Action, random: Random = Math.rand
   if (state.holdUsed) return state;
   const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{})};
   const queued=state.held?{active:spawn(state.held),incoming:state.incoming,next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex}:takeNext(state,state.lines,random);
-  return {...state,...queued,held,holdUsed:true,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
+  return {...state,...queued,collection:collectBlock(collectBlock(state.collection,state.active),queued.active),held,holdUsed:true,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
  }
  if (action === 'drop') {
   const y = ghostY(state);

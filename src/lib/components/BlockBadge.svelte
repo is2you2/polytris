@@ -1,0 +1,10 @@
+<script lang="ts">
+ import type { Shape } from '#lib/services/game-rules.js';
+ let { shape }:{shape:Shape}=$props();
+ const width=$derived(Math.max(...shape.cells.map(c=>c.x))+1);
+ const height=$derived(Math.max(...shape.cells.map(c=>c.y))+1);
+ const colors:Record<string,string>={mint:'#b8ef80',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb',garbage:'#ec647e'};
+</script>
+<span class="block-badge">
+ <svg viewBox={`0 0 ${width*12} ${height*12}`} role="img" aria-label={`${shape.cells.length}칸의 황당한 블록`}><title>{shape.cells.length}칸의 황당한 블록</title>{#each shape.cells as cell}<rect x={cell.x*12+1} y={cell.y*12+1} width="10" height="10" rx="1" fill={colors[shape.color]??'#ffa4c5'} stroke="#ffffff40" stroke-width=".7" />{/each}</svg><small>{shape.cells.length}칸</small>
+</span>

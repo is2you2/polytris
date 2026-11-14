@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import MainMenu from '#lib/components/MainMenu.svelte';
 	import GameScreen from '#lib/components/GameScreen.svelte';
+	import LeaderboardScreen from '#lib/components/LeaderboardScreen.svelte';
 	import OptionsScreen from '#lib/components/OptionsScreen.svelte';
 	import { createApp } from '#lib/services/app.svelte.js';
 	import { createSettings } from '#lib/services/settings.svelte.js';
@@ -24,6 +25,6 @@
 }} />
 <div class="app-shell" class:in-game={app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
- <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'game'}<GameScreen {app} {settings} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
+ <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'game'}<GameScreen {app} {settings} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
  {#if app.screen !== 'game'}<div class="system-bar"><span><kbd>↑</kbd> <kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 {#if app.screen !== 'home'}<kbd>Esc</kbd> 돌아가기{/if}</span><span>POLYTRIS · TAKE YOUR TIME <i></i> 개발 중 · 0.0.1</span></div>{/if}
 </div>
