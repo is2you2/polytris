@@ -91,3 +91,40 @@ test('generated polyominoes contain unique, connected cells and fit the board',(
   assert.equal(seen.size,size);assert.ok(fits(emptyBoard(),{...shape,x:0,y:0}));
  }
 });
+
+test('first hold stores the active block, advances queue once, and preserves scoring',()=>{
+ const s={...stateWith(),score:123,combo:2,lines:10,fallMs:700,lockMs:300,lockResets:5};
+ const next=act(s,'hold',random);
+ assert.equal(s.held,null);assert.equal(s.holdUsed,false);
+ assert.deepEqual(next.held,{cells:s.active.cells,color:s.active.color});
+ assert.deepEqual(next.active.cells,s.next[0].cells);assert.deepEqual(next.next.slice(0,2),s.next.slice(1));
+ assert.equal(next.next.length,3);assert.equal(next.holdUsed,true);
+ assert.equal(next.score,123);assert.equal(next.combo,2);assert.equal(next.lines,10);assert.equal(next.pieces,0);
+ assert.equal(next.fallMs,0);assert.equal(next.lockMs,0);assert.equal(next.lockResets,0);
+ assert.equal(act(next,'hold',random),next);
+});
+test('locking unlocks hold; swapping occupied hold does not consume the queue or bag',()=>{
+ let s=act(stateWith(),'hold',random);const stored=s.held;
+ s=act(s,'drop',random);assert.equal(s.holdUsed,false);
+ const oldActive=s.active;const next=s.next;const bag=s.bag;
+ const swapped=act(s,'hold',()=>{throw Error('swap must not draw randomness');});
+ assert.deepEqual(swapped.active.cells,stored.cells);assert.equal(swapped.active.y,0);
+ assert.deepEqual(swapped.held.cells,oldActive.spawnCells);assert.equal(swapped.next,next);assert.equal(swapped.bag,bag);
+ assert.equal(swapped.holdUsed,true);assert.equal(swapped.combo,s.combo);
+});
+test('hold restores original orientation of a rotated complex block',()=>{
+ const shape=complexShape(5,random);
+ let s={...stateWith(),active:{...shape,spawnCells:shape.cells,x:3,y:5}};
+ s=act(s,'rotate',random);assert.notDeepEqual(s.active.cells,shape.cells);
+ s=act(s,'hold',random);assert.deepEqual(s.held.cells,shape.cells);
+ s=act(s,'drop',random);s=act(s,'hold',random);
+ assert.deepEqual(s.active.cells,shape.cells);assert.equal(s.active.cells.length,5);assert.equal(s.active.y,0);
+});
+test('holding into a blocked spawn ends the game; paused/over hold is ignored',()=>{
+ let s=stateWith({...square,x:0,y:15});const incoming=s.next[0];
+ const x=Math.floor((WIDTH-Math.max(...incoming.cells.map(c=>c.x))-1)/2);
+ const board=emptyBoard();for(const c of incoming.cells)board[c.y][x+c.x]='blue';
+ assert.equal(act({...s,board},'hold',random).status,'over');
+ for(const status of ['paused','over']){const stopped={...s,status};assert.equal(act(stopped,'hold',random),stopped);}
+ assert.equal(newGame(random).held,null);assert.equal(newGame(random).holdUsed,false);
+});

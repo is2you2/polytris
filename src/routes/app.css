@@ -917,3 +917,74 @@ hr {
  .result-detail { font-size:9px; margin:5px 0; }
 }
 .single-game:focus { outline:none; }
+
+/* A compact handheld controller, shared by keyboard, pointer and gamepad inputs. */
+.game-controller { justify-self:center; width:min(100%,520px); display:grid; grid-template-columns:1fr 70px 1fr; align-items:center; gap:16px; touch-action:none; user-select:none; }
+.d-pad { --pad-size:32px; display:grid; grid-template-columns:repeat(3,var(--pad-size)); grid-template-rows:repeat(3,var(--pad-size)); justify-self:start; gap:2px; }
+.d-pad button { border:1px solid #40556a; border-radius:4px; background:#213246; font-size:20px; padding:0; min-width:0; }
+.d-pad-up { grid-area:1/2; }
+.d-pad-left { grid-area:2/1; }
+.d-pad-right { grid-area:2/3; }
+.d-pad-down { grid-area:3/2; }
+.d-pad-center { grid-area:2/2; display:grid; place-items:center; color:#6c8095; background:#1c2939; border-radius:3px; }
+.controller-start { background:none; border:0; display:flex; flex-direction:column; align-items:center; gap:8px; color:#7c8da0; padding:8px 0; }
+.controller-start>span { background:#26384b; border:1px solid #476078; padding:6px 10px; border-radius:20px; font-size:9px; letter-spacing:1px; }
+.controller-start small { font-size:9px; }
+.action-pad { display:flex; gap:12px; justify-self:end; }
+.action-control { display:flex; flex-direction:column; align-items:center; gap:5px; }
+.action-control button { border:1px solid #799c5f; background:#b8ef80; color:#1b2b10; border-radius:50%; width:40px; height:40px; font-size:18px; font-weight:800; box-shadow:0 3px 0 #486139; padding:0; }
+.action-control .action-b { background:#9cbcec; border-color:#b1c8ec; box-shadow:0 3px 0 #425c7f; color:#142235; }
+.action-control .action-c { background:#b39ae5; border-color:#d2baff; box-shadow:0 3px 0 #64517e; color:#261735; }
+.action-control>span { font-size:8px; white-space:nowrap; color:#9aabbe; }
+.action-control kbd { font-size:8px; padding:1px 5px; }
+.game-controller button:active { filter:brightness(1.25); transform:translateY(2px); }
+.game-controller button:disabled { opacity:.3; cursor:default; filter:none; transform:none; }
+.solo-next { gap:10px; }
+.hold-panel { display:flex; flex-direction:column; align-items:center; min-height:90px; }
+.hold-panel .eyebrow { display:flex; align-items:center; justify-content:space-between; align-self:stretch; margin-bottom:8px; }
+.hold-panel .eyebrow kbd { font-size:8px; }
+.hold-panel .hold-status { font-size:9px; text-align:center; line-height:1.4; margin:8px 0 0; }
+.hold-empty { height:34px; display:grid; place-items:center; color:#607488; font-size:24px; }
+.hold-unavailable { border-color:#635778; }
+.hold-unavailable .shape-preview { opacity:.5; }
+.shape-preview { --preview-limit:54px; width:min(var(--preview-limit),calc(var(--preview-limit) * var(--columns) / var(--rows))); }
+.solo-next .queue-item { padding:6px 0; gap:4px; }
+@media(max-height:750px) { .solo-next .combo-help { display:none; } .shape-preview { --preview-limit:42px; } .hold-panel { padding:10px; } }
+@media(max-width:650px) and (orientation:portrait) {
+ .game-controller { gap:8px; grid-template-columns:1fr 48px 1fr; }
+ .d-pad { --pad-size:36px; }
+ .action-pad { gap:7px; }
+ .action-control button { width:36px; height:36px; font-size:16px; }
+ .action-control>span { font-size:7px; }
+ .controller-start>span { font-size:8px; padding:6px; }
+ .controller-start small { font-size:8px; }
+ .solo-next { gap:8px; }
+ .solo-next .hold-panel { padding:7px 4px; }
+ .hold-panel .hold-status { font-size:7px; margin-top:6px; }
+ .shape-preview { --preview-limit:42px; }
+ .solo-next .combo-help { display:none; }
+ .solo-controls { display:none; }
+}
+@media(max-width:360px) and (orientation:portrait) { .d-pad { --pad-size:30px; } .game-controller { grid-template-columns:1fr 40px 1fr; gap:5px; } .action-pad { gap:5px; } .action-control button { width:33px; height:33px; } .action-control>span { font-size:6px; } }
+@media(max-height:440px) and (orientation:landscape) {
+ .single-game { position:relative; grid-template-rows:auto minmax(0,1fr) auto; }
+ .game-controller { position:absolute; left:0; right:0; bottom:22px; width:100%; grid-template-columns:1fr 55px 1fr; pointer-events:none; }
+ .game-controller button { pointer-events:auto; }
+ .d-pad { --pad-size:30px; }
+ .action-control button { width:34px; height:34px; }
+ .action-control kbd { display:none; }
+ .controller-start { visibility:hidden; }
+ .solo-next { max-width:220px; flex-direction:row; gap:8px; }
+ .solo-next .panel { padding:8px; flex:1; min-width:0; }
+ .shape-preview { --preview-limit:28px; }
+ .hold-panel .hold-status { font-size:8px; }
+ .solo-stats { width:160px; }
+ .solo-controls { padding-top:5px; }
+}
+@media(max-height:650px) { .input-options .key-row { padding:8px 0; } }
+@media(max-height:440px) and (orientation:landscape) {
+ .input-options { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; }
+ .input-options h2,.input-options .muted,.input-options .save-note { grid-column:1/-1; }
+ .input-options .key-row { padding:7px 0; font-size:11px; }
+ .input-options .muted,.input-options .save-note { margin:6px 0; font-size:9px; }
+}

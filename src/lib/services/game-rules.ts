@@ -5,11 +5,13 @@ export const FALL_MS = 800;
 export const LOCK_MS = 450;
 export type Cell = { x: number; y: number };
 export type Shape = { cells: Cell[]; color: string };
-export type Piece = Shape & { x: number; y: number };
+export type Piece = Shape & { x: number; y: number; spawnCells?: Cell[] };
 export type GameState = {
  board: string[][];
  active: Piece;
  next: Shape[];
+ held: Shape | null;
+ holdUsed: boolean;
  bag: number[];
  status: 'running' | 'paused' | 'over';
  lines: number;
@@ -22,7 +24,7 @@ export type GameState = {
  lockMs: number;
  lockResets: number;
 };
-export type Action = 'left' | 'right' | 'down' | 'rotate' | 'rotateBack' | 'drop';
+export type Action = 'left' | 'right' | 'down' | 'rotate' | 'rotateBack' | 'drop' | 'hold';
 export type Random = () => number;
 const colors = ['mint', 'purple', 'orange', 'blue', 'pink', 'yellow', 'cyan'];
 const tetrominoes = [
@@ -82,7 +84,7 @@ function draw(lines: number, bag: number[], random: Random): { shape: Shape; bag
  return { shape: { cells: tetrominoes[index].map(([x,y]) => ({ x,y })), color: colors[index] }, bag: rest };
 }
 function spawn(shape: Shape): Piece {
- return { ...shape, x: Math.floor((WIDTH - dimensions(shape.cells).width) / 2), y: 0 };
+ return { ...shape, spawnCells: shape.cells, x: Math.floor((WIDTH - dimensions(shape.cells).width) / 2), y: 0 };
 }
 export function newGame(random: Random = Math.random): GameState {
  let bag: number[] = [];
@@ -92,7 +94,7 @@ export function newGame(random: Random = Math.random): GameState {
   bag = drawn.bag;
   shapes.push(drawn.shape);
  }
- return { board: Array.from({ length: HEIGHT }, () => Array<string>(WIDTH).fill('')), active: spawn(shapes[0]), next: shapes.slice(1), bag, status: 'running', lines: 0, score: 0, combo: 0, bestCombo: 0, pieces: 0, lastClear: 0, fallMs: 0, lockMs: 0, lockResets: 0 };
+ return { board: Array.from({ length: HEIGHT }, () => Array<string>(WIDTH).fill('')), active: spawn(shapes[0]), next: shapes.slice(1), held: null, holdUsed: false, bag, status: 'running', lines: 0, score: 0, combo: 0, bestCombo: 0, pieces: 0, lastClear: 0, fallMs: 0, lockMs: 0, lockResets: 0 };
 }
 export function fits(board: string[][], piece: Piece): boolean {
  return piece.cells.every(c => {
@@ -122,11 +124,25 @@ function lock(state: GameState, random: Random): GameState {
  return { ...state, board: cleared.board, active, next: [...state.next.slice(1), drawn.shape], bag: drawn.bag,
   lines, combo, bestCombo: Math.max(state.bestCombo, combo), pieces: state.pieces + 1,
   score: state.score + 100 * cleared.count ** 2 + 50 * Math.max(0, combo - 1) * cleared.count,
-  lastClear: cleared.count, fallMs: 0, lockMs: 0, lockResets: 0,
+  lastClear: cleared.count, holdUsed: false, fallMs: 0, lockMs: 0, lockResets: 0,
   status: fits(cleared.board, active) ? 'running' : 'over' };
 }
 export function act(state: GameState, action: Action, random: Random = Math.random): GameState {
  if (state.status !== 'running') return state;
+ if (action === 'hold') {
+  if (state.holdUsed) return state;
+  const held: Shape = { cells: state.active.spawnCells ?? normalize(state.active.cells), color: state.active.color };
+  const active = spawn(state.held ?? state.next[0]);
+  let next = state.next;
+  let bag = state.bag;
+  if (!state.held) {
+   const drawn = draw(state.lines, bag, random);
+   next = [...next.slice(1), drawn.shape];
+   bag = drawn.bag;
+  }
+  return { ...state, held, active, next, bag, holdUsed: true, fallMs: 0, lockMs: 0, lockResets: 0,
+   status: fits(state.board, active) ? 'running' : 'over' };
+ }
  if (action === 'drop') {
   const y = ghostY(state);
   return lock({ ...state, active: { ...state.active, y }, score: state.score + (y - state.active.y) * 2 }, random);
