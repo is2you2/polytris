@@ -19,9 +19,8 @@ test('canvas layouts fit the viewport with square board cells and usable hit reg
 });
 test('pointer coordinates are converted from CSS size to drawing coordinates',()=>{
  assert.deepEqual(canvasPoint({x:20,y:30,width:400,height:200},220,130,1280,720),{x:640,y:360});
- const l=arenaLayout(390,844,'running',true);assert.ok(l.targets.find(t=>t.command==='hold').disabled);
+ const l=arenaLayout(390,844,'running');
  assert.equal(hitTest(l.targets,-1,-1),undefined);
- const circle=l.targets.find(t=>t.command==='drop');assert.equal(hitTest([circle],circle.x,circle.y),undefined);
 });
 function port(){
  let state=newGame(()=>.5);let exited=0;
@@ -50,7 +49,7 @@ test('pause, menu navigation, restart, exit and blur share one input path',()=>{
 test('held inputs are cleared on automatic game-over transitions',()=>{
  let state={...newGame(()=>.5),status:'over'};
  const game={get state(){return state;},act(){throw Error('must not act');},togglePause(){},pause(){},restart(){state=newGame(()=>.5);}};
- const input=createCanvasInput(game,()=>{});input.dispatch({type:'press',source:'stale',action:'left'},0);input.tick(100);assert.equal(input.activeActions(200).size,0);
+ const input=createCanvasInput(game,()=>{});input.dispatch({type:'press',source:'stale',action:'left'},0);input.tick(100);assert.equal(game.state.status,'over');
 });
 test('host owns the selected number of surfaces and cleans up hidden canvases and streams',()=>{
  const removed=[];const stops=[];const children=[];
@@ -60,27 +59,18 @@ test('host owns the selected number of surfaces and cleans up hidden canvases an
   const local=canvas(),container={append:c=>children.push(c)};
   const host=createCanvasHost(local,container,4);assert.equal(host.surfaces.length,4);assert.equal(children.length,3);
   assert.equal(host.surfaces[0].canvas,local);assert.equal(children[0].dataset.playerId,'1');
-  host.resize(1,390,844,2,true);assert.equal(host.surfaces[1].touchControls,true);assert.equal(host.surfaces[0].touchControls,false);assert.equal(children[0].width,780);assert.equal(children[0].height,1688);
+  host.resize(1,390,844,2);assert.equal(children[0].width,780);assert.equal(children[0].height,1688);
   const stream=host.capture(1);assert.equal(stream.fps,30);assert.equal(host.capture(1),stream);
   assert.throws(()=>host.capture(4),RangeError);host.dispose();host.dispose();assert.equal(stops.length,1);assert.equal(removed.length,3);assert.throws(()=>host.capture(0));
   assert.throws(()=>createCanvasHost(local,container,0),RangeError);
  }finally{globalThis.document=original;}
 });
 
-test('touch pads overlay the game, anchor START at top center and follow aspect ratio',()=>{
+test('captured canvas exposes game UI only, with no virtual direction or ABC targets',()=>{
  for(const [width,height] of [[320,568],[390,844],[844,390],[568,320],[768,1024],[1024,768]]){
-  const l=arenaLayout(width,height,'running',false,true);
-  assert.equal(l.touchControls,true);assert.equal(l.landscape,width>height);
-  for(const t of l.targets){
-   assert.ok(t.overlay);assert.ok(t.x>=0&&t.y>=0&&t.x+t.width<=width&&t.y+t.height<=height);
-   assert.equal(hitTest(l.targets,t.x+t.width/2,t.y+t.height/2),t);
-  }
-  const start=l.targets.find(t=>t.command==='pause');assert.equal(start.label,'START');assert.equal(start.x+start.width/2,width/2);assert.ok(start.y<height*.1);
-  const left=l.targets.find(t=>t.command==='left'),right=l.targets.find(t=>t.command==='hold');
-  assert.ok(left.x<width/3);assert.ok(right.x>width*2/3);
-  if(height>=width){assert.ok(left.y>height*.65);assert.ok(right.y>height*.65);assert.ok(l.board.y+l.board.height>left.y);}
-  else{assert.ok(left.x<width*.1);assert.ok(right.x+right.width>width*.9);}
-  const paused=arenaLayout(width,height,'paused',false,true);
-  assert.ok(paused.targets.every(t=>!t.overlay));assert.ok(paused.targets.every(t=>['resume','restart','exit'].includes(t.command)));
+  const running=arenaLayout(width,height,'running');
+  assert.deepEqual(running.targets.map(t=>t.command),['pause']);
+  const paused=arenaLayout(width,height,'paused');
+  assert.deepEqual(paused.targets.map(t=>t.command),['resume','restart','exit']);
  }
 });

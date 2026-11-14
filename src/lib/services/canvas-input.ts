@@ -17,7 +17,6 @@ export type GamePort = {
 // Local and future remote messages enter this same host-owned controller.
 export function createCanvasInput(game: GamePort, exit:()=>void) {
  const held = new Map<string,{action:Action;next:number}>();
- const pulses = new Map<Action,number>();
  let menuIndex=0;
  let lastStatus=game.state.status;
  function syncStatus() {
@@ -33,10 +32,9 @@ export function createCanvasInput(game: GamePort, exit:()=>void) {
  }
  return {
   get menuIndex(){syncStatus();return menuIndex;},
-  activeActions(now:number){return new Set([...held.values()].map(h=>h.action).concat([...pulses].filter(([,until])=>until>now).map(([action])=>action)));},
   dispatch(message:InputMessage,now:number){
    syncStatus();
-   if(message.type==='releaseAll'){held.clear();pulses.clear();return;}
+   if(message.type==='releaseAll'){held.clear();return;}
    if(message.type==='release'){held.delete(message.source);return;}
    if(message.type==='command'){command(message.command);return;}
    if(message.type==='navigate'){
@@ -49,7 +47,7 @@ export function createCanvasInput(game: GamePort, exit:()=>void) {
     return;
    }
    if(game.state.status!=='running'||held.has(message.source))return;
-   game.act(message.action);pulses.set(message.action,now+120);
+   game.act(message.action);
    if(['left','right','down'].includes(message.action))held.set(message.source,{action:message.action,next:now+(message.action==='down'?45:160)});
    syncStatus();
   },
@@ -59,6 +57,6 @@ export function createCanvasInput(game: GamePort, exit:()=>void) {
    for(const h of held.values())if(now>=h.next){game.act(h.action);h.next=now+(h.action==='down'?45:50);}
    syncStatus();
   },
-  blur(){held.clear();pulses.clear();game.pause();syncStatus();}
+  blur(){held.clear();game.pause();syncStatus();}
  };
 }
