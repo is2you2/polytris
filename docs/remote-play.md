@@ -7,7 +7,7 @@
 - `canvas-renderer.ts`가 주어진 상태로 한 프레임 전체를 그린다. 레이아웃과 입력 히트 영역은 `canvas-layout.ts`가 생성한다. 좌표는 CSS 픽셀 단위로 계산하고 backing bitmap에는 DPR을 적용한다.
 - `canvas-input.ts`는 로컬 이벤트와 향후 원격 입력이 공통으로 사용하는 호스트 입력 처리기다. 누르기/놓기, 반복 입력, 메뉴 선택, 일시정지는 렌더러와 분리되어 있다.
 - `canvas-host.ts`는 선택한 플레이어 수(호스트 포함 1~4)에 맞춰 실제 HTMLCanvasElement를 생성한다. 0번만 표시하고 나머지는 화면 밖에서 숨긴다. 모든 Canvas는 같은 호스트 RAF에서 렌더링한다. CSS로 숨겨도 비트맵 생성과 캡처를 중단하지 않는다.
-- `resize(playerId, width, height, dpr)`로 참가자의 화면 비율을 설정한다. 게임 좌표계와 보드 규칙은 영향을 받지 않는다.
+- `resize(playerId, width, height, dpr, touchControls)`로 참가자의 화면 비율을 설정한다. 게임 좌표계와 보드 규칙은 영향을 받지 않는다. 터치 환경은 패드를 반투명 Canvas 오버레이로 그리며, 화면비에 따라 가로에서는 좌우로 넓게, 세로에서는 아래쪽에 배치한다. START는 상단 중앙에 고정한다. 원격 좌석도 참가자 화면 정보의 touchControls 값을 전달해 같은 배치를 사용한다. 화면 회전 시 기존 누름 상태를 해제한 뒤 히트 영역을 재계산한다.
 - `capture(playerId, fps=30)`는 해당 Canvas의 MediaStream을 지연 생성하고 캐시한다. 종료 시 비디오 트랙을 stop하고 숨긴 Canvas도 제거한다. 여러 peer가 같은 트랙을 공유하면 peer 종료 시 host 소유 트랙을 임의로 stop하지 않는다.
 - 멀티 모드에서 2~4인 선택과 인원별 Canvas 생성은 구현되어 있다. 현재는 모두 연결 준비 화면을 그린다. 시그널 서버, 원격 참가 페이지, RTCPeerConnection, 대전/협동 규칙은 아직 구현되지 않았다. 여러 싱글 보드를 협동이라고 취급하지 않는다.
 

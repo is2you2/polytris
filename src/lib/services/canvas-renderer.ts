@@ -2,7 +2,7 @@ import { difficulty, dimensions, ghostY, type GameState, type Shape, type Action
 import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 export type CanvasView = {
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
- playerId:number; playerCount:number; menuIndex:number; pressed:Set<Action>;
+ playerId:number; playerCount:number; menuIndex:number; touchControls?:boolean; pressed:Set<Action>;
 };
 const palette:Record<string,string>={mint:'#b8ef80',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb'};
 const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
@@ -33,7 +33,7 @@ function preview(ctx:CanvasRenderingContext2D,shape:Shape,r:Rect){
  for(const c of shape.cells)block(ctx,{x:x+c.x*cell+1,y:y+c.y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},shape.color);
 }
 function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
- ctx.globalAlpha=t.disabled?.35:1;
+ ctx.globalAlpha = t.overlay ? (t.disabled ? .14 : selected ? .8 : .4) : t.disabled ? .35 : 1;
  const color=t.circle?(t.command==='drop'?'#b8ef80':t.command==='down'?'#9cbcec':'#b39ae5'):selected?'#b8ef80':'#203247';
  box(ctx,t,color,selected?'#d9ffb1':'#52667d',t.circle?t.width/2:4);
  text(ctx,t.label,t.x+t.width/2,t.y+(t.height-(t.circle?18:12))/2,t.circle?18:12,t.circle||selected?'#172616':'#d4dfeb','center',t.circle?800:500);
@@ -41,12 +41,12 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
- const s=view.state;const l=arenaLayout(width,height,s.status,s.holdUsed);
+ const s=view.state;const l=arenaLayout(width,height,s.status,s.holdUsed,view.touchControls);
  const g=ctx.createRadialGradient(width*.72,height*.3,0,width*.72,height*.3,Math.max(width,height));g.addColorStop(0,'#142533');g.addColorStop(1,'#090e16');ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
  ctx.strokeStyle='#ffffff04';ctx.lineWidth=1;
  for(let x=0;x<width;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
  label(ctx,view.mode==='single'?'S O L O':view.mode==='coop'?'C O - O P':'V E R S U S',l.compact?14:32,25);
- text(ctx,view.mode==='single'?'싱글 플레이':view.mode==='coop'?'협동 플레이':'대전',l.compact?76:110,18,l.compact?17:22);
+ if(!l.touchControls || !l.compact)text(ctx,view.mode==='single'?'싱글 플레이':view.mode==='coop'?'협동 플레이':'대전',l.compact?76:110,18,l.compact?17:22);
  if(view.mode!=='single')return renderWaiting(ctx,l,view);
  // Score, level and combo share a compact top row on phones.
  l.stats.forEach(r=>box(ctx,r));
@@ -75,10 +75,10 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  const row=(l.next.height-26)/3;
  s.next.forEach((shape,i)=>{ctx.globalAlpha=i===0?1:.55;preview(ctx,shape,{x:l.next.x+6,y:l.next.y+25+i*row,width:l.next.width-12,height:Math.max(8,row-17)});text(ctx,`${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,8,'#97a9bd','center');});ctx.globalAlpha=1;
  if(!l.compact&&!l.landscape&&l.next.y+l.next.height+65<l.footerY-112){label(ctx,'연속으로 줄을 지우면 콤보!',l.next.x,l.next.y+l.next.height+18);fitText(ctx,'싱글에서는 기록과 보너스 점수를 얻습니다.',l.next.x,l.next.y+l.next.height+38,l.next.width,10);}
- const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',s.holdUsed);
+ const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',s.holdUsed,view.touchControls);
  for(const t of runningLayout.targets)button(ctx,t,view.pressed.has(t.command as Action));
- if(!l.compact&&!l.landscape)text(ctx,'← → 이동     ↑ ↓ 회전     Z 빠르게 놓기     X 한 칸 내리기     C 보관',width/2,height-43,10,'#8297ad','center');
- ctx.strokeStyle='#ffffff12';ctx.beginPath();ctx.moveTo(14,l.footerY);ctx.lineTo(width-14,l.footerY);ctx.stroke();text(ctx,'Enter 일시정지 · 확인',16,l.footerY+8,9,'#8197ad');text(ctx,'POLYTRIS · 0.0.1',width-16,l.footerY+8,9,'#8197ad','right');
+ if(!l.touchControls&&!l.compact&&!l.landscape)text(ctx,'← → 이동     ↑ ↓ 회전     Z 빠르게 놓기     X 한 칸 내리기     C 보관',width/2,height-43,10,'#8297ad','center');
+ ctx.strokeStyle='#ffffff12';ctx.beginPath();ctx.moveTo(14,l.footerY);ctx.lineTo(width-14,l.footerY);ctx.stroke();text(ctx,l.touchControls?'START 일시정지':'Enter 일시정지 · 확인',16,l.footerY+8,9,'#8197ad');text(ctx,'POLYTRIS · 0.0.1',width-16,l.footerY+8,9,'#8197ad','right');
  if(s.status!=='running'){
   ctx.fillStyle='#070c15d9';ctx.fillRect(0,0,width,height);box(ctx,l.menu,'#152333','#4a6075',8);
   label(ctx,s.status==='over'?'GAME OVER':'PAUSED',l.menu.x+22,l.menu.y+20);text(ctx,s.status==='over'?'다시, 한 칸 너머로':'잠시 쉬어가기',l.menu.x+22,l.menu.y+42,21);

@@ -60,9 +60,27 @@ test('host owns the selected number of surfaces and cleans up hidden canvases an
   const local=canvas(),container={append:c=>children.push(c)};
   const host=createCanvasHost(local,container,4);assert.equal(host.surfaces.length,4);assert.equal(children.length,3);
   assert.equal(host.surfaces[0].canvas,local);assert.equal(children[0].dataset.playerId,'1');
-  host.resize(1,390,844,2);assert.equal(children[0].width,780);assert.equal(children[0].height,1688);
+  host.resize(1,390,844,2,true);assert.equal(host.surfaces[1].touchControls,true);assert.equal(host.surfaces[0].touchControls,false);assert.equal(children[0].width,780);assert.equal(children[0].height,1688);
   const stream=host.capture(1);assert.equal(stream.fps,30);assert.equal(host.capture(1),stream);
   assert.throws(()=>host.capture(4),RangeError);host.dispose();host.dispose();assert.equal(stops.length,1);assert.equal(removed.length,3);assert.throws(()=>host.capture(0));
   assert.throws(()=>createCanvasHost(local,container,0),RangeError);
  }finally{globalThis.document=original;}
+});
+
+test('touch pads overlay the game, anchor START at top center and follow aspect ratio',()=>{
+ for(const [width,height] of [[320,568],[390,844],[844,390],[568,320],[768,1024],[1024,768]]){
+  const l=arenaLayout(width,height,'running',false,true);
+  assert.equal(l.touchControls,true);assert.equal(l.landscape,width>height);
+  for(const t of l.targets){
+   assert.ok(t.overlay);assert.ok(t.x>=0&&t.y>=0&&t.x+t.width<=width&&t.y+t.height<=height);
+   assert.equal(hitTest(l.targets,t.x+t.width/2,t.y+t.height/2),t);
+  }
+  const start=l.targets.find(t=>t.command==='pause');assert.equal(start.label,'START');assert.equal(start.x+start.width/2,width/2);assert.ok(start.y<height*.1);
+  const left=l.targets.find(t=>t.command==='left'),right=l.targets.find(t=>t.command==='hold');
+  assert.ok(left.x<width/3);assert.ok(right.x>width*2/3);
+  if(height>=width){assert.ok(left.y>height*.65);assert.ok(right.y>height*.65);assert.ok(l.board.y+l.board.height>left.y);}
+  else{assert.ok(left.x<width*.1);assert.ok(right.x+right.width>width*.9);}
+  const paused=arenaLayout(width,height,'paused',false,true);
+  assert.ok(paused.targets.every(t=>!t.overlay));assert.ok(paused.targets.every(t=>['resume','restart','exit'].includes(t.command)));
+ }
 });

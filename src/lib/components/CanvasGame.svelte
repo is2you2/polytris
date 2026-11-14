@@ -22,7 +22,7 @@
   if(app.mode!=='single'){if(command==='exit')app.open('home');return;}
   input.dispatch({type:'command',command},performance.now());
  }
- function releaseAll(){pointers.clear();input.dispatch({type:'releaseAll'},performance.now());}
+ function releaseAll(){for(const id of pointers.keys())if(canvas?.hasPointerCapture(id))canvas.releasePointerCapture(id);pointers.clear();input.dispatch({type:'releaseAll'},performance.now());}
  function backgroundPause(){releaseAll();input.blur();}
  function keydown(event:KeyboardEvent){
   if(app.mode!=='single'){if(event.code==='Enter'||event.code==='Escape'){event.preventDefault();app.open('home');}return;}
@@ -84,7 +84,7 @@
   game.loadRecord();game.restart();
   const mode=app.mode;
   host=createCanvasHost(canvas,container,mode==='single'?1:app.playerCount);
-  const resize=()=>{const rect=container.getBoundingClientRect();host?.resize(0,rect.width,rect.height,window.devicePixelRatio);};
+  const resize=()=>{const rect=container.getBoundingClientRect();releaseAll();host?.resize(0,rect.width,rect.height,window.devicePixelRatio,window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0);};
   const observer=new ResizeObserver(resize);observer.observe(container);resize();canvas.focus();
   let frame=0,last=performance.now(),previousStatus='';
   function loop(now:number){
