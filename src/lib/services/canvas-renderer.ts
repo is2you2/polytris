@@ -1,12 +1,13 @@
 import { difficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
 import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 import { renderClearEffects, effectShake } from './canvas-effects.ts';
+import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 export type CanvasView = {
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
- playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; reducedMotion?:boolean;
+ playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; reducedMotion?:boolean; time?:number; endAge?:number;
 };
-const palette:Record<string,string>={mint:'#b8ef80',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb',garbage:'#ec647e'};
+const palette:Record<string,string>={mint:'#ffe2a4',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb',garbage:'#ec647e'};
 const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
 function box(ctx:CanvasRenderingContext2D,r:Rect,fill='#14202c',stroke='#304254',radius=4){
  ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(r.x,r.y,r.width,r.height,radius);ctx.fill();
@@ -15,7 +16,7 @@ function box(ctx:CanvasRenderingContext2D,r:Rect,fill='#14202c',stroke='#304254'
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=12,color='#e8edf4',align:CanvasTextAlign='left',weight=400){
  ctx.font=`${weight} ${size}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillText(value,x,y);
 }
-function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,9,'#8d9eb3','left',600);}
+function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,9,'#c5a9c9','left',600);}
 function fitText(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,maxWidth:number,size=10,color='#94a5b8'){
  ctx.font=`${size}px ${font}`;
  const chars=Array.from(value);let line='',offset=0;
@@ -23,7 +24,7 @@ function fitText(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,max
  if(line)text(ctx,line,x,y+offset,size,color);
 }
 function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false){
- if(ghost){box(ctx,r,'#1b2b2080','#8eb761',0);return;}
+ if(ghost){box(ctx,r,'#ffe2a414','#ffe2a4',0);return;}
  const fill=palette[color];if(!fill)return;
  ctx.fillStyle=fill;ctx.fillRect(r.x,r.y,r.width,r.height);
  ctx.fillStyle='#ffffff48';ctx.fillRect(r.x,r.y,r.width,Math.max(1,r.height*.09));ctx.fillRect(r.x,r.y,Math.max(1,r.width*.08),r.height);
@@ -36,14 +37,14 @@ function preview(ctx:CanvasRenderingContext2D,shape:Shape,r:Rect){
 }
 function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha = t.disabled ? .35 : 1;
- box(ctx,t,selected?'#b8ef80':'#203247',selected?'#d9ffb1':'#52667d',4);
- text(ctx,t.label,t.x+t.width/2,t.y+(t.height-12)/2,12,selected?'#172616':'#d4dfeb','center',500);
+ box(ctx,t,selected?'#ffe2a4':'#49334f',selected?'#fff0cb':'#8d647f',4);
+ text(ctx,t.label,t.x+t.width/2,t.y+(t.height-12)/2,12,selected?'#4b2c42':'#ffe9ee','center',500);
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  const s=view.state;const l=arenaLayout(width,height,s.status);
- const g=ctx.createRadialGradient(width*.72,height*.3,0,width*.72,height*.3,Math.max(width,height));g.addColorStop(0,'#142533');g.addColorStop(1,'#090e16');ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
- label(ctx,view.mode==='single'?'S O L O':view.mode==='coop'?'C O - O P':'V E R S U S',l.compact?14:32,25);
+ partyBackdrop(ctx,width,height,view.time??0,Boolean(view.reducedMotion));
+ label(ctx,view.mode==='single'?'SOLO PARTY':view.mode==='coop'?'CHAOS TOGETHER':'GIFT EXCHANGE',l.compact?14:32,25);
  if(!l.compact)text(ctx,view.mode==='single'?'싱글 플레이':view.mode==='coop'?'협동 플레이':'대전',l.compact?76:110,18,l.compact?17:22);
  if(view.mode!=='single')return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
@@ -51,20 +52,20 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  const diff=difficulty(s.lines);
  label(ctx,'S C O R E',score.x+10,score.y+8);
  text(ctx,s.score.toLocaleString(),score.x+10,score.y+26,small?24:38,'#f0f8ff','left',800);
- if(!small)text(ctx,`BEST  ${view.bestScore.toLocaleString()}`,score.x+10,score.y+80,10,'#6f849c');
+ if(!small)text(ctx,`BEST  ${view.bestScore.toLocaleString()}`,score.x+10,score.y+80,10,'#a58caf');
  label(ctx,'L E V E L',level.x+10,level.y+8);
- text(ctx,String(diff.level).padStart(2,'0'),level.x+10,level.y+24,small?25:36,'#b8ef80','left',800);
- if(!small)text(ctx,`${diff.maxCells}칸의 새로운 가능성`,level.x+10,level.y+66,10,'#90aa94');
- ctx.fillStyle='#293d47';ctx.fillRect(level.x+10,level.y+level.height-9,level.width-20,3);
- ctx.fillStyle='#b8ef80';ctx.shadowColor='#b8ef80';ctx.shadowBlur=8;ctx.fillRect(level.x+10,level.y+level.height-9,(level.width-20)*diff.progress,3);ctx.shadowBlur=0;
+ text(ctx,String(diff.level).padStart(2,'0'),level.x+10,level.y+24,small?25:36,'#ffe2a4','left',800);
+ if(!small)text(ctx,`${diff.maxCells}칸? 이 정도는 괜찮죠!`,level.x+10,level.y+66,10,'#bca0c6');
+ ctx.fillStyle='#51405e';ctx.fillRect(level.x+10,level.y+level.height-9,level.width-20,3);
+ ctx.fillStyle='#ffe2a4';ctx.shadowColor='#ffe2a4';ctx.shadowBlur=8;ctx.fillRect(level.x+10,level.y+level.height-9,(level.width-20)*diff.progress,3);ctx.shadowBlur=0;
  label(ctx,'C O M B O',combo.x+10,combo.y+8);
- text(ctx,s.combo?`${s.combo}`:'—',combo.x+10,combo.y+24,small?25:36,s.combo?'#ffd38c':'#4c627a','left',800);
- if(!small)text(ctx,s.combo?'연속으로 지운 줄':'다음 콤보를 이어보세요',combo.x+10,combo.y+68,10,'#8899ae');
+ text(ctx,s.combo?`${s.combo}`:'—',combo.x+10,combo.y+24,small?25:36,s.combo?'#ffa9c9':'#725d84','left',800);
+ if(!small)text(ctx,s.combo?'분위기, 이어가는 중!':'느긋하게 쌓아보세요',combo.x+10,combo.y+68,10,'#b199bd');
  // Everything inside this bitmap is present in captureStream, including HUD and game menus. The DOM controller is intentionally excluded.
- const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(shake.x,shake.y);ctx.shadowColor='#77d9b522';ctx.shadowBlur=22;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#070e17','#4c6876',2);ctx.shadowBlur=0;
+ const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(shake.x,shake.y);ctx.shadowColor='#f8a4d333';ctx.shadowBlur=22;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320','#b390b1',2);ctx.shadowBlur=0;
  for(let y=0;y<20;y++)for(let x=0;x<10;x++){
   const r={x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)};
-  ctx.fillStyle='#14202d';ctx.fillRect(r.x,r.y,r.width,r.height);if(s.board[y][x])block(ctx,r,s.board[y][x]);
+  ctx.fillStyle='#242136';ctx.fillRect(r.x,r.y,r.width,r.height);if(s.board[y][x])block(ctx,r,s.board[y][x]);
  }
  const gy=ghostY(s);
  for(const c of s.active.cells){
@@ -73,29 +74,31 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
   if(s.active.y+c.y>=0)block(ctx,{x:b.x+x*cell+1,y:b.y+(s.active.y+c.y)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color);
  }
  renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion));ctx.restore();
- box(ctx,l.hold,'#101b2480',s.holdUsed?'#574567':'#334352');label(ctx,'HOLD · C',l.hold.x+8,l.hold.y+9);
+ box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,'HOLD · C',l.hold.x+8,l.hold.y+9);
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+28,width:l.hold.width-12,height:Math.max(12,l.hold.height-60)});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+35,24,'#5d748b','center');
- fitText(ctx,s.holdUsed?'배치 후 사용 가능':s.held?'교환 가능':'한 블록 보관',l.hold.x+7,l.hold.y+l.hold.height-23,l.hold.width-14,8);
- box(ctx,l.next,'#101b2480','#334352');label(ctx,'NEXT',l.next.x+8,l.next.y+9);
+ fitText(ctx,s.holdUsed?'다음 블록에 만나요':s.held?'꺼내볼까요?':'잠깐 맡아둘게요',l.hold.x+7,l.hold.y+l.hold.height-23,l.hold.width-14,8);
+ box(ctx,l.next,'#2c203b88','#6b4f70');label(ctx,'NEXT',l.next.x+8,l.next.y+9);
  const row=(l.next.height-26)/3;
- previewQueue(s).forEach((shape,i)=>{ctx.globalAlpha=i===0?1:.55;preview(ctx,shape,{x:l.next.x+6,y:l.next.y+25+i*row,width:l.next.width-12,height:Math.max(8,row-17)});text(ctx,`${shape.garbage?'⚠ ':''}${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,8,'#97a9bd','center');});ctx.globalAlpha=1;
- if(s.incoming.length)text(ctx,`⚠ 난입 ${s.incoming.length}`,l.next.x+8,l.next.y+l.next.height+16,11,'#ff92a6');
+ previewQueue(s).forEach((shape,i)=>{ctx.globalAlpha=i===0?1:.55;preview(ctx,shape,{x:l.next.x+6,y:l.next.y+25+i*row,width:l.next.width-12,height:Math.max(8,row-17)});text(ctx,`${shape.garbage?'⚠ ':''}${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,8,'#c0a5ca','center');});ctx.globalAlpha=1;
+ if(s.incoming.length)text(ctx,`선물 ${s.incoming.length}개 도착!`,l.next.x+8,l.next.y+l.next.height+16,11,'#ff92a6');
  const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running');
  for(const t of runningLayout.targets)button(ctx,t);
- ctx.strokeStyle='#ffffff12';ctx.beginPath();ctx.moveTo(14,l.footerY);ctx.lineTo(width-14,l.footerY);ctx.stroke();text(ctx,'POLYTRIS · 0.0.1',width-16,l.footerY+8,9,'#8197ad','right');
+ ctx.strokeStyle='#ffffff12';ctx.beginPath();ctx.moveTo(14,l.footerY);ctx.lineTo(width-14,l.footerY);ctx.stroke();text(ctx,'POLYTRIS · TAKE YOUR TIME',width-16,l.footerY+8,9,'#8197ad','right');
  if(s.status!=='running'){
-  ctx.fillStyle='#070c15d9';ctx.fillRect(0,0,width,height);box(ctx,l.menu,'#152333','#4a6075',8);
-  label(ctx,s.status==='over'?'GAME OVER':'PAUSED',l.menu.x+22,l.menu.y+20);text(ctx,s.status==='over'?'다시, 한 칸 너머로':'잠시 쉬어가기',l.menu.x+22,l.menu.y+42,21);
-  if(s.status==='over'){text(ctx,`${s.score.toLocaleString()} 점`,l.menu.x+22,l.menu.y+82,27,'#b8ef80');text(ctx,`${s.lines}줄 제거 · 최대 ${s.bestCombo} 콤보`,l.menu.x+22,l.menu.y+122,11,'#9aacc0');}
+  ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);
+  if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);
+  box(ctx,l.menu,'#34233f','#ac7f9f',14);
+  label(ctx,s.status==='over'?'THAT WAS A PARTY!':'TAKE A LITTLE BREAK',l.menu.x+22,l.menu.y+20);text(ctx,s.status==='over'?'이건 좀 황당했죠?':'잠깐, 숨 고르기.',l.menu.x+22,l.menu.y+42,21,'#ffe2a4','left',800);
+  if(s.status==='over'){text(ctx,`${s.score.toLocaleString()} 점`,l.menu.x+22,l.menu.y+82,27,'#ffa9c9');text(ctx,`${s.lines}줄 · 가장 신났던 ${s.bestCombo}줄 콤보`,l.menu.x+22,l.menu.y+122,11,'#c6acce');}
   l.targets.forEach((t,i)=>button(ctx,t,i===view.menuIndex));
  }
  return l;
 }
 function renderWaiting(ctx:CanvasRenderingContext2D,l:ArenaLayout,view:CanvasView):ArenaLayout{
  const cx=l.width/2;label(ctx,`PLAYER ${view.playerId+1} / ${view.playerCount}`,28,64);
- text(ctx,'리모트 플레이 준비',cx,l.height*.3,l.compact?24:34,'#c7ff87','center',700);
- text(ctx,`${view.playerCount}인 · 호스트에서 게임 실행`,cx,l.height*.3+54,15,'#b1c1d2','center');
- text(ctx,'시그널 서버와 멀티플레이 규칙은 연결 예정입니다.',cx,l.height*.3+86,l.compact?11:14,'#8b9fb6','center');
- text(ctx,'현재 화면은 플레이어별 Canvas 구성 확인용입니다.',cx,l.height*.3+110,l.compact?10:12,'#8b9fb6','center');
+ text(ctx,'함께할 자리, 준비 중!',cx,l.height*.3,l.compact?24:34,'#c7ff87','center',700);
+ text(ctx,`${view.playerCount}명이면 더 엉뚱해질 거예요.`,cx,l.height*.3+54,15,'#b1c1d2','center');
+ text(ctx,'함께하는 파티는 아직 준비 중입니다.',cx,l.height*.3+86,l.compact?11:14,'#8b9fb6','center');
+ text(ctx,'지금은 싱글 플레이에서 먼저 즐겨보세요.',cx,l.height*.3+110,l.compact?10:12,'#8b9fb6','center');
  const t:HitTarget={x:cx-100,y:l.height*.3+158,width:200,height:40,command:'exit',label:'메인 메뉴'};button(ctx,t,true);l.targets=[t];return l;
 }

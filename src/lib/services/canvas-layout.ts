@@ -35,7 +35,7 @@ export function arenaLayout(width: number, height: number, status: string): Aren
  if (status!=='running') {
   targets.length=0;
   const commands: CanvasCommand[] = status==='paused'?['resume','restart','exit']:['restart','exit'];
-  const labels = {resume:'계속하기',restart:'다시 시작',exit:'메인 메뉴'};
+  const labels = {resume:'계속 즐기기',restart:status==='over'?'한 판 더!':'다시 시작',exit:'메인 메뉴'};
   commands.forEach((command,i)=>targets.push({x:menu.x+22,y:menu.y+(status==='over'?155:100)+i*42,width:menuWidth-44,height:34,command,label:labels[command as keyof typeof labels]}));
  }
  return {width,height,compact,landscape,board,stats,hold,next,targets,menu,footerY:height-footer};

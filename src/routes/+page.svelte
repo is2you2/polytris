@@ -12,7 +12,7 @@
 	let content: HTMLElement;
 	$effect(() => { app.screen; if (content) content.focus(); });
 </script>
-<svelte:head><title>POLYTRIS — 갈수록 모양이 달라진다</title><meta name="description" content="네 칸에서 시작해 더 복잡한 모양으로. 폴리트리스 블록 퍼즐 게임." /></svelte:head>
+<svelte:head><title>POLYTRIS — 느긋하고 엉뚱한 블록 파티</title><meta name="description" content="느긋한 속도, 제멋대로인 모양. 천천히 쌓고 함께 웃는 폴리트리스 블록 파티." /></svelte:head>
 <svelte:window onkeydown={(event) => {
  if (app.screen === 'game') return;
  if (event.key === 'Escape' && app.screen !== 'home') { event.preventDefault(); app.open('home'); }
@@ -25,5 +25,5 @@
 <div class="app-shell" class:in-game={app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
  <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'game'}<GameScreen {app} {settings} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
- {#if app.screen !== 'game'}<div class="system-bar"><span><kbd>↑</kbd> <kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 {#if app.screen !== 'home'}<kbd>Esc</kbd> 돌아가기{/if}</span><span>POLYTRIS <i></i> 개발 중 · 0.0.1</span></div>{/if}
+ {#if app.screen !== 'game'}<div class="system-bar"><span><kbd>↑</kbd> <kbd>↓</kbd> 선택 <kbd>Enter</kbd> 확인 {#if app.screen !== 'home'}<kbd>Esc</kbd> 돌아가기{/if}</span><span>POLYTRIS · TAKE YOUR TIME <i></i> 개발 중 · 0.0.1</span></div>{/if}
 </div>

@@ -43,11 +43,14 @@
   host=createCanvasHost(canvas,container,mode==='single'?1:app.playerCount);
   const resize=()=>{const rect=container.getBoundingClientRect();host?.resize(0,rect.width,rect.height,window.devicePixelRatio);};
   const observer=new ResizeObserver(resize);observer.observe(container);resize();canvas.focus();
-  let frame=0,last=performance.now(),previousStatus='';
+  let frame=0,last=performance.now(),previousStatus='',partyTime=0,endAge=0;
+  const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
    const elapsed=Math.min(100,now-last);last=now;
    if(mode==='single'){input.tick(now);game.tick(elapsed);}
-   host?.render(playerId=>({state:game.state,bestScore:game.bestScore,ghost:settings.ghost,mode,playerId,playerCount:mode==='single'?1:app.playerCount,menuIndex:input.menuIndex,effects:game.effects,reducedMotion:settings.reducedMotion}));
+   if(game.state.status!=='paused')partyTime+=elapsed;
+   endAge=game.state.status==='over'?endAge+elapsed:0;
+   host?.render(playerId=>({state:game.state,bestScore:game.bestScore,ghost:settings.ghost,mode,playerId,playerCount:mode==='single'?1:app.playerCount,menuIndex:input.menuIndex,effects:game.effects,reducedMotion:settings.reducedMotion||motionQuery.matches,time:partyTime,endAge}));
    if(previousStatus!==game.state.status){previousStatus=game.state.status;statusText=mode!=='single'?'멀티플레이 연결 준비 중. Enter로 메인 메뉴.':game.state.status==='over'?`게임 오버. ${game.state.score}점. Enter 다시 시작, 방향키 메뉴 선택.`:game.state.status==='paused'?'일시정지. 방향키 메뉴 선택, Enter 확인.':'플레이 중. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.';}
    frame=requestAnimationFrame(loop);
   }

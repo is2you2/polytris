@@ -1,8 +1,7 @@
 import type { Rect } from './canvas-layout.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { clearTitle } from './game-effects.ts';
-import { seededRandom, mixSeed } from './game-random.ts';
-const colors:Record<string,string>={mint:'#b8ef80',purple:'#bf9aff',orange:'#ffc486',blue:'#8abaff',pink:'#ffa6d0',yellow:'#f3f29b',cyan:'#95ffff',garbage:'#ff7d92'};
+import { partyBurst, partyColors } from './party-art.ts';
 const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
 export function effectShake(effects:ClearEffect[],reduced:boolean){
  if(reduced)return {x:0,y:0};
@@ -21,22 +20,19 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
    for(const row of event.rows){
     const y=board.y+row.y*cell;
     if(reduced){ctx.strokeStyle=`rgba(199,255,135,${burst*.6})`;ctx.strokeRect(board.x,y,board.width,cell);continue;}
-    const gradient=ctx.createLinearGradient(board.x,y,board.x+board.width,y);gradient.addColorStop(0,'#8cfaff00');gradient.addColorStop(.5,`rgba(226,255,242,${burst*.85})`);gradient.addColorStop(1,'#baff9800');ctx.fillStyle=gradient;ctx.fillRect(board.x,y,board.width,cell);
-    ctx.fillStyle=`rgba(230,255,255,${burst})`;ctx.fillRect(board.x,y+cell*.45,board.width,Math.max(1,cell*.1*burst));
+    const gradient=ctx.createLinearGradient(board.x,y,board.x+board.width,y);gradient.addColorStop(0,'#ff9fc400');gradient.addColorStop(.5,`rgba(255,225,177,${burst*.65})`);gradient.addColorStop(1,'#bda6ff00');ctx.fillStyle=gradient;ctx.fillRect(board.x,y,board.width,cell);
+    ctx.fillStyle=`rgba(255,236,203,${burst*.85})`;ctx.fillRect(board.x,y+cell*.45,board.width,Math.max(1,cell*.1*burst));
    }
    ctx.restore();
   }
-  if(!reduced&&age<850){
-   const random=seededRandom(mixSeed(event.id,137));
-   const t=age/1000;
-   for(const row of event.rows)for(let i=0;i<18;i++){
-    const x0=board.x+random()*board.width,y0=board.y+(row.y+.5)*cell;
-    const vx=(random()-.5)*board.width*1.7,vy=-40-random()*190;
-    const size=1+random()*3;
-    ctx.globalAlpha=Math.max(0,1-age/850)*.9;ctx.fillStyle=colors[row.colors[i%10]]??'#caffaa';
-    ctx.fillRect(x0+vx*t,y0+vy*t+200*t*t,size,size);
+  if(!reduced){
+   partyBurst(ctx,board,event.id,age,Math.min(4,event.count+Math.floor(event.chain/2)));
+   if(event.count>1||event.chain>1){
+    const progress=Math.min(1,age/650),radius=board.width*.58*progress;
+    ctx.save();ctx.globalAlpha=Math.max(0,1-progress)*.55;ctx.strokeStyle=partyColors[event.count%partyColors.length];ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(board.x+board.width/2,board.y+board.height*.34,radius,0,Math.PI*2);ctx.stroke();
+    ctx.setLineDash([3,12]);ctx.beginPath();ctx.arc(board.x+board.width/2,board.y+board.height*.34,radius*1.13,0,Math.PI*2);ctx.stroke();ctx.restore();
    }
-   ctx.globalAlpha=1;
   }
  }
  // The newest result is the headline; old bursts can finish without text piling up.
@@ -49,14 +45,15 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
   const titleSize=Math.max(18,Math.min(40,board.width*.13));
   ctx.save();ctx.translate(cx,cy);ctx.scale(pop,pop);ctx.globalAlpha=opacity;
   ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.shadowColor=event.count>1?'#a58aff':'#b8ef80';ctx.shadowBlur=reduced?0:22;
-  ctx.font=`900 ${titleSize}px ${font}`;ctx.lineWidth=5;ctx.strokeStyle='#08111de6';ctx.strokeText(clearTitle(event.count),0,0);ctx.fillStyle=event.count>1?'#dfceff':'#d7ffb0';ctx.fillText(clearTitle(event.count),0,0);ctx.shadowBlur=0;
+  ctx.shadowColor=event.count>1?'#ff9fc4':'#ffe2a4';ctx.shadowBlur=reduced?0:22;
+  ctx.font=`900 ${titleSize}px ${font}`;ctx.lineWidth=5;ctx.strokeStyle='#281a3aee';ctx.strokeText(clearTitle(event.count),0,0);ctx.fillStyle=event.count>1?'#ffd5e5':'#fff0c7';ctx.fillText(clearTitle(event.count),0,0);ctx.shadowBlur=0;
   ctx.font=`800 ${Math.max(13,titleSize*.58)}px ${font}`;
   if(event.chain>1){ctx.fillStyle='#ffdb92';ctx.strokeText(`${event.combo}줄 COMBO`,0,titleSize*.95);ctx.fillText(`${event.combo}줄 COMBO`,0,titleSize*.95);}
   ctx.font=`600 ${Math.max(10,titleSize*.36)}px ${font}`;ctx.fillStyle='#dcf5ff';ctx.fillText(`+${event.scoreGain.toLocaleString()}  ·  +${event.count*2} XP`,0,titleSize*(event.chain>1?1.8:1));
+  ctx.font=`600 ${Math.max(10,titleSize*.34)}px ${font}`;ctx.fillStyle='#c8b4df';ctx.fillText(event.chain>2?'모양은 몰라도, 분위기는 알지!':event.count>1?'한 번에 이렇게나?':'좋아요. 서두를 필요 없어요.',0,titleSize*(event.chain>1?2.5:1.75));
   ctx.restore();
   if(event.levelAfter>event.levelBefore){
-   ctx.globalAlpha=opacity;ctx.fillStyle='#9cf6ff';ctx.textAlign='center';ctx.font=`800 ${Math.max(13,board.width*.065)}px ${font}`;ctx.fillText(`LEVEL UP  /  ${event.levelAfter}`,cx,board.y+board.height*.16);ctx.globalAlpha=1;
+   ctx.globalAlpha=opacity;ctx.fillStyle='#9cf6ff';ctx.textAlign='center';ctx.font=`800 ${Math.max(13,board.width*.065)}px ${font}`;ctx.fillText(`LEVEL ${event.levelAfter} · 더 엉뚱해집니다!`,cx,board.y+board.height*.16);ctx.globalAlpha=1;
   }
  }
  ctx.restore();

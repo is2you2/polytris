@@ -825,3 +825,45 @@ hr {
 .player-count>span { margin-right:auto; }
 .player-count button { background:#172534; border:1px solid #33475d; border-radius:4px; padding:6px 12px; font-size:11px; }
 .player-count button.selected { color:#c7ff87; border-color:#8aaa69; }
+
+/* A leisurely, slightly ridiculous block party. */
+:root { color:#fff4e6; background:#1b142b; }
+.app-shell { background:radial-gradient(ellipse at 78% 30%,#69447755,transparent 58%),radial-gradient(ellipse at 0 100%,#8a4c3033,transparent 55%),#1b142b; }
+.ambient { background-image:radial-gradient(#ffe4a118 1.5px,transparent 2px); background-size:34px 34px; mask-image:linear-gradient(100deg,transparent,#0008); }
+.title-screen { position:relative; isolation:isolate; }
+.party-confetti { position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
+.party-confetti i { position:absolute; width:5px; height:12px; border-radius:2px; background:#ff99bc; opacity:.27; transform:rotate(calc(var(--i)*37deg)); animation:party-drift 11s ease-in-out infinite; animation-delay:calc(var(--i)*-.47s); }
+.party-confetti i:nth-child(3n) { background:#ffe195; width:8px; height:8px; border-radius:50%; }
+.party-confetti i:nth-child(3n + 1) { background:#91e8d0; }
+.title-menu>.eyebrow { color:#ffe2a4; letter-spacing:2px; font-size:9px; display:inline-block; padding:8px 12px; border:1px solid #ffe2a438; border-radius:30px; background:#ffe2a408; margin-bottom:22px; }
+.game-logo { color:#fff1d8; text-shadow:0 4px 0 #ad668d,0 9px 0 #492944,0 16px 36px #ff95b21a; letter-spacing:-5px; transform:rotate(-2deg); transform-origin:left; }
+.game-logo span { color:#ffa4c5; }.game-logo i { color:#ffe2a4; }
+.tagline { color:#cbb6ce; letter-spacing:2px; font-size:13px; margin-top:26px; }
+.mode-select { gap:8px; }.mode-select button { border-radius:12px; color:#bba6c4; border:1px solid #ffffff08; padding-left:18px; }
+.mode-select button.selected { color:#402a42; background:linear-gradient(100deg,#fff0cf,#ffe2ba); border:1px solid #fff3d2; box-shadow:0 4px 0 #a57669,0 9px 24px #0002; transform:rotate(-.7deg); }
+.mode-select button.selected small { color:#8a627b; }.selected .menu-pointer { color:#cf668f; }.mode-select button:hover:not(.selected) { background:#e9a9d30d; color:#fbe5f5; }
+.mode-select small { letter-spacing:1px; }.start-button { border-radius:12px; background:linear-gradient(100deg,#ffa7bc,#ffbf9b); color:#42243b; box-shadow:0 4px 0 #9e5969,0 10px 30px #ff9abc18; letter-spacing:.5px; }
+.start-button:hover { background:#ffc5c6; transform:translateY(-1px); }.options-button { color:#bda5c4; }.options-button:hover { color:#ffe2a4; }
+.mode-stage { position:relative; gap:20px; padding-top:20px; }
+.party-sticker { align-self:flex-end; margin-right:10%; margin-bottom:-30px; padding:11px 18px; border-radius:12px 12px 12px 1px; background:#ffe2a4; color:#5f3c54; font-size:15px; font-weight:800; transform:rotate(9deg); box-shadow:0 4px 0 #a77c65; z-index:1; }
+.floating-piece { filter:drop-shadow(0 18px 28px #e9a4d533); transform:rotate(-12deg); }
+.floating-piece .filled { background:linear-gradient(135deg,#ffd7e7,#f18daf); border-color:#ffe5ee; box-shadow:0 6px 0 #95456d,inset 0 0 0 4px #ffb9d2; border-radius:7px; }
+.floating-piece .extra { background:#ffe2a4; border-color:#fff4d7; box-shadow:0 6px 0 #a17c49,inset 0 0 0 4px #ffebb9; }
+.mode-description { border-top:1px dashed #e7bbcf3d; padding-top:20px; }.mode-description .eyebrow { color:#a8dfce; letter-spacing:2px; }.mode-description h2 { color:#fff0d4; font-weight:800; }.mode-description p { color:#bfaac7; }
+.system-bar { border-color:#e9bdd416; color:#aa94b5; }.system-bar i { background:#ffadbd; }kbd { border-color:#72546f; color:#dbc6df; border-radius:5px; }
+.secondary { border-radius:9px; border-color:#6d506e; background:#34233e; color:#f9e6f0; }.eyebrow { color:#bfa7c9; }
+.options-layout { border-color:#6a4b674d; }.option-tabs { border-color:#6a4b674d; }.option-tabs button { color:#bca3c7; border-radius:8px; }.option-tabs button.selected { color:#ffe2a4; border-left-color:#ffa4c5; background:#e9a4d510; }
+.setting-row,.key-row { border-color:#d9a6ca16; }.setting-row small,.save-note,.muted { color:#b19abb; }.setting-row input { accent-color:#ffa4c5; }.accent { color:#ffe2a4; }
+.player-count { color:#bfa7c9; }.player-count button { background:#34233e; border-color:#654761; border-radius:8px; }.player-count button.selected { color:#ffe2a4; border-color:#e2b480; }
+button:focus-visible,input:focus-visible { outline-color:#ffe2a4; }
+@keyframes party-drift { 50% { translate:6px -12px; rotate:16deg; } }
+@media(max-height:650px) { .title-menu>.eyebrow { margin-bottom:16px; padding:6px 10px; }.tagline { margin-top:18px; }.mode-description { padding-top:14px; }.party-sticker { padding:8px 13px; font-size:12px; margin-bottom:-25px; } }
+@media(max-width:650px) and (orientation:portrait) { .party-sticker { display:none; }.mode-stage { padding-top:0; }.mode-description { padding-top:12px; }.title-menu>.eyebrow { font-size:8px; }.game-logo { letter-spacing:-3px; }.mode-select small { font-size:8px; }.tagline { font-size:12px; } }
+@media(max-height:440px) and (orientation:landscape) { .title-menu>.eyebrow { margin-bottom:10px; padding:4px 8px; font-size:7px; }.tagline { margin:12px 0 10px; font-size:10px; }.mode-select { gap:5px; }.mode-select button { padding:6px 10px; }.mode-stage { gap:12px; padding-top:0; }.party-sticker { margin-bottom:-22px; font-size:10px; padding:6px 10px; }.mode-description { padding-top:10px; }.game-logo { letter-spacing:-2px; } }
+@media(max-height:650px) and (orientation:portrait) {
+ .mode-description { min-height:0; padding-top:8px; }
+ .mode-description .eyebrow { display:none; }
+ .mode-description h2 { font-size:14px; margin:6px 0; }
+ .mode-description p { font-size:10px; line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+ .tagline { margin:14px 0 16px; }
+}
