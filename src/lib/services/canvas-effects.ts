@@ -66,10 +66,9 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
   ctx.font=`800 ${Math.max(13,titleSize*.58)}px ${font}`;
   if(event.chain>1){ctx.fillStyle='#ffdb92';ctx.strokeText(`${event.combo}줄 COMBO`,0,titleSize*.95);ctx.fillText(`${event.combo}줄 COMBO`,0,titleSize*.95);}
   ctx.font=`600 ${Math.max(10,titleSize*.36)}px ${font}`;ctx.fillStyle='#dcf5ff';ctx.fillText(`+${event.scoreGain.toLocaleString()}  ·  +${event.count*2} XP`,0,titleSize*(event.chain>1?1.8:1));
-  ctx.font=`600 ${Math.max(10,titleSize*.34)}px ${font}`;ctx.fillStyle='#c8b4df';ctx.fillText(event.chain>2?'모양은 몰라도, 분위기는 알지!':event.count>1?'한 번에 이렇게나?':'좋아요. 서두를 필요 없어요.',0,titleSize*(event.chain>1?2.5:1.75));
   ctx.restore();
   if(event.levelAfter>event.levelBefore){
-   ctx.globalAlpha=opacity;ctx.fillStyle='#9cf6ff';ctx.textAlign='center';ctx.font=`800 ${Math.max(13,board.width*.065)}px ${font}`;ctx.fillText(`LEVEL ${event.levelAfter} · 더 엉뚱해집니다!`,cx,board.y+board.height*.16);ctx.globalAlpha=1;
+   ctx.globalAlpha=opacity;ctx.fillStyle='#9cf6ff';ctx.textAlign='center';ctx.font=`800 ${Math.max(13,board.width*.065)}px ${font}`;ctx.fillText(`LEVEL ${event.levelAfter}`,cx,board.y+board.height*.16);ctx.globalAlpha=1;
   }
  }
  ctx.restore();

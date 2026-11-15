@@ -1,6 +1,12 @@
 import { dimensions, ghostY, type Action, type GameState, type Piece } from './game-rules.ts';
 export type RotationMotion = { age:number; angle:number; offsetX:number; offsetY:number; piece:number };
 export type DropMotion = { age:number; piece:Piece; fromY:number; distance:number };
+/** A top-down projection: one span per occupied column, regardless of tile count. */
+export function dropFootprint(piece:Piece){
+ const columns=new Map<number,{x:number;top:number;bottom:number}>();
+ for(const cell of piece.cells){const column=columns.get(cell.x);if(column){column.top=Math.min(column.top,cell.y);column.bottom=Math.max(column.bottom,cell.y);}else columns.set(cell.x,{x:cell.x,top:cell.y,bottom:cell.y});}
+ return [...columns.values()].sort((a,b)=>a.x-b.x);
+}
 /** Visual feedback is separate from collision, lock timing, and gameplay randomness. */
 export function createPieceMotion(){
  let rotation:RotationMotion|null=null;

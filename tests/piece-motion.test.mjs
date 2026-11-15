@@ -39,3 +39,9 @@ test('canvas renders rotation, drop, and clear timelines in both motion settings
   renderArena(ctx,800,600,{state:dropped,bestScore:0,ghost:true,mode:'single',playerId:0,playerCount:1,menuIndex:0,rotation:motion.rotation,drops:motion.drops.map(d=>({...d,age})),effects:[{event,age,duration:1650}],reducedMotion});
  }
 });
+
+test('drop footprint merges stacked tiles into one span per column',async()=>{
+ const {dropFootprint}=await import('../src/lib/services/piece-motion.ts');
+ const piece={x:3,y:12,color:'mint',cells:[{x:0,y:0},{x:0,y:1},{x:0,y:2},{x:1,y:2},{x:2,y:2}]};
+ assert.deepEqual(dropFootprint(piece),[{x:0,top:0,bottom:2},{x:1,top:2,bottom:2},{x:2,top:2,bottom:2}]);
+});
