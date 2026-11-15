@@ -3,9 +3,10 @@ import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canv
 import { renderClearEffects, effectShake } from './canvas-effects.ts';
 import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
+import type { RotationMotion, DropMotion } from './piece-motion.ts';
 export type CanvasView = {
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
- playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
+ playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
 };
 const palette:Record<string,string>={mint:'#ffe2a4',purple:'#a17ce0',orange:'#e9af70',blue:'#6e9ee0',pink:'#e88bb2',yellow:'#d8d96d',cyan:'#6dcacb',garbage:'#ec647e'};
 const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
@@ -63,17 +64,45 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  if(!small)text(ctx,s.combo?'분위기, 이어가는 중!':'느긋하게 쌓아보세요',combo.x+10,combo.y+68,10,'#b199bd');
  // Everything inside this bitmap is present in captureStream, including HUD and game menus. The DOM controller is intentionally excluded.
  const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(shake.x,shake.y);ctx.shadowColor='#f8a4d333';ctx.shadowBlur=22;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320','#b390b1',2);ctx.shadowBlur=0;
+ ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.width,b.height);ctx.clip();
+ const clearing=view.effects?.at(-1);
+ const collapse=clearing&&clearing.event.id===s.pieces&&clearing.age<380&&!view.reducedMotion?clearing:undefined;
+ const surviving=collapse?Array.from({length:20},(_,y)=>y).filter(y=>!collapse.event.rows.some(row=>row.y===y)):[];
  for(let y=0;y<20;y++)for(let x=0;x<10;x++){
   const r={x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)};
-  ctx.fillStyle='#242136';ctx.fillRect(r.x,r.y,r.width,r.height);if(s.board[y][x])block(ctx,r,s.board[y][x]);
+  ctx.fillStyle='#242136';ctx.fillRect(r.x,r.y,r.width,r.height);
+ }
+ for(let y=0;y<20;y++)for(let x=0;x<10;x++)if(s.board[y][x]){
+  const oldY=collapse?surviving[y-collapse.event.count]:undefined;
+  const progress=collapse?1-(1-Math.max(0,Math.min(1,(collapse.age-150)/230)))**3:1;
+  const drawY=oldY===undefined?y:oldY+(y-oldY)*progress;
+  block(ctx,{x:b.x+x*cell+1,y:b.y+drawY*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.board[y][x]);
  }
  const gy=ghostY(s);
  for(const c of s.active.cells){
   const x=s.active.x+c.x;
   if(view.ghost&&gy+c.y>=0&&!s.board[gy+c.y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+(gy+c.y)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},'',true);
-  if(s.active.y+c.y>=0)block(ctx,{x:b.x+x*cell+1,y:b.y+(s.active.y+c.y)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color);
  }
- renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion));ctx.restore();
+ const rotation=!view.reducedMotion&&view.rotation?.piece===s.pieces?view.rotation:null;
+ const size=dimensions(s.active.cells),cx=s.active.x+size.width/2,cy=s.active.y+size.height/2;
+ const ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
+ ctx.save();ctx.translate(b.x+(cx+(rotation?.offsetX??0)*ease)*cell,b.y+(cy+(rotation?.offsetY??0)*ease)*cell);ctx.rotate((rotation?.angle??0)*ease);
+ for(const c of s.active.cells)block(ctx,{x:(c.x-size.width/2)*cell+1,y:(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color);
+ ctx.restore();
+ for(const drop of view.drops??[]){
+  const fade=Math.max(0,1-drop.age/460),impact=1-(1-Math.min(1,drop.age/380))**3;
+  ctx.save();ctx.globalAlpha=fade;
+  for(const c of drop.piece.cells){
+   const x=b.x+(drop.piece.x+c.x)*cell,y=b.y+(drop.piece.y+c.y)*cell;
+   if(!view.reducedMotion&&drop.distance>0&&drop.age<180){const tail=ctx.createLinearGradient(x,b.y+(drop.fromY+c.y)*cell,x,y+cell);tail.addColorStop(0,'#ffe2a400');tail.addColorStop(1,'#ffe2a488');ctx.fillStyle=tail;ctx.fillRect(x+cell*.15,b.y+(drop.fromY+c.y)*cell,cell*.7,(drop.distance+1)*cell);}
+   ctx.fillStyle='#fff3d4';ctx.globalAlpha=fade*Math.max(0,1-drop.age/240)*.75;ctx.fillRect(x+1,y+1,cell-2,cell-2);ctx.globalAlpha=fade;
+  }
+  const d=dimensions(drop.piece.cells),x=b.x+(drop.piece.x+d.width/2)*cell,y=b.y+(drop.piece.y+d.height)*cell;
+  ctx.strokeStyle='#ffe2a4';ctx.lineWidth=Math.max(1,cell*.09)*fade;
+  if(!view.reducedMotion){ctx.beginPath();ctx.ellipse(x,y,cell*(d.width/2+impact*2),cell*(.15+impact*.55),0,0,Math.PI*2);ctx.stroke();}
+  ctx.restore();
+ }
+ renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion));ctx.restore();ctx.restore();
  box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,'HOLD · C',l.hold.x+8,l.hold.y+9);
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+28,width:l.hold.width-12,height:Math.max(12,l.hold.height-60)});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+35,24,'#5d748b','center');
  fitText(ctx,s.holdUsed?'다음 블록에 만나요':s.held?'꺼내볼까요?':'잠깐 맡아둘게요',l.hold.x+7,l.hold.y+l.hold.height-23,l.hold.width-14,8);

@@ -14,6 +14,22 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
  ctx.save();
  for(const effect of effects){
   const {event,age}=effect;
+  // Preserve the cleared rows briefly so the removal reads before the stack settles.
+  if(age<300){
+   ctx.save();
+   for(const row of event.rows){
+    const y=board.y+row.y*cell;
+    const remaining=reduced?1:Math.max(0,1-Math.max(0,age-100)/200);
+    for(let x=0;x<10;x++){
+     ctx.globalAlpha=Math.max(0,1-age/300);
+     ctx.fillStyle=age<100?'#fff4dc':x%2?'#ffa4c5':'#ffe2a4';
+     const inset=(1-remaining)*cell/2;
+     ctx.fillRect(board.x+x*cell+inset,y+inset,cell*remaining,cell*remaining);
+    }
+    ctx.globalAlpha=Math.max(0,1-age/300);ctx.strokeStyle='#fff5de';ctx.lineWidth=2;ctx.strokeRect(board.x+1,y+1,board.width-2,cell-2);
+   }
+   ctx.restore();
+  }
   const burst=Math.max(0,1-age/430);
   if(burst>0){
    ctx.save();ctx.beginPath();ctx.rect(board.x,board.y,board.width,board.height);ctx.clip();

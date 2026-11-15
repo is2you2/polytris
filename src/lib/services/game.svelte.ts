@@ -2,10 +2,12 @@ import { act, advance, newGame, type Action, type GameOptions, difficulty } from
 
 import { browserStorage, saveRun, newRunId, steamBridge, submitSteamRun } from './leaderboard.ts';
 import { createGameEffects } from './game-effects.ts';
+import { createPieceMotion } from './piece-motion.ts';
 
 export function createGame(options?:GameOptions) {
  let state = $state(newGame(options??(()=>.5)));
  const effects=createGameEffects();
+ const motion=createPieceMotion();
  let bestScore = $state(0);
  let recorded=false;
  let selectionPending=$state(false);
@@ -39,6 +41,8 @@ export function createGame(options?:GameOptions) {
  return {
   get state() { return state; },
   get effects(){return effects.items;},
+  get rotation(){return motion.rotation;},
+  get drops(){return motion.drops;},
   get leaderboardStatus(){return leaderboardStatus;},
   get selectionPending(){return selectionPending;},
   get selectedBlockIndex(){return selectedBlockIndex;},
@@ -49,11 +53,11 @@ export function createGame(options?:GameOptions) {
   loadRecord() {
    try { const saved = Number(localStorage.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }
   },
-  act(action: Action) { state = act(state, action); effects.consume(state.lastEvent); record(); finishRun(); },
-  tick(elapsed: number) { if(state.status==='running')effects.tick(elapsed); state = advance(state, elapsed); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },
+  act(action: Action) { const before=state;state = act(state, action);motion.consume(before,state,action); effects.consume(state.lastEvent); record(); finishRun(); },
+  tick(elapsed: number) { if(state.status==='running'){effects.tick(elapsed);motion.tick(elapsed);} state = advance(state, elapsed); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },
   pause() { if (state.status === 'running') state = { ...state, status: 'paused' }; },
   togglePause() { if (state.status !== 'over') state = { ...state, status: state.status === 'paused' ? 'running' : 'paused' }; },
-  restart() { if(state.status==='over'&&!recorded&&state.mode==='single')return;record();recorded=false;selectionPending=false;selectedBlockIndex=0;leaderboardStatus='idle';runId=newRunId(); state = newGame(options??Math.random); effects.clear(); },
+  restart() { if(state.status==='over'&&!recorded&&state.mode==='single')return;record();recorded=false;selectionPending=false;selectedBlockIndex=0;leaderboardStatus='idle';runId=newRunId(); state = newGame(options??Math.random); effects.clear(); motion.clear(); },
   saveRecord: record
  };
 }
