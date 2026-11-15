@@ -15,9 +15,9 @@ function box(ctx:CanvasRenderingContext2D,r:Rect,fill='#14202c',stroke='#304254'
  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
 }
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=12,color='#e8edf4',align:CanvasTextAlign='left',weight=400){
- ctx.font=`${weight} ${size}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillText(value,x,y);
+ ctx.font=`${weight} ${Math.max(14,size)}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillText(value,x,y);
 }
-function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,9,'#c5a9c9','left',600);}
+function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,14,'#c5a9c9','left',600);}
 function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false){
  if(ghost){box(ctx,r,'#ffe2a414','#ffe2a4',0);return;}
  const fill=palette[color];if(!fill)return;
@@ -26,14 +26,14 @@ function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false){
  ctx.fillStyle='#00000020';ctx.fillRect(r.x,r.y+r.height*.86,r.width,r.height*.14);
 }
 function preview(ctx:CanvasRenderingContext2D,shape:Shape,r:Rect){
- const size=dimensions(shape.cells);const cell=Math.min(18,r.width/size.width,r.height/size.height);
+ const size=dimensions(shape.cells);const cell=Math.min(24,r.width/size.width,r.height/size.height);
  const x=r.x+(r.width-cell*size.width)/2,y=r.y+(r.height-cell*size.height)/2;
  for(const c of shape.cells)block(ctx,{x:x+c.x*cell+1,y:y+c.y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},shape.color);
 }
 function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha = t.disabled ? .35 : 1;
  box(ctx,t,selected?'#ffe2a4':'#49334f',selected?'#fff0cb':'#8d647f',4);
- text(ctx,t.label,t.x+t.width/2,t.y+(t.height-12)/2,12,selected?'#4b2c42':'#ffe9ee','center',500);
+ text(ctx,t.label,t.x+t.width/2,t.y+(t.height-16)/2,16,selected?'#4b2c42':'#ffe9ee','center',500);
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
@@ -44,14 +44,14 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
  const [score,level,combo]=l.stats;const small=l.compact||l.landscape;
  const diff=difficulty(s.lines);
- label(ctx,'S C O R E',score.x+10,score.y+8);
+ label(ctx,'SCORE',score.x+10,score.y+8);
  text(ctx,s.score.toLocaleString(),score.x+10,score.y+26,small?24:38,'#f0f8ff','left',800);
  if(!small)text(ctx,`BEST  ${view.bestScore.toLocaleString()}`,score.x+10,score.y+80,10,'#a58caf');
- label(ctx,'L E V E L',level.x+10,level.y+8);
+ label(ctx,'LEVEL',level.x+10,level.y+8);
  text(ctx,String(diff.level).padStart(2,'0'),level.x+10,level.y+24,small?25:36,'#ffe2a4','left',800);
  ctx.fillStyle='#51405e';ctx.fillRect(level.x+10,level.y+level.height-9,level.width-20,3);
  ctx.fillStyle='#ffe2a4';ctx.shadowColor='#ffe2a4';ctx.shadowBlur=8;ctx.fillRect(level.x+10,level.y+level.height-9,(level.width-20)*diff.progress,3);ctx.shadowBlur=0;
- label(ctx,'C O M B O',combo.x+10,combo.y+8);
+ label(ctx,'COMBO',combo.x+10,combo.y+8);
  text(ctx,s.combo?`${s.combo}`:'—',combo.x+10,combo.y+24,small?25:36,s.combo?'#ffa9c9':'#725d84','left',800);
  // Everything inside this bitmap is present in captureStream, including HUD and game menus. The DOM controller is intentionally excluded.
  const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(shake.x,shake.y);ctx.shadowColor='#f8a4d333';ctx.shadowBlur=22;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320','#b390b1',2);ctx.shadowBlur=0;
@@ -100,7 +100,7 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
   ctx.restore();
  }
  renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion));ctx.restore();ctx.restore();
- box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,'HOLD · C',l.hold.x+8,l.hold.y+9);
+ box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,'HOLD',l.hold.x+8,l.hold.y+9);
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+28,width:l.hold.width-12,height:Math.max(12,l.hold.height-60)});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+35,24,'#5d748b','center');
  box(ctx,l.next,'#2c203b88','#6b4f70');label(ctx,'NEXT',l.next.x+8,l.next.y+9);
  const row=(l.next.height-26)/3;

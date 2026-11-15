@@ -877,3 +877,63 @@ button:focus-visible,input:focus-visible { outline-color:#ffe2a4; }
 @media(max-height:440px) { .leaderboard-screen { padding:0 0 6px; }.leaderboard-heading { margin-bottom:6px; }.leaderboard-heading h2 { font-size:15px; margin-bottom:4px; }.local-record-note { padding:4px 0 8px; font-size:9px; }.ranking-empty { padding:12px; gap:6px; }.ranking-empty>span { display:none; }.ranking-empty h2 { font-size:15px; }.ranking-empty .start-button { margin-top:8px; padding:8px; }.ranking-tabs { margin-bottom:6px; } }
 .block-badge { display:flex; align-items:center; gap:8px; min-width:60px; }.block-badge svg { width:44px; height:44px; overflow:visible; }.block-badge>small { color:#c4a6cd; font-size:10px; }.no-block { color:#8b7599; }
 @media(max-width:650px) { .block-badge { gap:3px; min-width:42px; flex-direction:column; }.block-badge svg { width:34px; height:34px; }.block-badge>small { font-size:8px; }.ranking-list td { padding:8px 5px; }.ranking-list td:nth-child(2) { font-size:11px; }.ranking-list th { padding:10px 5px; } }
+
+/* Give primary text room; settings and records scroll within their own panels. */
+.screen-heading { margin-bottom:24px; }
+.screen-heading h1 { font-size:clamp(28px,4vw,42px); }
+.secondary { font-size:17px; padding:12px 18px; }
+.system-bar { font-size:14px; }
+.options-screen { max-width:1280px; justify-content:flex-start; min-height:0; padding-top:12px; }
+.options-layout { flex:1; min-height:0; grid-template-columns:140px minmax(0,1fr); }
+.option-tabs { padding:20px 16px 0 0; }
+.option-tabs button { font-size:20px; padding:14px 16px; }
+.option-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding:24px 32px; scrollbar-width:thin; }
+.option-content h2 { font-size:24px; margin-bottom:24px; }
+.setting-row { font-size:20px; padding:26px 0; }
+.setting-row input { width:26px; height:26px; }
+.leaderboard-screen { max-width:1280px; }
+.leaderboard-heading h2 { font-size:22px; }
+.ranking-tabs button { font-size:18px; padding:12px 24px; }
+.mode-tabs { gap:12px; margin-bottom:20px; }
+.mode-tabs button { flex:1; max-width:240px; font-size:22px; font-weight:700; }
+.ranking-list table { font-size:18px; }
+.ranking-list th { font-size:16px; padding:16px; }
+.ranking-list td { padding:18px 16px; }
+.ranking-list td small,.block-badge>small { font-size:14px; }
+.ranking-score { font-size:26px; }
+.rank-medal { font-size:17px; width:34px; height:34px; }
+.ranking-empty { font-size:18px; }
+.ranking-empty h2 { font-size:26px; }
+.block-badge svg { width:54px; height:54px; }
+@media(max-width:800px) {
+ .options-layout { display:flex; flex-direction:column; }
+ .option-tabs { flex-direction:row; border-right:0; padding:0 0 12px; gap:8px; }
+ .option-tabs button { flex:1; text-align:center; padding:12px; font-size:18px; }
+ .option-content { flex:1; padding:16px 4px; }
+ .setting-row { font-size:18px; }
+ .screen-heading { margin-bottom:18px; }
+ .screen-heading h1 { font-size:30px; }
+ .secondary { font-size:16px; padding:10px 12px; }
+ .secondary kbd { display:none; }
+ .mode-tabs button { padding:12px; font-size:20px; }
+ .ranking-list table,.ranking-list td:nth-child(2) { font-size:16px; }
+ .ranking-list th { font-size:14px; padding:12px 6px; }
+ .ranking-list td { padding:14px 6px; }
+ .ranking-score { font-size:22px; }
+ .ranking-list td small,.block-badge>small { font-size:12px; }
+ .block-badge svg { width:42px; height:42px; }
+ .leaderboard-heading h2 { font-size:18px; }
+}
+@media(max-height:500px) and (orientation:landscape) {
+ .screen-heading { margin-bottom:10px; }
+ .screen-heading h1 { font-size:28px; }
+ .options-screen { padding:0; }
+ .option-content { padding:12px 20px; }
+ .options-layout { display:grid; grid-template-columns:110px minmax(0,1fr); }
+ .option-tabs { flex-direction:column; padding:10px 12px 0 0; }
+ .option-tabs button { flex:none; font-size:17px; padding:10px; }
+ .ranking-tabs { margin-bottom:10px; }
+ .mode-tabs button { font-size:18px; padding:8px 16px; }
+ .leaderboard-heading { margin-bottom:8px; }
+}
+.option-content.input-options { display:block; }

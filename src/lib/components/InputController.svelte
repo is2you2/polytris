@@ -1,7 +1,9 @@
 <script lang="ts">
  import { onMount } from 'svelte';
- import { keyboardButtons, padButtons, type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
- let { send }: { send:(message:ControllerMessage)=>void } = $props();
+ import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
+ import type { Settings } from '#lib/services/settings.svelte.js';
+ import { controls, keyboardChord, padTokens, activePadControls } from '#lib/services/control-bindings.js';
+ let { send, settings }: { send:(message:ControllerMessage)=>void; settings:Settings } = $props();
  let touch=$state(false);
  let pressed=$state(new Set<ControllerButton>());
  let root:HTMLDivElement;
@@ -41,7 +43,8 @@
   press('accessible',button);release('accessible');
  }
  function keydown(event:KeyboardEvent){
-  const button=keyboardButtons[event.code]??(event.code==='Tab'?(event.shiftKey?'up':'down'):undefined);
+  const chord=keyboardChord(event);
+  const button=controls.find(control=>settings.keyboard[control.id]===chord)?.id??(event.code==='Escape'?'start':event.code==='Tab'?(event.shiftKey?'up':'down'):undefined);
   if(!button)return;
   event.preventDefault();if(!event.repeat)press(`key-${event.code}`,button);
  }
@@ -53,10 +56,12 @@
   function poll(){
    let pad:Gamepad|undefined;
    try{pad=navigator.getGamepads?.().find((p):p is Gamepad=>Boolean(p?.connected));}catch{/* Other inputs remain available. */}
-   for(const binding of padButtons){
-    const source=`pad-${binding.control}`;
-    const active=pad&&(pad.buttons[binding.button]?.pressed||(binding.axis!==undefined&&(pad.axes[binding.axis]??0)*(binding.sign??1)>.5));
-    if(active)press(source,binding.control);else release(source);
+   const tokens=pad?padTokens(pad):[];
+   const activeControls=activePadControls(settings.gamepad,tokens);
+   for(const {id:control} of controls){
+    const source=`pad-${control}`;
+    const active=activeControls.includes(control);
+    if(active)press(source,control);else release(source);
    }
    frame=requestAnimationFrame(poll);
   }
@@ -64,7 +69,7 @@
   return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('resize',update);releaseAll();};
  });
 </script>
-<svelte:window onkeydown={keydown} onkeyup={(event)=>release(`key-${event.code}`)} onblur={releaseAll} />
+<svelte:window onkeydown={keydown} onkeyup={(event)=>{release(`key-${event.code}`);if(/^(Control|Alt|Shift|Meta)/.test(event.code))for(const source of [...sources.keys()])if(source.startsWith('key-'))release(source);}} onblur={releaseAll} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}

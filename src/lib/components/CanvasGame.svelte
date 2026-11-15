@@ -63,6 +63,6 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)backgroundPause();}} />
 <div class="canvas-game" bind:this={container}>
  <canvas bind:this={canvas} tabindex="0" aria-label={statusText} aria-describedby="canvas-status" onpointerdown={pointerdown} onpointermove={pointermove}>이 게임은 Canvas를 지원하는 환경이 필요합니다.</canvas>
- <InputController send={controls} />
+ <InputController send={controls} {settings} />
  <span id="canvas-status" class="sr-only" role="status">{statusText}</span>
 </div>

@@ -1,18 +1,28 @@
+import { defaultKeyboard, defaultPad, validKeyboard, validPad, type KeyboardBindings, type PadBindings } from './control-bindings.ts';
+import type { ControllerButton } from './controller-input.ts';
 export function createSettings() {
-	let ghost = $state(true);
+	let keyboard = $state<KeyboardBindings>({...defaultKeyboard});
+ let gamepad = $state<PadBindings>(structuredClone(defaultPad));
+ let ghost = $state(true);
 	let reducedMotion = $state(false);
 	return {
+  get keyboard(){return keyboard;},get gamepad(){return gamepad;},
+  bindKey(control:ControllerButton,chord:string){const previous=keyboard[control];const duplicate=Object.entries(keyboard).find(([id,key])=>id!==control&&key===chord);if(duplicate)keyboard[duplicate[0] as ControllerButton]=previous;keyboard[control]=chord;},
+  bindPad(control:ControllerButton,tokens:string[]){const previous=gamepad[control];const signature=[...tokens].sort().join('|');const duplicate=Object.entries(gamepad).find(([id,bindings])=>id!==control&&bindings.some(chord=>[...chord].sort().join('|')===signature));if(duplicate)gamepad[duplicate[0] as ControllerButton]=previous;gamepad[control]=[[...tokens]];},
+  resetBindings(){keyboard={...defaultKeyboard};gamepad=structuredClone(defaultPad);},
 		get ghost() { return ghost; }, set ghost(value: boolean) { ghost = value; },
 		get reducedMotion() { return reducedMotion; }, set reducedMotion(value: boolean) { reducedMotion = value; },
 		load() {
 			try {
 				const data = JSON.parse(localStorage.getItem('polytris-settings') ?? 'null');
-				if (typeof data?.ghost === 'boolean') ghost = data.ghost;
+				if(validKeyboard(data?.keyboard))keyboard=data.keyboard;
+    if(validPad(data?.gamepad))gamepad=data.gamepad;
+    if (typeof data?.ghost === 'boolean') ghost = data.ghost;
 				if (typeof data?.reducedMotion === 'boolean') reducedMotion = data.reducedMotion;
 			} catch { /* Use defaults when storage is unavailable. */ }
 		},
 		save() {
-			try { localStorage.setItem('polytris-settings', JSON.stringify({ ghost, reducedMotion })); }
+			try { localStorage.setItem('polytris-settings', JSON.stringify({ ghost, reducedMotion, keyboard, gamepad })); }
 			catch { /* Keep settings in memory for this session. */ }
 		}
 	};

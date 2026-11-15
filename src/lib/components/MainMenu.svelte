@@ -19,7 +19,7 @@
  .main-menu { position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(24px,7vh,64px); width:100%; height:100%; }
  .game-logo { font-size:clamp(42px,10vw,108px); transform-origin:center; }
  nav { display:flex; flex-direction:column; gap:8px; width:min(280px,100%); }
- button { border:1px solid transparent; border-radius:12px; padding:12px 24px; background:transparent; color:#fff0d4; font-size:clamp(17px,2.5vh,22px); font-weight:750; letter-spacing:1px; }
+ button { border:1px solid transparent; border-radius:12px; padding:12px 24px; background:transparent; color:#fff0d4; font-size:clamp(22px,3vh,28px); font-weight:750; letter-spacing:1px; }
  button:hover, button:focus-visible { background:#ffebcd; color:#493047; box-shadow:0 4px 0 #a57669; transform:translateY(-1px); }
- @media(max-height:480px) { .main-menu { gap:16px; } .game-logo { font-size:48px; } nav { gap:3px; } button { padding:7px 24px; font-size:17px; } }
+ @media(max-height:480px) { .main-menu { gap:16px; } .game-logo { font-size:48px; } nav { gap:3px; } button { padding:7px 24px; font-size:20px; } }
 </style>
