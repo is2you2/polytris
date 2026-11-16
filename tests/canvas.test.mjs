@@ -59,7 +59,7 @@ test('host owns the selected number of surfaces and cleans up hidden canvases an
   const local=canvas(),container={append:c=>children.push(c)};
   const host=createCanvasHost(local,container,4);assert.equal(host.surfaces.length,4);assert.equal(children.length,3);
   assert.equal(host.surfaces[0].canvas,local);assert.equal(children[0].dataset.playerId,'1');
-  host.resize(1,390,844,2);assert.equal(children[0].width,780);assert.equal(children[0].height,1688);
+  host.resize(1,390,844,2);assert.equal(children[0].width,390);assert.equal(children[0].height,844);
   const stream=host.capture(1);assert.equal(stream.fps,30);assert.equal(host.capture(1),stream);
   assert.throws(()=>host.capture(4),RangeError);host.dispose();host.dispose();assert.equal(stops.length,1);assert.equal(removed.length,3);assert.throws(()=>host.capture(0));
   assert.throws(()=>createCanvasHost(local,container,0),RangeError);

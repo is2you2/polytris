@@ -1,8 +1,7 @@
 import type { Rect } from './canvas-layout.ts';
 import type { ClearEffect } from './game-effects.ts';
-import { clearTitle } from './game-effects.ts';
 import { partyBurst, partyColors } from './party-art.ts';
-const font='system-ui, -apple-system, "Malgun Gothic", sans-serif';
+const font='"Courier New", monospace';
 export function effectShake(effects:ClearEffect[],reduced:boolean){
  if(reduced)return {x:0,y:0};
  const effect=effects.at(-1);if(!effect||effect.age>250||effect.event.count===1&&effect.event.chain===1)return {x:0,y:0};
@@ -55,21 +54,22 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
  const effect=effects.at(-1);
  if(effect){
   const {event,age,duration}=effect;
-  const opacity=Math.min(1,age/65)*Math.min(1,(duration-age)/350);
-  const pop=reduced?1:1+Math.max(0,1-age/190)*.16;
-  const cx=board.x+board.width/2,cy=board.y+board.height*.36-(reduced?0:Math.min(18,age/70));
-  const titleSize=Math.max(18,Math.min(40,board.width*.13));
-  ctx.save();ctx.translate(cx,cy);ctx.scale(pop,pop);ctx.globalAlpha=opacity;
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.shadowColor=event.count>1?'#ff9fc4':'#ffe2a4';ctx.shadowBlur=reduced?0:22;
-  ctx.font=`900 ${titleSize}px ${font}`;ctx.lineWidth=5;ctx.strokeStyle='#281a3aee';ctx.strokeText(clearTitle(event.count),0,0);ctx.fillStyle=event.count>1?'#ffd5e5':'#fff0c7';ctx.fillText(clearTitle(event.count),0,0);ctx.shadowBlur=0;
-  ctx.font=`800 ${Math.max(13,titleSize*.58)}px ${font}`;
-  if(event.chain>1){ctx.fillStyle='#ffdb92';ctx.strokeText(`${event.combo}줄 COMBO`,0,titleSize*.95);ctx.fillText(`${event.combo}줄 COMBO`,0,titleSize*.95);}
-  ctx.font=`600 ${Math.max(10,titleSize*.36)}px ${font}`;ctx.fillStyle='#dcf5ff';ctx.fillText(`+${event.scoreGain.toLocaleString()}  ·  +${event.count*2} XP`,0,titleSize*(event.chain>1?1.8:1));
-  ctx.restore();
-  if(event.levelAfter>event.levelBefore){
-   ctx.globalAlpha=opacity;ctx.fillStyle='#9cf6ff';ctx.textAlign='center';ctx.font=`800 ${Math.max(13,board.width*.065)}px ${font}`;ctx.fillText(`LEVEL ${event.levelAfter}`,cx,board.y+board.height*.16);ctx.globalAlpha=1;
+  const textDuration=Math.min(duration,event.chain>1?1000:700);
+  const opacity=Math.min(1,age/40)*Math.max(0,Math.min(1,(textDuration-age)/160));
+  const cx=board.x+board.width/2,cy=board.y+board.height*.34;
+  const titleSize=Math.round(Math.max(20,Math.min(38,board.width*.16)));
+  const headline=event.chain>1?`${event.combo} COMBO`:event.count===1?'CLEAR!':event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`;
+  ctx.save();ctx.globalAlpha=opacity;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=`900 ${titleSize}px ${font}`;
+  ctx.fillStyle='#171323';ctx.fillText(headline,cx+2,cy+3);
+  ctx.fillStyle=event.chain>1?'#ffe66d':'#ff85b8';ctx.fillText(headline,cx,cy);
+  // Multi-line clears and consecutive clears remain distinct, in two short titles.
+  if(event.chain>1&&event.count>1){
+   ctx.font=`900 ${Math.max(16,Math.round(titleSize*.6))}px ${font}`;
+   ctx.fillStyle='#9ce8d1';ctx.fillText(event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`,cx,cy+titleSize);
   }
+  if(event.levelAfter>event.levelBefore){ctx.font=`900 16px ${font}`;ctx.fillStyle='#95dcff';ctx.fillText(`LV ${event.levelAfter}`,cx,board.y+board.height*.16);}
+  ctx.restore();
  }
  ctx.restore();
 }

@@ -51,12 +51,12 @@
 
 <style>
  .binding-devices { display:flex; gap:12px; }
- .binding-devices button { border:1px solid #775c80; background:#30233d; color:#cdb8d6; border-radius:10px; padding:12px 20px; font-size:18px; }
+ .binding-devices button { border:1px solid #775c80; background:#30233d; color:#cdb8d6; border-radius:2px; padding:12px 20px; font-size:18px; }
  .binding-devices button.selected { background:#ffe2a4; color:#493047; }
  .binding-status { min-height:32px; padding-top:10px; font-size:16px; color:#ffe2a4; }
  .binding-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; }
  .binding-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:68px; border-bottom:1px solid #ffffff12; font-size:18px; }
- .binding-row button { padding:10px 14px; min-width:96px; max-width:65%; border:1px solid #775c80; background:#30233d; color:#fff0d4; border-radius:8px; font-size:17px; overflow-wrap:anywhere; }
+ .binding-row button { padding:10px 14px; min-width:96px; max-width:65%; border:1px solid #775c80; background:#30233d; color:#fff0d4; border-radius:2px; font-size:17px; overflow-wrap:anywhere; }
  .binding-row button.waiting { border-color:#ffe2a4; color:#ffe2a4; }
  .binding-footer { display:flex; justify-content:flex-end; gap:12px; margin-top:20px; }
  @media(max-width:800px) { .binding-list { grid-template-columns:1fr; } }

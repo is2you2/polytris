@@ -821,7 +821,7 @@ hr {
 .canvas-game { position:relative; width:100%; height:100%; min-height:0; overflow:hidden; }
 .canvas-game>canvas:first-child { display:block; width:100%; height:100%; touch-action:none; outline:none; }
 .canvas-game>canvas:first-child:focus-visible { outline:2px solid #b8ef8055; outline-offset:-2px; }
-.participant-surface { position:absolute; left:-10000px; top:0; width:1280px; height:720px; pointer-events:none; visibility:hidden; }
+.participant-surface { position:absolute; left:-10000px; top:0; width:960px; height:540px; pointer-events:none; visibility:hidden; }
 .player-count { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:11px; color:#8c9fb4; }
 .player-count>span { margin-right:auto; }
 .player-count button { background:#172534; border:1px solid #33475d; border-radius:4px; padding:6px 12px; font-size:11px; }
@@ -937,3 +937,19 @@ button:focus-visible,input:focus-visible { outline-color:#ffe2a4; }
  .leaderboard-heading { margin-bottom:8px; }
 }
 .option-content.input-options { display:block; }
+
+/* Party arcade: hard edges, punchy colors and a shared low-resolution bitmap. */
+:root { font-family:'Courier New','Malgun Gothic',monospace; background:#191329; color:#fff3cf; }
+.app-shell { background:repeating-conic-gradient(#21182f 0 25%,#191329 0 50%) 0 0 / 64px 64px; }
+.ambient { background:none; mask-image:none; border-top:4px solid #ff85b8; border-bottom:4px solid #9ce8d1; }
+.game-logo { color:#fff3cf; text-shadow:4px 4px 0 #a65183,8px 8px 0 #100d1c; transform:none; }
+.game-logo span { color:#ff85b8; }.game-logo i { color:#ffe66d; }
+.canvas-game>canvas:first-child { image-rendering:pixelated; }
+.secondary,.start-button,.options-button,.ranking-tabs button,.player-count button,.option-tabs button { border-radius:2px; }
+.secondary,.ranking-tabs button,.player-count button { border:2px solid #93729d; background:#30213f; }
+.ranking-tabs .selected,.player-count button.selected { color:#191329; background:#ffe66d; border-color:#fff3cf; box-shadow:3px 3px 0 #0c0916; }
+.start-button { background:#ff85b8; color:#26152c; box-shadow:4px 4px 0 #100d1c; }
+.start-button:hover { background:#ffb3d2; }
+.option-tabs button.selected { background:#382544; color:#ffe66d; border-color:#ff85b8; }
+.ranking-list { border-top:2px solid #93729d; border-bottom:2px solid #93729d; }
+.party-confetti i { border-radius:0; animation:none; opacity:.4; }
