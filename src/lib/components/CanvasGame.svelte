@@ -2,6 +2,7 @@
  import { onMount } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
+ import { chooseBoardRows } from '#lib/services/board-profile.js';
  import { createGame } from '#lib/services/game.svelte.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
@@ -10,7 +11,8 @@
  import InputController from './InputController.svelte';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
  let { app, settings }: { app:App; settings:Settings } = $props();
- const game=createGame();
+ const options={rows:24};
+ const game=createGame(options);
  const input=createCanvasInput(game,()=>app.open('home'));
  let canvas:HTMLCanvasElement;
  let container:HTMLDivElement;
@@ -39,17 +41,18 @@
  }
  function pointermove(event:PointerEvent){canvas.style.cursor=target(event)?'pointer':'default';}
  onMount(()=>{
-  game.loadRecord();game.restart();
+  game.loadRecord();
   const mode=app.mode;
   host=createCanvasHost(canvas,container,mode==='single'?1:app.playerCount);
   const resize=()=>{
    const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;
    host?.resize(0,rect.width*Math.min(1,ratio),rect.height*Math.min(1,ratio));
    const surface=host?.surfaces[0];if(!surface)return;
+   options.rows=chooseBoardRows(surface.width,surface.height);
    const display=canvasPresentation(rect.width,rect.height,ratio,surface);
    Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
   };
-  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();canvas.focus();
+  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();game.restart();canvas.focus();
   let frame=0,last=performance.now(),previousStatus='',partyTime=0,endAge=0;
   const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
@@ -58,8 +61,8 @@
    if(game.state.status!=='paused')partyTime+=elapsed;
    endAge=game.state.status==='over'?endAge+elapsed:0;
    host?.render(playerId=>({state:game.state,bestScore:game.bestScore,ghost:settings.ghost,mode,playerId,playerCount:mode==='single'?1:app.playerCount,menuIndex:input.menuIndex,effects:game.effects,attack:game.attack,rotation:game.rotation,drops:game.drops,reducedMotion:settings.reducedMotion||motionQuery.matches,time:partyTime,endAge,selectionPending:game.selectionPending,selectedBlockIndex:game.selectedBlockIndex}));
-   const announcement=`${game.state.status}:${game.selectionPending}:${game.selectedBlockIndex}`;
-   if(previousStatus!==announcement){previousStatus=announcement;statusText=mode!=='single'?'멀티플레이 연결 준비 중. Enter로 메인 메뉴.':game.selectionPending?`게임 오버. 최대 ${game.state.collection.maxCells}칸 후보 ${game.selectedBlockIndex+1}/${game.state.collection.shapes.length}. 방향키로 블록 선택, Enter로 기록 확정.`:game.state.status==='over'?`게임 오버. ${game.state.score}점. 기록 확정 완료. Enter 다시 시작, 방향키 메뉴 선택.`:game.state.status==='paused'?'일시정지. 방향키 메뉴 선택, Enter 확인.':'플레이 중. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.';}
+   const announcement=`${game.state.status}:${game.selectionPending}:${game.selectedBlockIndex}:${game.state.board.length}`;
+   if(previousStatus!==announcement){previousStatus=announcement;statusText=mode!=='single'?'멀티플레이 연결 준비 중. Enter로 메인 메뉴.':game.selectionPending?`게임 오버. 최대 ${game.state.collection.maxCells}칸 후보 ${game.selectedBlockIndex+1}/${game.state.collection.shapes.length}. 방향키로 블록 선택, Enter로 기록 확정.`:game.state.status==='over'?`게임 오버. ${game.state.score}점. 기록 확정 완료. Enter 다시 시작, 방향키 메뉴 선택.`:game.state.status==='paused'?'일시정지. 방향키 메뉴 선택, Enter 확인.':`플레이 중. ${game.state.board.length}행. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.`;}
    frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);

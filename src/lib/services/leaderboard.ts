@@ -9,7 +9,7 @@ export const recordKey=(mode:RecordMode)=>mode==='single'?RECORDS_KEY:`polytris-
 export const RECORDS_KEY = 'polytris-solo-records-v1';
 export const MAX_SCORE = 2_147_483_647;
 export type LeaderboardScope = 'global' | 'friends' | 'around-user';
-export type RunRecord = { mode?:RecordMode; id:string; score:number; lines:number; combo:number; level:number; recordedAt:number; block?:Shape };
+export type RunRecord = { mode?:RecordMode; rows?:number; id:string; score:number; lines:number; combo:number; level:number; recordedAt:number; block?:Shape };
 export type LeaderboardEntry = { id:string; rank:number; name:string; score:number; lines:number; combo:number; level:number; recordedAt?:number; isSelf:boolean; block?:Shape };
 /** Electron preload exposes only this application-specific contract, never publisher keys or native handles. */
 export type SteamLeaderboardBridge = {
@@ -21,7 +21,7 @@ function nonnegative(value:unknown):value is number{return typeof value==='numbe
 export function validRun(value:unknown):value is RunRecord {
  if(!value||typeof value!=='object')return false;
  const r=value as Partial<RunRecord>;
- return (r.mode===undefined||['single','versus','coop'].includes(r.mode))&&typeof r.id==='string'&&r.id.length>0&&r.id.length<=100&&nonnegative(r.score)&&nonnegative(r.lines)&&nonnegative(r.combo)&&nonnegative(r.level)&&r.level>0&&typeof r.recordedAt==='number'&&Number.isSafeInteger(r.recordedAt)&&r.recordedAt>0&&(r.block===undefined||validBlock(r.block));
+ return (r.rows===undefined||(Number.isInteger(r.rows)&&r.rows>=20&&r.rows<=32))&&(r.mode===undefined||['single','versus','coop'].includes(r.mode))&&typeof r.id==='string'&&r.id.length>0&&r.id.length<=100&&nonnegative(r.score)&&nonnegative(r.lines)&&nonnegative(r.combo)&&nonnegative(r.level)&&r.level>0&&typeof r.recordedAt==='number'&&Number.isSafeInteger(r.recordedAt)&&r.recordedAt>0&&(r.block===undefined||validBlock(r.block));
 }
 export function loadRuns(storage?:RecordStorage,mode:RecordMode='single'):RunRecord[]{
  try{const parsed:unknown=JSON.parse(storage?.getItem(recordKey(mode))??'[]');return Array.isArray(parsed)?parsed.filter(validRun).filter(run=>(run.mode??'single')===mode).sort((a,b)=>b.score-a.score||a.recordedAt-b.recordedAt).slice(0,20):[];}catch{return [];}

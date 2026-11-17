@@ -26,7 +26,7 @@ export function createGame(options?:GameOptions,recordRuns=true) {
   if(!block)return;
   recorded=true;selectionPending=false;
   if(!runId)runId=newRunId();
-  const run={mode:state.mode,id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:difficulty(state.lines).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
+  const run={mode:state.mode,rows:state.board.length,id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:difficulty(state.lines,state.mode).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
   try{saveRun(browserStorage(),run);leaderboardStatus='saved';}catch{leaderboardStatus='upload-failed';return;}
   const bridge=steamBridge();
   if(bridge&&state.mode==='single')void submitSteamRun(bridge,run).then(()=>{if(runId===run.id)leaderboardStatus='uploaded';}).catch(()=>{if(runId===run.id)leaderboardStatus='upload-failed';});

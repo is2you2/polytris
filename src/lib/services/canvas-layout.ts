@@ -1,3 +1,4 @@
+import { sidebarWidth, boardMargin } from './board-profile.ts';
 import type { Action } from './game-rules.ts';
 export type Rect = { x: number; y: number; width: number; height: number };
 export type CanvasCommand = Action | 'pause' | 'resume' | 'restart' | 'exit' | 'pick-shape' | 'confirm-shape' | 'previous-shapes' | 'next-shapes';
@@ -5,49 +6,40 @@ export type HitTarget = Rect & { command: CanvasCommand; label: string; disabled
 export type ArenaLayout = {
  width: number; height: number; compact: boolean; landscape: boolean;
  board: Rect; stats: Rect[]; hold: Rect; next: Rect;
- targets: HitTarget[]; menu: Rect; footerY: number; opponent:Rect|null;
+ targets: HitTarget[]; menu: Rect; footerY: number; opponent:Rect|null; sidebar:Rect; heading:Rect; dense:boolean; rows:number;
 };
-export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false,opponentPreview=false): ArenaLayout {
- const compact = !duelPanel && (height >= width||opponentPreview);
- const landscape = duelPanel || width > height && height < 470;
- const pad = compact ? 12 : Math.min(44, width * .04);
- const smallPreview=opponentPreview&&compact&&height<540;
- const narrowDuel=duelPanel&&width<360;
- const header = smallPreview?24:landscape ? 46 : 64;
- const footer = 26;
- const statsHeight = compact ? (smallPreview?52:60) : 0;
- const top = header + statsHeight + (compact ? (smallPreview?8:10) : 0);
- const bottom = height - footer - 10;
- const side = compact ? 76 : landscape ? Math.min(140,Math.max(72,Math.floor(width*.2))) : Math.min(180, width * .18);
- const gap = compact ? 10 : landscape ? 12 : 24;
- const availableWidth = width - pad * 2 - (compact ? side + gap : 2 * (side + gap));
- const cell = Math.max(1, Math.floor(Math.min((bottom - top) / 20, availableWidth / 10)));
- const board = { x: compact ? pad + (availableWidth - cell * 10) / 2 : (width - cell * 10) / 2, y: top + Math.max(0, (bottom - top - cell * 20) / 2), width: cell * 10, height: cell * 20 };
- const stats: Rect[] = compact
-  ? Array.from({length:3},(_,i)=>({x:pad+i*(width-pad*2+6)/3,y:header,width:(width-pad*2-12)/3,height:statsHeight}))
-  : Array.from({length:3},(_,i)=>({x:board.x-gap-side,y:top+i*(landscape?62:112),width:side,height:landscape?56:102}));
- const right = compact ? width - pad - side : board.x + board.width + gap;
- const hold = { x:right,y:top,width:side,height:landscape?90:compact?104:116 };
- const next = { x:right,y:top+hold.height+10,width:side,height:Math.min(landscape?138:232,bottom-top-hold.height-10) };
- let opponent:Rect|null=null;
- if(opponentPreview&&compact){
-  const available=bottom-top;
-  hold.height=Math.min(80,Math.max(48,Math.floor(available*.2)));
-  next.y=hold.y+hold.height+8;next.height=Math.min(120,Math.max(40,Math.floor(available*(available<240?.2:.28))));
-  const cell=Math.max(1,Math.floor(Math.min((side-4)/10,(bottom-next.y-next.height-24)/20)));
-  opponent={x:right+(side-cell*10-2)/2,y:next.y+next.height+22,width:cell*10+2,height:cell*20+2};
+export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false,opponentPreview=false,rows=20,opponentRows=rows): ArenaLayout {
+ const compact=!duelPanel&&(height>=width||opponentPreview),landscape=duelPanel||width>height&&height<470;
+ const margin=boardMargin,side=sidebarWidth(width),available=height-margin*2,short=height<420,micro=height<280,gap=micro?2:short?4:6;
+ const sidebar={x:margin,y:margin,width:side,height:available};
+ const headingHeight=micro?16:20;
+ const heading={x:margin,y:margin,width:side,height:headingHeight};
+ const pauseHeight=micro?20:short?24:28,statMin=micro?22:short?26:40,holdMin=micro?32:short?36:52,nextMin=micro?20:short?24:48;
+ const baseMin=headingHeight+pauseHeight+gap*6+statMin*3+holdMin+nextMin;
+ let opponent:Rect|null=null,opponentHeight=0;
+ if(opponentPreview){
+  const room=Math.max(opponentRows+2,available-baseMin-20-gap);
+  const unit=Math.max(1,Math.floor(Math.min((side-4)/10,(available*.24-2)/opponentRows,(room-2)/opponentRows)));
+  opponentHeight=unit*opponentRows+2;
  }
- if(narrowDuel){
-  const margin=8,sidebar=64,spacing=8,boardTop=height<320?64:70,boardBottom=height-24;
-  const unit=Math.max(1,Math.floor(Math.min((width-margin*2-sidebar-spacing)/10,(boardBottom-boardTop)/20)));
-  board.x=Math.floor((width-unit*10-sidebar-spacing)/2);board.y=boardTop+Math.floor((boardBottom-boardTop-unit*20)/2);board.width=unit*10;board.height=unit*20;
-  stats.forEach((r,i)=>Object.assign(r,{x:margin+i*(width-margin*2)/3,y:26,width:(width-margin*2)/3-4,height:36}));
-  Object.assign(hold,{x:board.x+board.width+spacing,y:boardTop,width:sidebar,height:70});
-  Object.assign(next,{x:hold.x,y:hold.y+hold.height+8,width:sidebar,height:Math.max(1,Math.min(176,boardBottom-hold.y-hold.height-8))});
+ const ui=available-headingHeight-pauseHeight-gap*6-(opponentPreview?opponentHeight+20+gap:0);
+ const spare=Math.max(0,ui-statMin*3-holdMin-nextMin);
+ const statHeight=statMin+Math.min(24,Math.floor(spare*.1));
+ const holdHeight=holdMin+Math.min(60,Math.floor(spare*.18));
+ const nextHeight=Math.max(nextMin,ui-statHeight*3-holdHeight);
+ const pauseY=margin+headingHeight+gap;
+ const stats=Array.from({length:3},(_,i)=>({x:margin,y:pauseY+pauseHeight+gap+i*(statHeight+gap),width:side,height:statHeight}));
+ const hold={x:margin,y:stats[2].y+statHeight+gap,width:side,height:holdHeight};
+ const next={x:margin,y:hold.y+hold.height+gap,width:side,height:nextHeight};
+ if(opponentPreview){
+  const unit=(opponentHeight-2)/opponentRows;
+  opponent={x:margin+(side-unit*10-2)/2,y:next.y+next.height+20+gap,width:unit*10+2,height:opponentHeight};
  }
- // Only game UI lives in the bitmap. Device controllers are separate DOM components.
- const targets: HitTarget[] = [{x:width-pad-100,y:14,width:100,height:30,command:'pause',label:'일시정지',disabled:status==='over'}];
- if(narrowDuel||smallPreview)Object.assign(targets[0],{x:width-(narrowDuel?8:12)-(narrowDuel?32:100),y:4,width:narrowDuel?32:100,height:24,label:narrowDuel?'II':'일시정지'});
+ const boardSpace=width-margin*2-side-8;
+ const cell=Math.max(1,Math.floor(Math.min(available/rows,boardSpace/10)));
+ const board={x:margin+side+8+(boardSpace-cell*10)/2,y:margin+(available-cell*rows)/2,width:cell*10,height:cell*rows};
+ const dense=statHeight<50;
+ const targets:HitTarget[]=[{x:margin+2,y:pauseY,width:side-4,height:pauseHeight,command:'pause',label:'일시정지',disabled:status==='over'}];
  const menuWidth = selection?Math.min(440,width-32):Math.min(320,width-40);
  const menuHeight = Math.min(selection?372:status==='over'?276:250,height-24);
  const menu = {x:(width-menuWidth)/2,y:selection&&compact&&height<650?Math.min(50,(height-menuHeight)/2):(height-menuHeight)/2,width:menuWidth,height:menuHeight};
@@ -71,8 +63,8 @@ export function arenaLayout(width: number, height: number, status: string, selec
   commands.forEach((command,i)=>targets.push({x:menu.x+22,y:menu.y+(status==='over'?155:100)+i*42,width:menuWidth-44,height:34,command,label:labels[command as keyof typeof labels]}));
  }
 
- for(const rect of [board,...stats,hold,next,...targets,menu,...(opponent?[opponent]:[])]){rect.x=Math.round(rect.x);rect.y=Math.round(rect.y);rect.width=Math.round(rect.width);rect.height=Math.round(rect.height);}
- return {width,height,compact,landscape,board,stats,hold,next,targets,menu,opponent,footerY:height-footer};
+ for(const rect of [board,...stats,hold,next,heading,sidebar,...targets,menu,...(opponent?[opponent]:[])]){rect.x=Math.round(rect.x);rect.y=Math.round(rect.y);rect.width=Math.round(rect.width);rect.height=Math.round(rect.height);}
+ return {width,height,compact,landscape,board,stats,hold,next,targets,menu,opponent,sidebar,heading,dense,rows,footerY:height};
 }
 export function hitTest(targets: HitTarget[], x: number, y: number): HitTarget | undefined {
  return [...targets].reverse().find(t=>!t.disabled && x>=t.x && x<=t.x+t.width && y>=t.y && y<=t.y+t.height);

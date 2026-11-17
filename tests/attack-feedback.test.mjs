@@ -45,7 +45,7 @@ test('an empty hold that draws a fresh incoming attack still introduces it',()=>
  const after=act(before,'hold');effects.consume(before,after);assert.ok(after.active.garbage);assert.equal(effects.current.from,1);
 });
 test('taunts rotate without adjacent repeats or touching gameplay randomness',()=>{
- assert.equal(new Set(ATTACK_TAUNTS.map(t=>t.text)).size,6);
+ assert.equal(new Set(ATTACK_TAUNTS.map(t=>t.text)).size,ATTACK_TAUNTS.length);
  for(let id=1;id<20;id++)assert.notEqual(attackTaunt(id).text,attackTaunt(id+1).text);
  assert.equal(attackTaunt(1).text,'이거나 먹어라!');assert.equal(attackTaunt(2).text,'선물 받아라!');
 });

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, act, advance, ghostY, clearRows, difficulty, complexShape, fits } from '../src/lib/services/game-rules.ts';
+import { chooseBoardRows } from '../src/lib/services/board-profile.ts';
+import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
+import { canvasResolution, duelResolution } from '../src/lib/services/canvas-resolution.ts';
+import { planBot } from '../src/lib/services/bot-planner.ts';
+import { seededRandom } from '../src/lib/services/game-random.ts';
+
+test('expanded boards preserve their height through collision, clearing and gravity',()=>{
+ for(const rows of [24,28,32]){
+  const state=newGame({rows,seed:42});assert.equal(state.board.length,rows);
+  const floor=ghostY(state);assert.ok(floor>16);
+  const after=act(state,'drop');assert.equal(after.board.length,rows);assert.equal(after.pieces,1);
+  const blank=Array.from({length:rows},()=>Array(10).fill(''));for(let y=rows-6;y<rows;y++)blank[y].fill('mint');
+  const cleared=clearRows(blank);assert.equal(cleared.count,6);assert.equal(cleared.board.length,rows);assert.equal(cleared.rows[0].y,rows-6);
+  assert.ok(fits(state.board,state.active));assert.ok(!fits(state.board,{...state.active,y:rows}));
+ }
+ const a=advance(newGame({rows:20,seed:42}),16000),b=advance(newGame({rows:32,seed:42}),16000);assert.ok(a.pieces>b.pieces);
+});
+test('single play unlocks 12 cells, while versus keeps its existing eight-cell cap',()=>{
+ assert.equal(difficulty(40,'single').maxCells,12);assert.equal(difficulty(100,'versus').maxCells,8);
+ let state={...newGame({seed:1}),lines:40},seen=false;
+ for(let i=0;i<5;i++){state=act({...state,board:Array.from({length:20},()=>Array(10).fill(''))},'drop',()=>0);if(state.next.some(shape=>shape.cells.length===12))seen=true;}
+ assert.ok(seen);
+});
+test('left-side game UI releases the vertical playfield for all supported board profiles',()=>{
+ for(const [width,height] of [[1920,1080],[1280,720],[800,600],[390,844],[320,480],[600,600],[568,320]])for(const versus of [false,true]){
+  const size=(versus?duelResolution:canvasResolution)(width,height),rows=chooseBoardRows(size.width,size.height,versus);
+  assert.ok(rows>=24&&rows<=32);
+  const split=versus&&size.width>size.height&&size.width>=400,panel=split?Math.floor(size.width/2):size.width;
+  const l=arenaLayout(panel,size.height,'running',undefined,split,versus&&!split,rows);
+  for(const rect of [l.board,...l.stats,l.hold,l.next,...l.targets,...(l.opponent?[l.opponent]:[])])assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=panel+1&&rect.y+rect.height<=size.height+1,JSON.stringify({width,height,versus,rows,rect,panel}));
+  assert.ok(l.targets[0].x+l.targets[0].width<l.board.x);
+  assert.equal(l.board.height/l.board.width,rows/10);
+  assert.ok(l.board.y<=24,JSON.stringify({width,height,rows,l:l.board}));
+ }
+});
+test('computer player evaluates and legally places a 12-cell block on a 32-row board',()=>{
+ const state=newGame({mode:'versus',seed:1,rows:32}),shape=complexShape(12,seededRandom(17));state.active={...shape,x:Math.floor((10-Math.max(...shape.cells.map(c=>c.x))-1)/2),y:0};
+ const plan=planBot(state,'hard');assert.ok(plan);assert.equal(plan.truncated,false);
+ const after=plan.actions.reduce((s,a)=>act(s,a,()=>.5),state);assert.equal(after.pieces,1);assert.equal(after.board.length,32);
+});

@@ -1,12 +1,22 @@
+import { createAttackPressure } from './attack-pressure.ts';
+import type { Action } from './game-rules.ts';
 import { mixSeed } from './game-random.ts';
 import { attackSize, type GameState } from './game-rules.ts';
 export type MatchResult='WIN'|'LOSE'|'DRAW';
-export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number):void;end():void};
+export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number):void;end():void;act(action:Action):void};
 /** One host owns both boards; an attack never changes the seeded base piece sequence. */
 export function createComputerMatch(players:[MatchPlayer,MatchPlayer],seed:number){
+ const pressure=players.map(()=>createAttackPressure(players.length));
  const seen=[0,0];let serial=0,result:MatchResult|null=null;
  return {
   get result(){return result;},
+  get pressures(){pressure.forEach((gate,i)=>gate.sync(players[i].state));return pressure.map(gate=>gate.state);},
+  tick(elapsed:number){
+   this.resolve();if(result)return;
+   for(let i=0;i<players.length&&!result;i++)if(pressure[i].tick(players[i].state,elapsed)){
+    players[i].act('drop');this.resolve();pressure[i].afterDrop(players[i].state);
+   }
+  },
   resolve(){
    if(result)return result;
    for(let from=0;from<2;from++){

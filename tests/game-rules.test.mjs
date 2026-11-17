@@ -76,9 +76,9 @@ test('paused and ended games ignore actions and time',()=>{
 });
 test('difficulty grows complexity while retaining majority four-cell blocks',()=>{
  assert.deepEqual(difficulty(0),{level:1,maxCells:4,complexChance:0,remaining:5,experience:0,progress:0});
- assert.equal(difficulty(5).maxCells,5);assert.equal(difficulty(10).maxCells,6);assert.equal(difficulty(100).maxCells,8);
+ assert.equal(difficulty(5).maxCells,5);assert.equal(difficulty(10).maxCells,6);assert.equal(difficulty(100).maxCells,12);
  assert.ok(difficulty(1000).complexChance<.5);
- let s={...stateWith(),lines:40};s=act(s,'drop',()=>0);assert.equal(s.next.at(-1).cells.length,8);
+ let s={...stateWith(),lines:40};s=act(s,'drop',()=>0);assert.equal(s.next.at(-1).cells.length,12);
  s=act({...s,board:emptyBoard()},'drop',()=>.99);assert.equal(s.next.at(-1).cells.length,4);
 });
 test('generated polyominoes contain unique, connected cells and fit the board',()=>{

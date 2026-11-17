@@ -2,6 +2,7 @@
  import { onMount } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
+ import { chooseBoardRows } from '#lib/services/board-profile.js';
  import { createGame } from '#lib/services/game.svelte.js';
  import { createComputerMatch } from '#lib/services/computer-match.js';
  import { createBotClient } from '#lib/services/bot-client.js';
@@ -14,7 +15,7 @@
  import type { Action, GameState } from '#lib/services/game-rules.js';
  import InputController from './InputController.svelte';
  let { app, settings }:{app:App;settings:Settings}=$props();
- const options={mode:'versus' as const,seed:1};
+ const options={mode:'versus' as const,seed:1,rows:24};
  const you=createGame(options),cpu=createGame(options,false);
  let match=createComputerMatch([you,cpu],options.seed);
  let host:ReturnType<typeof createCanvasHost>|undefined,client:ReturnType<typeof createBotClient>|undefined;
@@ -46,15 +47,15 @@
   });
  }
  onMount(()=>{
-  client=createBotClient();reset();host=createCanvasHost(canvas,container,1,duelResolution);
-  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width,rect.height,ratio);const display=canvasPresentation(rect.width,rect.height,ratio,host!.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});};
-  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();canvas.focus();
+  client=createBotClient();host=createCanvasHost(canvas,container,1,duelResolution);
+  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width,rect.height,ratio);options.rows=chooseBoardRows(host!.surfaces[0].width,host!.surfaces[0].height,true);const display=canvasPresentation(rect.width,rect.height,ratio,host!.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});};
+  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();reset();canvas.focus();
   let last=performance.now(),frame=0;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
    const elapsed=Math.min(100,now-last);last=now;input.tick(now);
    if(!match.result&&you.state.status==='running'){
-    clock+=elapsed;you.tick(elapsed);cpu.tick(elapsed);
+    clock+=elapsed;you.tick(elapsed);cpu.tick(elapsed);match.tick(elapsed);
     if(actions.length&&signature(cpu.state)!==expected){actions=[];nextDecision=clock;}
     if(actions.length&&clock>=nextAction&&cpu.state.status==='running'){
      const action=actions.shift()!,before=cpu.state;cpu.act(action);
@@ -65,8 +66,8 @@
     const result=match.resolve();if(result){generation++;actions=[];}else if(!actions.length)think();
    }
    const common={bestScore:0,ghost:settings.ghost,mode:'versus' as const,playerCount:2,localVersus:true,reducedMotion:settings.reducedMotion||reduced.matches,time:clock};
-   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
-   const next=`컴퓨터 대전 · ${levelLabel} · ${match.result??(you.state.status==='paused'?'일시정지':'플레이 중')}${you.selectionPending?' · 최악의 블록 선택':''}${you.state.active.garbage?' · CPU가 보낸 공격 블록':''}`;
+   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,pressure:match.pressures[0],effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,pressure:match.pressures[1],effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
+   const next=`컴퓨터 대전 · ${levelLabel} · ${you.state.board.length}행 · ${match.result??(you.state.status==='paused'?'일시정지':'플레이 중')}${you.selectionPending?' · 최악의 블록 선택':''}${you.state.active.garbage?' · CPU가 보낸 공격 블록':''}${match.pressures[0].remainingMs!==null?` · 강제 착지 ${Math.ceil(match.pressures[0].remainingMs!/1000)}초`:''}`;
    if(statusText!==next)statusText=next;
    frame=requestAnimationFrame(loop);
   }
