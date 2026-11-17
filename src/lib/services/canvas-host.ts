@@ -15,7 +15,7 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
  });
  function get(playerId:number){if(disposed)throw new Error('Canvas host is disposed');const surface=surfaces[playerId];if(!surface)throw new RangeError('Unknown player');return surface;}
  function resize(playerId:number,width:number,height:number,_ratio=1){
-  const surface=get(playerId);const size=resolution(width,height);surface.width=size.width;surface.height=size.height;
+  const surface=get(playerId);const size=resolution(width,height,_ratio);surface.width=size.width;surface.height=size.height;
   const w=size.width,h=size.height;
   if(surface.canvas.width!==w||surface.canvas.height!==h){surface.canvas.width=w;surface.canvas.height=h;}
  }

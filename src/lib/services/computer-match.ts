@@ -1,7 +1,7 @@
 import { mixSeed } from './game-random.ts';
 import { attackSize, type GameState } from './game-rules.ts';
 export type MatchResult='WIN'|'LOSE'|'DRAW';
-export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number):void;end():void};
+export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number):void;end():void};
 /** One host owns both boards; an attack never changes the seeded base piece sequence. */
 export function createComputerMatch(players:[MatchPlayer,MatchPlayer],seed:number){
  const seen=[0,0];let serial=0,result:MatchResult|null=null;
@@ -13,7 +13,7 @@ export function createComputerMatch(players:[MatchPlayer,MatchPlayer],seed:numbe
     const event=players[from].state.lastEvent;
     if(!event||seen[from]===event.id)continue;seen[from]=event.id;
     const cells=attackSize(event.count,event.combo);
-    if(cells&&players[1-from].state.status!=='over')players[1-from].receive(cells,mixSeed(seed,++serial+0xa770));
+    if(cells&&players[1-from].state.status!=='over')players[1-from].receive(cells,mixSeed(seed,++serial+0xa770),from);
    }
    const over=players.map(player=>player.state.status==='over');
    if(over.some(Boolean)){result=over[0]&&over[1]?'DRAW':over[0]?'LOSE':'WIN';players.forEach(player=>player.end());}

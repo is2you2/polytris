@@ -47,7 +47,7 @@
  }
  onMount(()=>{
   client=createBotClient();reset();host=createCanvasHost(canvas,container,1,duelResolution);
-  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width*Math.min(1,ratio),rect.height*Math.min(1,ratio));const display=canvasPresentation(rect.width,rect.height,ratio,host!.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});};
+  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width,rect.height,ratio);const display=canvasPresentation(rect.width,rect.height,ratio,host!.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});};
   const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();canvas.focus();
   let last=performance.now(),frame=0;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -65,8 +65,8 @@
     const result=match.resolve();if(result){generation++;actions=[];}else if(!actions.length)think();
    }
    const common={bestScore:0,ghost:settings.ghost,mode:'versus' as const,playerCount:2,localVersus:true,reducedMotion:settings.reducedMotion||reduced.matches,time:clock};
-   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,effects:you.effects,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,effects:cpu.effects,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
-   const next=`컴퓨터 대전 · ${levelLabel} · ${match.result??(you.state.status==='paused'?'일시정지':'플레이 중')}${you.selectionPending?' · 최악의 블록 선택':''}`;
+   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
+   const next=`컴퓨터 대전 · ${levelLabel} · ${match.result??(you.state.status==='paused'?'일시정지':'플레이 중')}${you.selectionPending?' · 최악의 블록 선택':''}${you.state.active.garbage?' · CPU가 보낸 공격 블록':''}`;
    if(statusText!==next)statusText=next;
    frame=requestAnimationFrame(loop);
   }

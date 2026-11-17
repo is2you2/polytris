@@ -14,7 +14,7 @@ export function createVersusSession(playerCount:number,seed:number){
   for(let step=1;step<playerCount;step++){const candidate=(playerId+step)%playerCount;if(states[candidate].status!=='over'){target=candidate;break;}}
   if(target<0)return;
   const delivery={id:++serial,from:playerId,to:target,cells:event.attackCells,seed:mixSeed(seed,serial+0xa770)};
-  states=states.map((state,index)=>index===target?receiveAttack(state,delivery.cells,delivery.seed):state);
+  states=states.map((state,index)=>index===target?receiveAttack(state,delivery.cells,delivery.seed,playerId):state);
   deliveries.push(delivery);
  }
  return {

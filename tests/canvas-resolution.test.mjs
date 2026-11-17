@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canvasResolution } from '../src/lib/services/canvas-resolution.ts';
+import { canvasResolution, duelResolution, canvasPresentation } from '../src/lib/services/canvas-resolution.ts';
 import { arenaLayout, canvasPoint, hitTest } from '../src/lib/services/canvas-layout.ts';
 import { renderClearEffects } from '../src/lib/services/canvas-effects.ts';
 
@@ -34,4 +34,26 @@ test('clear notices show short titles, distinguish multi-clears and combos, and 
  renderClearEffects(ctx,board,[{event,age:1200,duration:1900}],true);
  // Text is fully transparent after 1 second; particles can finish independently.
  assert.equal(text.some(value=>value.includes('XP')||value.includes('1000')),false);
+});
+
+test('versus fills ordinary and fractional-DPI displays while keeping integer pixels and the stream budget',()=>{
+ for(const [width,height] of [[1280,720],[1366,768],[800,600],[390,844],[600,600]])for(const ratio of [1,1.25,1.5,2,3]){
+  const size=duelResolution(width,height,ratio),display=canvasPresentation(width,height,ratio,size);
+  assert.ok(size.width*size.height<=960*540);
+  assert.ok(display.width>=width*.985&&display.height>=height*.985,JSON.stringify({width,height,ratio,size,display}));
+  assert.ok(Number.isInteger(display.scale));
+ }
+ for(const [width,height] of [[1280,720],[1366,768],[800,600]]){
+  const size=duelResolution(width,height),display=canvasPresentation(width,height,1,size),panel=arenaLayout(Math.floor(size.width/2),size.height,'running',undefined,true);
+  assert.ok(panel.board.height*display.scale>=height*.65);
+ }
+});
+
+test('ultrawide versus result menus remain inside the lower logical height',()=>{
+ const size=duelResolution(3840,1080);
+ for(const status of ['paused','over']){
+  const layout=arenaLayout(size.width/2,size.height,status,undefined,true);
+  assert.ok(layout.menu.y>=0&&layout.menu.y+layout.menu.height<=size.height);
+  for(const target of layout.targets)assert.ok(target.y>=0&&target.y+target.height<=size.height);
+ }
 });

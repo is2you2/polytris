@@ -7,7 +7,7 @@ export const HEIGHT = 20;
 export const FALL_MS = 800;
 export const LOCK_MS = 450;
 export type Cell = { x: number; y: number };
-export type Shape = { cells: Cell[]; color: string; garbage?: boolean };
+export type Shape = { cells: Cell[]; color: string; garbage?: boolean; attackFrom?:number };
 export type ClearEvent = { id:number; rows:{y:number;colors:string[]}[]; count:number; combo:number; chain:number; scoreGain:number; levelBefore:number; levelAfter:number; attackCells:number };
 export type GameOptions = { mode?:'single'|'versus'|'coop'; seed?:number };
 export const XP_PER_LINE = 2;
@@ -142,10 +142,11 @@ export function attackSize(cleared:number,combo:number):number {
  if(cleared<=0 || cleared===1&&combo<=1)return 0;
  return Math.min(MAX_GARBAGE_CELLS,Math.max(5,cleared+combo));
 }
-export function receiveAttack(state:GameState,cells:number,seed:number):GameState {
+export function receiveAttack(state:GameState,cells:number,seed:number,from?:number):GameState {
  if(state.status==='over')return state;
  if(!Number.isInteger(cells)||cells<5||cells>MAX_GARBAGE_CELLS)throw new RangeError('Attack size must be between 5 and 20 cells');
- const shape={...complexShape(cells,seededRandom(seed)),color:'garbage',garbage:true};
+ if(from!==undefined&&(!Number.isInteger(from)||from<0||from>3))throw new RangeError('Invalid attack sender');
+ const shape={...complexShape(cells,seededRandom(seed)),color:'garbage',garbage:true,...(from!==undefined?{attackFrom:from}:{})};
  return {...state,incoming:[...state.incoming,shape]};
 }
 export function fits(board: string[][], piece: Piece): boolean {
@@ -182,7 +183,7 @@ export function act(state: GameState, action: Action, random: Random = Math.rand
  if (state.status !== 'running') return state;
  if (action === 'hold') {
   if (state.holdUsed) return state;
-  const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{})};
+  const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{}),...(state.active.attackFrom!==undefined?{attackFrom:state.active.attackFrom}:{})};
   const queued=state.held?{active:spawn(state.held),incoming:state.incoming,next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex}:takeNext(state,state.lines,random);
   return {...state,...queued,collection:collectBlock(collectBlock(state.collection,state.active),queued.active),held,holdUsed:true,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
  }

@@ -4,17 +4,17 @@ import { createComputerMatch } from '../src/lib/services/computer-match.ts';
 import { newGame, act, receiveAttack, advance } from '../src/lib/services/game-rules.ts';
 import { planBot } from '../src/lib/services/bot-planner.ts';
 import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
-function player(seed){let state=newGame({mode:'versus',seed});return {get state(){return state;},act(a){state=act(state,a);},tick(ms){state=advance(state,ms);},set(s){state=s;},receive(cells,seed){state=receiveAttack(state,cells,seed);},end(){state={...state,status:'over'};}};}
+function player(seed){let state=newGame({mode:'versus',seed});return {get state(){return state;},act(a){state=act(state,a);},tick(ms){state=advance(state,ms);},set(s){state=s;},receive(cells,seed,from){state=receiveAttack(state,cells,seed,from);},end(){state={...state,status:'over'};}};}
 
 test('offline match uses matching seed sequences and applies each combo attack once',()=>{
  const a=player(42),b=player(42),match=createComputerMatch([a,b],42);
  assert.deepEqual(a.state.next,b.state.next);
  const board=a.state.board.map(row=>[...row]);for(let y=18;y<20;y++)board[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
  a.set({...a.state,board,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});
- a.act('drop');match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);
+ a.act('drop');match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);assert.equal(b.state.incoming[0].attackFrom,0);
  const queue=structuredClone(b.state.next);match.resolve();assert.equal(b.state.incoming.length,1);assert.deepEqual(b.state.next,queue);
  const second=b.state.board.map(row=>[...row]);for(let y=18;y<20;y++)second[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
- b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});b.act('drop');match.resolve();assert.equal(a.state.incoming.length,1);
+ b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});b.act('drop');match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(a.state.incoming[0].attackFrom,1);
 });
 test('match settles wins, losses and draws and freezes both players',()=>{
  for(const [over,result] of [[[false,true],'WIN'],[[true,false],'LOSE'],[[true,true],'DRAW']]){
@@ -32,7 +32,7 @@ test('bot input executes legally with gravity advancing between inputs',()=>{
  assert.ok(placements>=8);
 });
 test('side-by-side duel panels keep game UI inside small and large panel bounds',()=>{
- for(const [w,h] of [[480,540],[360,540],[284,320],[422,390]]){
+ for(const [w,h] of [[480,540],[360,540],[284,320],[422,390],[200,300],[250,374],[320,360],[341,384]]){
   const l=arenaLayout(w,h,'running',undefined,true);
   for(const r of [l.board,...l.stats,l.hold,l.next,...l.targets])assert.ok(r.x>=0&&r.y>=0&&r.width>0&&r.height>0&&r.x+r.width<=w+1&&r.y+r.height<=h+1,JSON.stringify({w,h,r}));
  }
