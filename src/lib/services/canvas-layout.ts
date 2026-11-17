@@ -6,7 +6,7 @@ export type HitTarget = Rect & { command: CanvasCommand; label: string; disabled
 export type ArenaLayout = {
  width: number; height: number; compact: boolean; landscape: boolean;
  board: Rect; stats: Rect[]; hold: Rect; next: Rect;
- targets: HitTarget[]; menu: Rect; footerY: number; opponent:Rect|null; sidebar:Rect; heading:Rect; dense:boolean; rows:number; notifications:Rect;
+ targets: HitTarget[]; menu: Rect; footerY: number; opponent:Rect|null; opponents:Rect[]; sidebar:Rect; heading:Rect; dense:boolean; rows:number; notifications:Rect;
 };
 export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false,opponentPreview=false,rows=20,opponentRows=rows): ArenaLayout {
  const compact=!duelPanel&&(height>=width||opponentPreview),landscape=duelPanel||width>height&&height<470;
@@ -65,7 +65,24 @@ export function arenaLayout(width: number, height: number, status: string, selec
  }
 
  for(const rect of [board,...stats,hold,next,heading,sidebar,notifications,...targets,menu,...(opponent?[opponent]:[])]){rect.x=Math.round(rect.x);rect.y=Math.round(rect.y);rect.width=Math.round(rect.width);rect.height=Math.round(rect.height);}
- return {width,height,compact,landscape,board,stats,hold,next,targets,menu,opponent,sidebar,heading,dense,rows,notifications,footerY:height};
+ return {width,height,compact,landscape,board,stats,hold,next,targets,menu,opponent,opponents:opponent?[opponent]:[],sidebar,heading,dense,rows,notifications,footerY:height};
+}
+/** Reserve only the right gutter: the local board remains exactly centered. */
+export function opponentPreviewRects(layout:ArenaLayout,count:number,rows:number):Rect[]{
+ const total=Math.max(0,Math.min(3,Math.floor(count)));if(!total)return [];
+ if(total===1&&layout.opponent)return [layout.opponent];
+ const margin=8,gap=8,heading=20,available=layout.height-margin*2,side=layout.sidebar.width;
+ const unit=Math.max(1,Math.floor(Math.min((side-4)/10,((available-gap*(total-1))/total-heading-2)/rows)));
+ // Wide viewports have room beyond the HUD-width gutter. Use two rows instead of tiny tall stacks.
+ const right=layout.board.x+layout.board.width+6,rightWidth=layout.width-margin-right;
+ const gridUnit=Math.max(1,Math.floor(Math.min(((rightWidth-gap)/2-2)/10,((available-gap)/2-heading-2)/rows)));
+ if(total===3&&gridUnit>unit){
+  const width=gridUnit*10+2,height=gridUnit*rows+2,slotWidth=(rightWidth-gap)/2;
+  const top=layout.height-margin-(2*(height+heading)+gap);
+  return Array.from({length:3},(_,i)=>({x:Math.round(i===2?right+(rightWidth-width)/2:right+(i%2)*(slotWidth+gap)+(slotWidth-width)/2),y:Math.round(top+heading+Math.floor(i/2)*(height+heading+gap)),width,height}));
+ }
+ const width=unit*10+2,height=unit*rows+2,group=total*(height+heading)+gap*(total-1),top=layout.height-margin-group;
+ return Array.from({length:total},(_,i)=>({x:Math.round(layout.board.x+layout.board.width+6+(side-width)/2),y:Math.round(top+heading+i*(height+heading+gap)),width,height}));
 }
 export function hitTest(targets: HitTarget[], x: number, y: number): HitTarget | undefined {
  return [...targets].reverse().find(t=>!t.disabled && x>=t.x && x<=t.x+t.width && y>=t.y && y<=t.y+t.height);

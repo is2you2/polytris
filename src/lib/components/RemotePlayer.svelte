@@ -6,10 +6,11 @@
  import type { ControllerMessage } from '#lib/services/controller-input.js';
  import InputController from './InputController.svelte';
  import PixelText from './PixelText.svelte';
+ import GameChat from './GameChat.svelte';
  import LanChat from './LanChat.svelte';
  let {roomId,settings,onleave}:{roomId:string;settings:Settings;onleave:()=>void}=$props();
  const room=createLanRoom();let client:ReturnType<typeof createRemoteClient>|undefined;
- let video:HTMLVideoElement,root:HTMLDivElement;
+ let video:HTMLVideoElement,root:HTMLDivElement,chat:GameChat;let chatOpen=$state(false);
  let status=$state<'idle'|'connecting'|'connected'|'disconnected'>('idle'),error=$state(''),needsAudio=$state(false),showChat=$state(false),frameReady=$state(false);
  const playing=$derived(Boolean(room.room?.match&&status==='connected'&&frameReady));
  $effect(()=>{if(video)video.volume=settings.soundVolume;});
@@ -22,10 +23,10 @@
   try{await room.join(roomId);resize();}catch(reason){error=reason instanceof Error?reason.message:'방에 접속하지 못했습니다';status='disconnected';client?.dispose();}
  }
  function resize(){const r=root.getBoundingClientRect();client?.viewport(r.width,r.height);}
- function input(message:ControllerMessage){if(playing&&!showChat)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
+ function input(message:ControllerMessage){if(playing&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
  function release(){client?.send({type:'releaseAll'});}
  function pointer(event:PointerEvent){
-  if(!playing||!video.videoWidth)return;
+  if(!playing||showChat||chatOpen||!video.videoWidth)return;
   const rect=video.getBoundingClientRect(),scale=Math.min(rect.width/video.videoWidth,rect.height/video.videoHeight),width=video.videoWidth*scale,height=video.videoHeight*scale;
   const x=(event.clientX-rect.x-(rect.width-width)/2)/width,y=(event.clientY-rect.y-(rect.height-height)/2)/height;
   if(x>=0&&x<=1&&y>=0&&y<=1)client?.pointer(x,y);
@@ -38,7 +39,8 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)release();}} />
 <div class="remote-player" bind:this={root}>
  <video bind:this={video} autoplay playsinline onloadeddata={loaded} onpointerdown={pointer} aria-label={`P${room.playerId+1} 리모트 게임 화면`}></video>
- {#if playing&&!showChat}<InputController {settings} send={input} />{/if}
+ {#if playing&&!showChat}<InputController {settings} send={input} onchat={()=>chat?.open()} />{/if}
+ <GameChat {room} bind:this={chat} active={playing&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
  {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>방</button>{/if}
  {#if needsAudio}<button class="audio-enable" onclick={enableAudio}>소리 켜기</button>{/if}
  {#if !playing||showChat}<section class="connection-panel" aria-label="리모트 플레이 연결">

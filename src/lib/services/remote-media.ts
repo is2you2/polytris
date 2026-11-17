@@ -1,7 +1,8 @@
 export const STREAM_FPS=60;
-export const VIDEO_BITRATE=1_500_000;
+export const VIDEO_BITRATE=8_000_000;
+/** Original viewport pixels, with a 1080p allocation ceiling for oversized requests. */
 export function remoteResolution(width:number,height:number){
- const limit=height>width?{width:360,height:640}:{width:640,height:360},scale=Math.min(1,limit.width/width,limit.height/height);
+ const scale=Math.min(1,Math.sqrt(1920*1080/(width*height)));
  return {width:Math.max(160,Math.floor(width*scale/2)*2),height:Math.max(160,Math.floor(height*scale/2)*2)};
 }
 export function preferRealtimeCodecs(pc:RTCPeerConnection){
@@ -10,11 +11,11 @@ export function preferRealtimeCodecs(pc:RTCPeerConnection){
 }
 export async function tuneSender(sender:RTCRtpSender,profile=0){
  const params=sender.getParameters();if(!params.encodings?.length)return;
- for(const encoding of params.encodings){encoding.priority='high';encoding.networkPriority='high';encoding.maxBitrate=sender.track?.kind==='audio'?64000:[VIDEO_BITRATE,950000,600000][profile]??600000;if(sender.track?.kind==='video'){encoding.maxFramerate=[60,40,30][profile]??30;encoding.scaleResolutionDownBy=profile>=2?1.5:1;}}
- if(sender.track?.kind==='video')params.degradationPreference='maintain-framerate';
+ for(const encoding of params.encodings){encoding.priority='high';encoding.networkPriority='high';encoding.maxBitrate=sender.track?.kind==='audio'?64000:[VIDEO_BITRATE,6_000_000,4_000_000][profile]??4_000_000;if(sender.track?.kind==='video'){encoding.maxFramerate=[60,45,30][profile]??30;encoding.scaleResolutionDownBy=1;}}
+ if(sender.track?.kind==='video')params.degradationPreference='maintain-resolution';
  try{await sender.setParameters(params);}catch{
   const fallback=sender.getParameters();if(!fallback.encodings?.length)return;
-  for(const encoding of fallback.encodings){encoding.maxBitrate=sender.track?.kind==='audio'?64000:[VIDEO_BITRATE,950000,600000][profile]??600000;if(sender.track?.kind==='video')encoding.maxFramerate=[60,40,30][profile]??30;}
+  for(const encoding of fallback.encodings){encoding.maxBitrate=sender.track?.kind==='audio'?64000:[VIDEO_BITRATE,6_000_000,4_000_000][profile]??4_000_000;if(sender.track?.kind==='video')encoding.maxFramerate=[60,45,30][profile]??30;}
   try{await sender.setParameters(fallback);}catch{/* Unsupported hints must not break a working connection. */}
  }
 }

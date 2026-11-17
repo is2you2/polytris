@@ -5,13 +5,15 @@ import { renderAttackNotice } from './canvas-attack.ts';
 import type { AttackEffect } from './attack-effects.ts';
 import { pixelText, pixelPolygon, pixelEllipse } from './pixel-art.ts';
 import { gameDifficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
-import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
+import { arenaLayout, opponentPreviewRects, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
+import { renderChatOverlay, type ChatOverlayMessage } from './canvas-chat.ts';
 import { renderClearEffects, renderClearNotice, effectShake } from './canvas-effects.ts';
 import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
+ opponents?:{playerId:number;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
  spectator?:boolean;duelPanel?:boolean;heading?:string;localVersus?:boolean;result?:'WIN'|'LOSE'|'DRAW'|null;opponent?:CanvasView;miniOpponent?:GameState;
  pressure?:AttackPressure;attack?:AttackEffect|null;playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
@@ -61,7 +63,8 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
 }
 function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  if(view.opponent)return renderDuel(ctx,width,height,view);
- const s=view.state;const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length);
+ const s=view.state;const opponents=view.opponents?.slice(0,3)??[];const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent)||opponents.length>0,s.board.length,view.miniOpponent?.board.length??opponents[0]?.state.board.length);
+ if(opponents.length){l.opponents=opponentPreviewRects(l,opponents.length,s.board.length);l.opponent=l.opponents[0]??null;}
  partyBackdrop(ctx,width,height,view.time??0,Boolean(view.reducedMotion));
  const sender=s.active.attackFrom===undefined?'상대':view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
  text(ctx,s.active.garbage?(l.sidebar.width<64?`${sender}!`:`${sender} 공격`):view.heading?(l.sidebar.width<104?view.heading.split(' · ')[0]:view.heading):(view.mode==='single'?(l.sidebar.width<76?'SOLO':'싱글플레이'):view.mode==='coop'?'CO-OP':'VS'),l.heading.x,l.heading.y,14,s.active.garbage?'#ff92a6':'#c5a9c9','left',600);
@@ -140,6 +143,8 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  });ctx.globalAlpha=1;
  if(s.incoming.length)text(ctx,l.next.width<76?'!':`!${s.incoming.length}`,l.next.x+l.next.width-5,l.next.y+9,14,'#ff92a6','right');
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
+ opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],`P${other.playerId+1}`,true));
+ if(view.chat?.length)renderChatOverlay(ctx,b,view.chat);
  if(view.eliminated){text(ctx,'OUT',b.x+b.width/2,b.y+b.height*.4,28,'#ffa9c9','center',900);l.targets=[];return l;}
  if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}
  const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',undefined,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length);
@@ -186,13 +191,13 @@ function renderDuel(ctx:CanvasRenderingContext2D,width:number,height:number,view
  return renderArena(ctx,width,height,{...view,opponent:undefined,duelPanel:false,miniOpponent:view.opponent!.state});
 }
 
-function renderMiniOpponent(ctx:CanvasRenderingContext2D,l:ArenaLayout,state:GameState,result?:CanvasView['result']){
- const r=l.opponent;if(!r)return;
+function renderMiniOpponent(ctx:CanvasRenderingContext2D,l:ArenaLayout,state:GameState,result?:CanvasView['result'],rect?:Rect,name='CPU',direct=false){
+ const r=rect??l.opponent;if(!r)return;
  const cell=(r.width-2)/10,x=r.x+1,y=r.y+1;
- label(ctx,state.active.garbage?'CPU!':'CPU',r.x,r.y-20);box(ctx,r,'#141320',state.active.garbage?'#ff5378':'#93729d');
+ label(ctx,state.active.garbage?`${name}!`:name,r.x,r.y-20);box(ctx,r,'#141320',state.active.garbage?'#ff5378':'#93729d');
  ctx.save();ctx.beginPath();ctx.rect(x,y,cell*10,cell*state.board.length);ctx.clip();
  for(let row=0;row<state.board.length;row++)for(let col=0;col<10;col++)if(state.board[row][col])block(ctx,{x:x+col*cell,y:y+row*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},state.board[row][col]);
  for(const c of state.active.cells)if(state.active.y+c.y>=0)block(ctx,{x:x+(state.active.x+c.x)*cell,y:y+(state.active.y+c.y)*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},state.active.color);
- if(result)text(ctx,result==='DRAW'?'DRAW':result==='WIN'?'LOSE':'WIN',x+cell*5,y+cell*8,16,'#ffe66d','center',900);
+ if(result||state.status==='over')text(ctx,result?(direct?result:result==='DRAW'?'DRAW':result==='WIN'?'LOSE':'WIN'):'OUT',x+cell*5,y+cell*8,16,'#ffe66d','center',900);
  ctx.restore();
 }

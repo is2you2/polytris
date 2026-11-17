@@ -3,7 +3,7 @@
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLocalInput } from '#lib/services/local-input.js';
- let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0 }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number } = $props();
+ let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0, onchat }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number;onchat?:()=>void } = $props();
  let touch=$state(false),pressed=$state(new Set<ControllerButton>());
  let root:HTMLDivElement;
  const captures=new Map<number,HTMLElement>();
@@ -54,6 +54,7 @@
    <span class="cross-center" aria-hidden="true">✣</span>
   </div>
   <button class="start" class:pressed={pressed.has('start')} data-control="start" aria-label="START" onpointerdown={(event)=>pointerdown(event,'start')} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,'start')}>START</button>
+  {#if onchat}<button class="chat" aria-label="채팅" onclick={()=>{releaseAll();onchat?.();}}>채팅</button>{/if}
   <div class="actions" role="group" aria-label="액션 버튼">{#each ['a','b','c'] as button}<button class="action {button}" class:pressed={pressed.has(button as ControllerButton)} data-control={button} aria-label={button.toUpperCase()} onpointerdown={(event)=>pointerdown(event,button as ControllerButton)} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,button as ControllerButton)}>{button.toUpperCase()}</button>{/each}</div>
  </div>
  {/if}
@@ -71,6 +72,7 @@
  .action{width:var(--diameter);height:var(--diameter);border-radius:50%;font-size:20px;color:rgba(231,248,217,.7);background:rgba(184,239,128,.28);border-color:rgba(202,239,166,.3);}
  .action.b{background:rgba(156,188,236,.28);color:rgba(220,236,255,.7);}.action.c{background:rgba(179,154,229,.28);color:rgba(240,227,255,.7);}
  .action.pressed{background:rgba(184,239,128,.75);color:#16260f;}.action.b.pressed{background:rgba(156,188,236,.75);}.action.c.pressed{background:rgba(179,154,229,.75);}
+ .chat{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:76px;height:32px;border-radius:5px;font-size:14px;}
  .start{position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));width:92px;height:32px;border-radius:16px;font-size:11px;letter-spacing:2px;}
  @container (aspect-ratio > 1){
   .touch-pad{--inset:clamp(24px,4cqw,48px);}

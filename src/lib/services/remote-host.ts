@@ -1,7 +1,7 @@
 import type { LanRoom, RoomEvent } from './lan-room.svelte.ts';
 import type { ControllerMessage } from './controller-input.ts';
 import { createRemoteInputReceiver } from './remote-input.ts';
-import { peerConfig, preferRealtimeCodecs, tuneSender } from './remote-media.ts';
+import { peerConfig, preferRealtimeCodecs, tuneSender, VIDEO_BITRATE } from './remote-media.ts';
 type Signal=NonNullable<RoomEvent['signal']>;
 export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream,receive:(player:number,message:ControllerMessage)=>void,pointer:(player:number,x:number,y:number)=>void,viewport:(player:number,width:number,height:number)=>void){
  const peers=new Map<number,{pc:RTCPeerConnection;generation:number;receiver:ReturnType<typeof createRemoteInputReceiver>;dispose:()=>void}>();let disposed=false;
@@ -39,7 +39,7 @@ export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream
    if(value.type==='congestion')lower();
   };
   const stream=media(id);
-  for(const track of stream.getTracks()){track.contentHint=track.kind==='video'?'motion':'music';pc.addTransceiver(track,{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:track.kind==='video'?1500000:64000,...(track.kind==='video'?{maxFramerate:60}:{})}]});}
+  for(const track of stream.getTracks()){track.contentHint=track.kind==='video'?'detail':'music';pc.addTransceiver(track,{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:track.kind==='video'?VIDEO_BITRATE:64000,...(track.kind==='video'?{maxFramerate:60}:{})}]});}
   preferRealtimeCodecs(pc);
   void pc.createOffer().then(offer=>pc.setLocalDescription(offer)).then(()=>{if(!closed)signal({type:'offer',sdp:pc.localDescription!.sdp});}).catch(()=>{room.setPeer(id,'disconnected');expire();});
   return {
