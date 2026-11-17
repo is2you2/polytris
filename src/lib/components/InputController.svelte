@@ -44,7 +44,7 @@
   return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('resize',update);releaseAll();};
  });
 </script>
-<svelte:window onkeydown={(event)=>input.keydown(event)} onkeyup={(event)=>input.keyup(event)} onblur={releaseAll} />
+<svelte:window onkeydown={(event)=>{if(event.target instanceof HTMLElement&&event.target.closest('input,textarea,select,[contenteditable]'))return;input.keydown(event);}}  onkeyup={(event)=>input.keyup(event)} onblur={releaseAll} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}

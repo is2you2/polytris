@@ -6,22 +6,25 @@
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import LeaderboardScreen from '#lib/components/LeaderboardScreen.svelte';
 	import OptionsScreen from '#lib/components/OptionsScreen.svelte';
+	import RemotePlayer from '#lib/components/RemotePlayer.svelte';
+ import { createLanRoom, roomFromUrl } from '#lib/services/lan-room.svelte.js';
 	import { createGameAudio } from '#lib/services/game-audio.js';
 	import { createApp } from '#lib/services/app.svelte.js';
 	import { createSettings } from '#lib/services/settings.svelte.js';
 	import './app.css';
 	const app = createApp();
 	const settings = createSettings();
- const audio=createGameAudio();
+ const audio=createGameAudio(),room=createLanRoom();
+ let participantRoom=$state<string|null>(null);
  $effect(()=>audio.setVolume(settings.soundVolume));
-	onMount(() => {settings.load();return ()=>audio.dispose();});
+	onMount(() => {settings.load();participantRoom=roomFromUrl(location.href);return ()=>{room.leave();audio.dispose();};});
 	let content: HTMLElement;
 	$effect(() => { app.screen; if (content) content.focus(); });
 </script>
 <svelte:head><title>POLYTRIS — 느긋하고 엉뚱한 블록 파티</title><meta name="description" content="느긋한 속도, 제멋대로인 모양. 천천히 쌓고 함께 웃는 폴리트리스 블록 파티." /></svelte:head>
 <svelte:window onpointerdown={()=>audio.unlock()} onkeydown={(event) => {
  audio.unlock();
- if (app.screen === 'game') return;
+ if (app.screen === 'game'||participantRoom) return;
  if (event.key === 'Escape' && app.screen !== 'home') { event.preventDefault(); app.open('home'); }
  if (['ArrowDown', 'ArrowUp'].includes(event.key) && !(event.target instanceof HTMLInputElement)) {
   const buttons = Array.from(content.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
@@ -29,8 +32,8 @@
   if (buttons.length) { event.preventDefault(); const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length; buttons[next].focus(); }
  }
 }} />
-<div class="app-shell" class:menu-screen={app.screen === 'home'} class:in-game={app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
+<div class="app-shell" class:menu-screen={!participantRoom&&app.screen === 'home'} class:in-game={Boolean(participantRoom)||app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
- <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
- {#if app.screen !== 'game' && app.screen !== 'home'}<div class="system-bar"><span><PixelText text="↑ ↓ 선택 · Enter 확인 · Esc 돌아가기" /></span><span><PixelText text="POLYTRIS" /></span></div>{/if}
+ <main bind:this={content} tabindex="-1">{#if participantRoom}<RemotePlayer roomId={participantRoom} {settings} onleave={()=>{participantRoom=null;history.replaceState(null,'',location.pathname);}} />{:else if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} {room} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
+ {#if !participantRoom&&app.screen !== 'game' && app.screen !== 'home'}<div class="system-bar"><span><PixelText text="↑ ↓ 선택 · Enter 확인 · Esc 돌아가기" /></span><span><PixelText text="POLYTRIS" /></span></div>{/if}
 </div>

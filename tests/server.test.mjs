@@ -107,3 +107,14 @@ test('only the host starts a full room; match seed is shared and retained for re
  h.send({type:'start'});assert.equal((await h.next('error')).code,'MATCH_ALREADY_STARTED');
  p.socket.close();await p.closed;await h.next('peer-left');const replacement=await participant(t,f,r);assert.deepEqual(replacement.joined.room.match,start.match);
 });
+
+test('only the host can release a failed RTC slot and stale releases cannot evict its replacement',async t=>{
+ const f=await fixture(t),r=await room(f,2),h=await host(t,f,r),p=await participant(t,f,r);
+ await h.next('peer-joined');
+ p.send({type:'drop-peer',to:1,generation:1});assert.equal((await p.next('error')).code,'HOST_ONLY');
+ h.send({type:'drop-peer',to:1,generation:0});assert.equal((await h.next('error')).code,'STALE_GENERATION');
+ h.send({type:'drop-peer',to:1,generation:1});const left=await h.next('peer-left');assert.equal(left.releaseAll,true);assert.equal(left.playerId,1);await p.closed;
+ const replacement=await participant(t,f,r);assert.equal(replacement.joined.generation,2);await h.next('peer-joined');
+ h.send({type:'drop-peer',to:1,generation:1});assert.equal((await h.next('error')).code,'STALE_GENERATION');
+ assert.equal((await f.request(`/api/rooms/${r.roomId}`)).data.slots[1].connected,true);
+});

@@ -1,37 +1,66 @@
-# Canvas와 호스트 리모트 플레이
+# 호스트 중심 LAN 리모트 플레이
 
-## 현재 구현
+## 실행과 참가
 
-- 메인·옵션 화면은 Svelte, 인게임의 보드·HUD·보관·미리보기·일시정지·게임 오버는 모두 Canvas 2D로 표시한다. 가상 입력기는 게임 화면에 포함하지 않고 `InputController.svelte`의 독립적인 DOM 레이어로 겹쳐 표시한다. Canvas 스트림에는 입력기가 포함되지 않는다.
-- `CanvasGame.svelte`는 싱글 세션의 수명, 렌더링 RAF와 Canvas 게임 메뉴의 포인터 처리를 관리한다. `InputController.svelte`는 게임이나 Canvas를 참조하지 않고 키보드·게임패드·DOM 터치를 수집한다.
-- `canvas-renderer.ts`가 주어진 상태로 한 프레임 전체를 그린다. 게임 레이아웃과 게임 메뉴 히트 영역은 `canvas-layout.ts`가 생성한다. 좌표는 CSS 픽셀 단위로 계산하고 backing bitmap에는 DPR을 적용한다.
-- `canvas-input.ts`는 로컬 이벤트와 향후 원격 입력이 공통으로 사용하는 호스트 입력 처리기다. 누르기/놓기, 반복 입력, 메뉴 선택, 일시정지는 렌더러와 분리되어 있다.
-- `canvas-host.ts`는 선택한 플레이어 수(호스트 포함 1~4)에 맞춰 실제 HTMLCanvasElement를 생성한다. 0번만 표시하고 나머지는 화면 밖에서 숨긴다. 모든 Canvas는 같은 호스트 RAF에서 렌더링한다. CSS로 숨겨도 비트맵 생성과 캡처를 중단하지 않는다.
-- `resize(playerId, width, height, dpr)`로 참가자의 화면 비율을 설정한다. 게임 좌표계와 보드 규칙은 영향을 받지 않는다. 모바일 패드의 위치는 각 기기의 DOM 컨테이너 화면비로 별도 계산한다. 가로에서는 좌우로 넓게, 세로에서는 아래쪽에 배치하며 START는 상단 중앙에 고정한다. 입력기는 화면 회전·포커스 상실·종료 시 누름 상태를 해제한다.
-- `InputController.svelte`는 `send(ControllerMessage)` 콜백만 요구한다. 방향키·A/B/C·START에 대해 `{ type: 'press' | 'release', source, button }` 또는 `{ type: 'releaseAll' }`을 전달한다. Canvas 좌표·게임 상태·호스트 여부에 의존하지 않는다. 호스트는 콜백을 공통 입력 처리기에 연결하고, 참가자는 콜백을 DataChannel 송신에 연결한다. 수신 영상은 video로 표시하고 그 위에 동일한 입력기를 배치한다.
-- `controller-input.ts`의 호스트 어댑터가 논리 버튼을 게임 동작이나 메뉴 동작으로 해석한다. 참가자는 일시정지 상태 등을 추측하거나 게임 로직을 실행할 필요가 없다. Canvas에서 모바일 패드를 다시 그리거나 패드의 화면 좌표를 전송하지 않는다.
-- `capture(playerId, fps=30)`는 해당 Canvas의 MediaStream을 지연 생성하고 캐시한다. 종료 시 비디오 트랙을 stop하고 숨긴 Canvas도 제거한다. 여러 peer가 같은 트랙을 공유하면 peer 종료 시 host 소유 트랙을 임의로 stop하지 않는다.
-- 멀티 모드에서 2~4인 선택과 인원별 Canvas 생성은 구현되어 있다. 현재는 모두 연결 준비 화면을 그린다. `server/`에 LAN 주소 탐색·방/슬롯 배정·호스트 전용 시그널 릴레이·채팅·끊김 확인 서버가 구현되어 있다. 클라이언트 연결, 원격 참가 페이지, RTCPeerConnection, 대전/협동 규칙은 아직 구현되지 않았다. 공통 경기 시드는 호스트의 start 메시지에 대해 발급하며, 대전 엔진은 기본 도형 순서와 난입 큐를 분리한다. [진행·공격 규칙](gameplay.md)을 참고한다. 서버 API와 메시지 규격은 [서버 개발 문서](../server/README.md)를 참고한다. 여러 싱글 보드를 협동이라고 취급하지 않는다.
+터미널 두 개에서 `npm run dev:server`, `npm run dev`를 실행합니다. 기본 Node 포트는 8101, Svelte 포트는 8100입니다. Vite는 `/api`와 `/ws`를 Node로 프록시합니다.
 
-## 다음 단계의 연결 순서
+1. VS → 멀티플레이 → 다른 기기에서 2~4명을 정하고 시작합니다.
+2. 호스트가 방을 만들고 Node가 시작 시 수집한 NIC 주소와 초대 QR을 표시합니다. 여러 NIC가 있으면 주소를 선택합니다. QR 또는 주소를 누르면 복사합니다. LAN 주소가 없으면 localhost만 표시하고 다른 기기에서는 접속할 수 없다고 안내합니다.
+3. 참가자는 `http://<호스트 LAN IP>:8100/?room=<방 ID>`로 접속해 참가합니다. 현재 페이지 origin의 `/ws`로 연결하므로 QR에 별도의 WS 주소·호스트 비밀 토큰을 넣지 않습니다. 기본 경로에 query만 사용하므로 정적 빌드에서도 라우터 이동이 없습니다.
+4. 호스트가 모든 참가자의 영상 및 데이터 채널 준비를 확인한 뒤 시작합니다. 서버가 발급한 공통 seed로 호스트의 게임들을 초기화합니다.
+5. 방 버튼으로 초대·슬롯·채팅 화면을 다시 열 수 있습니다. 참가자의 나가기는 자기 컨트롤러만 해제하고, 호스트가 방을 나가면 전체 세션을 종료합니다.
 
-1. 호스트가 모드와 인원을 확정하고, 호스트 세션과 플레이어별 Canvas를 준비한다.
-2. 내장 Node 서버가 정적 클라이언트와 방을 제공한다. 서버의 LAN 주소/QR로 참가자가 입장한다. 시그널 서버는 좌석 배정과 SDP offer/answer 및 ICE candidate 전달만 담당한다.
-3. 참가자와 연결된 peer를 호스트가 고정된 playerId에 묶는다. 클라이언트가 입력 메시지에 담은 playerId를 신뢰해 다른 좌석을 조작하게 하지 않는다.
-4. 호스트는 `capture(playerId)`의 트랙을 `RTCPeerConnection.addTrack`으로 전달한다. 참가자는 video로 수신 영상을 표시하며 로컬 게임 시뮬레이션은 실행하지 않는다. 게임 HUD는 영상에 포함하고, 입력기만 참가자 기기의 DOM 레이어로 표시한다.
-5. 호스트와 참가자는 각자의 `InputController`를 이용한다. 참가자는 논리 버튼 눌림·해제 메시지만 DataChannel로 보내며, 호스트가 좌석에 해당하는 `controller-input.ts` 어댑터와 입력 처리기로 전달한다. 모바일 버튼의 터치 판정은 참가자 DOM에서 수행하므로 영상 해상도·레터박스·Canvas 좌표와 무관하다. Canvas의 일시정지 메뉴는 방향키·A/START로 조작할 수 있다.
-6. 첫 구현은 작은 입력 메시지를 순서 보장 채널로 전달한다. `releaseAll`은 포커스 상실, 페이지 숨김, peer 종료 시 반드시 적용한다. 손실 허용 채널로 바꾸면 전체 버튼 상태·시퀀스 번호·짧은 입력 만료를 함께 도입해야 하며, 단순히 keyup을 유실시키지 않는다. 원격 데이터의 길이·유형·키·포인터 범위도 검증한다.
-7. 협동의 공유 보드와 움직이는 모든 블록은 한 호스트 시뮬레이션에서 한 번만 갱신한다. 렌더링은 그 결과를 플레이어별 HUD로 투영한다. 플레이어 수만큼 시뮬레이션을 실행하거나 Canvas 렌더링 중에 물리를 진행하지 않는다.
-8. 참가자 이탈과 세션 종료 시 입력 해제, peer 정리, 트랙/Canvas 정리를 수행한다.
+Node가 `server/build`에서 정적 파일을 제공할 때는 같은 포트에서 HTTP/WS를 처리합니다. Electron에서는 나중에 Node를 함께 실행하고 `127.0.0.1:<포트>`를 열면 됩니다. 현재 Electron 패키징/프로세스 시작·종료 연결은 추가하지 않았습니다. 포트 변경은 [서버 문서](../server/README.md)를 참고합니다.
 
-호스트 내부 판정은 동기적으로 처리할 수 있지만 참가자가 느끼는 입력 전송·인코딩·네트워크·디코딩 지연은 남는다. 목표는 분산 상태 동기화와 롤백 복잡도를 줄이는 것이다. 호스트의 숨긴 참가자 화면은 렌더링을 유지해야 하며, Electron 실행 시 창 백그라운드 throttling 정책도 함께 설정해야 한다.
+## 전송 구조
 
-## 참고
+- Node: 호스트 자신의 NIC 탐색, 방·슬롯·generation, 시그널링, 채팅, 연결 끊김 검토만 담당합니다. 영상·오디오·입력을 Node로 릴레이하지 않습니다.
+- 호스트: 하나의 브라우저에서 모든 VS 물리·점수·경험치·공격을 계산합니다. 플레이어 수만큼 Canvas를 생성하고 P1만 표시합니다. 숨긴 참가자 Canvas도 같은 RAF에서 렌더링합니다.
+- WebRTC: 호스트 ↔ 참가자별 연결입니다. 4명이면 호스트에 3개, 각 참가자에는 호스트로 향하는 1개의 peer만 있습니다. LAN 용도로 외부 STUN/TURN 서버는 사용하지 않습니다.
+- 영상/오디오: 해당 슬롯의 Canvas와 별도 Web Audio 믹스 트랙을 하나의 MediaStream으로 전송합니다. 참가자는 video.srcObject로 즉시 재생하며 게임 시뮬레이션을 실행하지 않습니다. 마이크·카메라는 사용하지 않습니다.
+- 입력: 참가자의 키보드/게임패드/DOM 가상 패드는 논리 버튼만 전송합니다. 자신의 화면을 누른 메뉴 선택은 정규화한 포인터 좌표로 보내며, 호스트가 해당 슬롯의 현재 히트 영역과 0.5초 메뉴 준비 상태를 다시 검사합니다. 참여자가 전송한 playerId는 받지 않습니다.
+- 가상 입력기는 참여자 DOM 레이어입니다. 영상에 포함되지 않으며 모바일 가로/세로 배치를 유지합니다.
 
-- [사용자 제공 영상: mGBA 멀티플레이 구현](https://www.youtube.com/watch?v=aK79IBlGkWc)
-- [같은 프로젝트의 개발 글](https://is2you2.github.io/posts/mgba-with-multiplayer/): 호스트의 화면/오디오 전송, 참가자의 입력 반환 구조와 영상 품질·지연의 관계를 설명한다. 이번 조사에서는 YouTube 자막 응답이 비어 있어 영상 메타데이터와 이 글을 확인했다.
-- [Canvas captureStream](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream)
-- [RTCPeerConnection addTrack](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTrack)
-- [DataChannel 생성 옵션](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel)
+현재 실제 경기 연결은 **VS**입니다. CO-OP의 공유 보드·움직이는 블록끼리의 충돌 규칙은 아직 구현하지 않았으며, 별도 VS 보드 여러 개를 협동으로 취급하지 않습니다. 같은 화면 멀티는 [로컬 입력 문서](local-multiplayer.md)를 참고합니다.
 
-- 같은 기기에서 플레이하는 2~4인 로컬 VS와 플레이어별 키보드/게임패드 배정은 [로컬 멀티플레이 문서](local-multiplayer.md)를 참고한다. LAN의 원격 참가 화면과 구분한다.
+## 지연과 대기열 제어
+
+| 항목 | 초기 설정/처리 |
+| --- | --- |
+| 참가자 비트맵 | 가로 최대 640×360, 세로 최대 360×640; 크기 변경은 표시만 바꾸고 경기 행 수는 고정 |
+| 캡처 | 최대 60fps; 호스트 RAF가 실제 생성 속도를 결정 |
+| 영상 | 최대 1.5 Mbps, VP8 우선·다른 지원 코덱도 유지, contentHint=motion |
+| 전송 우선순위 | priority/networkPriority=high, maintain-framerate; 미지원 시 기본 연결을 유지 |
+| 오디오 | 합성 결과 직접 전송, 최대 64 kbps, music 힌트; 마이크용 반향 제거/잡음 제거 경로를 사용하지 않음 |
+| 적응 | 대역폭/CPU 제한 또는 평균 인코딩 20ms 초과가 이어지면 0.95 Mbps/40fps → 0.6 Mbps/30fps 및 1.5배 축소 |
+| 수신 | 지원되는 경우 jitterBufferTarget=0, 구형 playoutDelayHint=0을 요청 |
+| 입력 채널 | unordered, maxPacketLifeTime=80ms. 메시지가 512 bytes 넘게 대기하면 새 스냅샷을 버리고 다음 최신 상태로 대체 |
+| 입력 주기 | 이벤트 즉시 전송 + 40ms마다 최신 전체 버튼 상태 |
+| 오래된 동작 | 버튼별 누름 카운터·시퀀스로 중복/역순을 무시하고, 150ms 넘게 지난 단발 동작은 뒤늦게 실행하지 않음 |
+| 눌림 만료 | 300ms 동안 상태가 오지 않으면 held 입력 해제. 이동/한 칸 내리기만 현재 held 상태로 복구하고 착지·보관·START를 재실행하지 않음 |
+| 제어 채널 | viewport·메뉴 포인터·수신 준비·혼잡 알림은 별도 순서 보장 채널. 채팅은 WS 사용 |
+
+WebRTC의 프레임·비트레이트·버퍼 설정은 브라우저가 수용하는 최적화 요청이며, 지연 0이나 모든 환경의 지연 상한을 보장하지 않습니다. 별도 영상 재생 큐/MSE 버퍼를 만들지 않고, 실제 수신 버퍼가 오래 유지되면 송신 품질을 낮춥니다. 공개 인터넷 중계, 방화벽 우회와 TURN은 이번 LAN 구현에 포함하지 않습니다.
+
+호스트 탭이 백그라운드에서 throttling되면 RAF와 캡처가 느려질 수 있습니다. 현재는 호스트 창을 활성 상태로 사용하며, Electron 패키징 시 backgroundThrottling 정책을 함께 설정해야 합니다. LAN HTTP에서 Gamepad API 또는 오디오 자동 재생이 제한되는 브라우저는 터치/키보드와 ‘소리 켜기’를 사용합니다. 원격 패드의 범용 지원은 신뢰되는 HTTPS 배포 및 실기기 검증이 필요합니다.
+
+## 끊김과 교체
+
+WS는 시그널링 후에도 유지합니다. peer-left, DataChannel 종료, ICE 실패 때 해당 슬롯의 입력을 해제하고 peer를 닫습니다. RTC 실패 상태로 WS만 남으면 호스트가 현재 generation을 지정해 서버에 슬롯 해제를 요청합니다. 이전 generation의 신호/해제 요청은 새 참가자에게 적용할 수 없습니다.
+
+참가자가 나가도 해당 슬롯의 보드·점수·보관·공격 큐·Canvas는 유지합니다. 새 접속자는 가장 낮은 빈 슬롯을 배정받아 기존 게임의 최신 영상과 입력 권한을 이어받습니다. 개인 신원·기기 ID·접속/채팅 이력은 저장하지 않습니다. 호스트가 이탈하면 방을 닫으며 호스트 이동/복구는 제공하지 않습니다.
+
+## 검증
+
+- `tests/remote-input.test.mjs`: 손실·역순·중복·짧은 탭·오래된 단발 동작·held 만료·교체 컨트롤러·해상도 예산.
+- `tests/server.test.mjs`: 실제 HTTP/WS, 방 분리·generation·host 전용 슬롯 해제·정적 호스팅.
+- 실제 Chromium peer 연결: LAN IP 초대, QR/주소 복사, 모바일 가상 패드, 영상 디코딩·오디오 파형, 채팅 텍스트 처리, 가로/세로 전환, 슬롯 교체, 호스트 종료. Vite+Node 분리 실행과 정적 빌드+Node 단일 포트 모두 검증.
+- 4인 연결에서 호스트 peer 3개/참가자당 peer 1개와 플레이어별 서로 다른 영상·오디오 트랙을 검증. 실제 Wi-Fi/모바일 브라우저·Steam/Electron 환경은 별도 검증 대상.
+
+## API 참고
+
+- [송신 비트레이트와 프레임 설정](https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/setParameters)
+- [코덱 우선순위](https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpTransceiver/setCodecPreferences)
+- [수신 jitter buffer target](https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpReceiver/jitterBufferTarget)
+- [DataChannel 전송 옵션](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel)
+- [사용자 제공 mGBA 리모트 플레이 영상](https://www.youtube.com/watch?v=aK79IBlGkWc)

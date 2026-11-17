@@ -96,7 +96,7 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 { "type": "match-start", "roomId": "abcdef123456", "match": { "id": "경기 ID", "seed": 123456789, "sequenceVersion": 1, "startedAt": "ISO 시각" } }
 ```
 
-공개 방 상태와 `joined.room`에도 `match`가 포함됩니다 (시작 전에는 null). 참가자가 교체되어도 같은 시드와 경기 ID를 유지합니다. 클라이언트의 실제 경기 시작 연결은 후속 구현 대상입니다. 대전의 기본 순서는 [게임 진행 규칙](../docs/gameplay.md)을 따릅니다.
+공개 방 상태와 `joined.room`에도 `match`가 포함됩니다 (시작 전에는 null). 참가자가 교체되어도 같은 시드와 경기 ID를 유지합니다. 클라이언트는 영상·데이터 채널이 준비된 슬롯만 시작 버튼에 반영하고, match-start의 공통 시드로 호스트 게임을 시작합니다. 실제 연결은 VS에 적용되어 있습니다. 대전의 기본 순서는 [게임 진행 규칙](../docs/gameplay.md)을 따릅니다.
 
 시그널링 후에도 WS는 유지합니다:
 
@@ -114,6 +114,7 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 - 새 참가자는 누구든 빈 슬롯에 들어갈 수 있습니다. 사용자·기기 식별이나 이전 참가자 인증 없이 새 연결로 취급합니다.
 - 교체 때마다 `generation`이 증가합니다. 호스트는 `peer-joined`의 새 generation으로 peer를 생성합니다. 이전 generation으로 발송된 시그널은 `STALE_GENERATION` 오류로 차단합니다.
 - 서버는 15초마다 ping을 전송하고 다음 검사까지 pong이 없는 연결을 종료합니다. 물리적인 단절은 감지까지 최대 약 30초가 걸릴 수 있습니다. 클라이언트에서 종료를 확인한 경우 `leave` 또는 WS close로 더 빨리 해제할 수 있습니다.
+- RTC만 실패하고 WS는 살아 있는 참가자는 호스트가 `{ "type": "drop-peer", "to": 1, "generation": 1 }`로 해당 슬롯을 해제할 수 있습니다. 참가자 요청은 거부하며, 현재 슬롯 generation과 일치해야 합니다. 해제 시 peer-left/releaseAll을 보내고 참가자 WS를 닫습니다.
 - 호스트의 WS 종료: 방을 제거하고 참가자에게 `room-closed`를 보낸 뒤 연결을 종료합니다. 호스트 복구/마이그레이션은 현재 범위에 포함하지 않습니다.
 - 생성만 하고 호스트가 연결하지 않은 방은 60초 후 제거합니다. 서버 종료 시 모든 방과 소켓을 정리합니다.
 
@@ -127,4 +128,4 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 - `app.js`: HTTP API, 선택적 정적 호스팅, WS 라우팅 및 heartbeat
 - `tests/server.test.mjs`: 실제 HTTP/WS 연결, 방 분리, 슬롯 교체, heartbeat, 정적 경로 검증
 
-`npm test`로 기존 게임 테스트와 통합 테스트를 함께 실행합니다. 로컬 서버 포트를 열 수 있는 환경이 필요합니다. 실제 RTCPeerConnection, 참가자 페이지, 채팅 UI, QR UI와 멀티플레이 규칙은 다음 단계에서 연결합니다.
+`npm test`로 기존 게임 테스트와 통합 테스트를 함께 실행합니다. 로컬 서버 포트를 열 수 있는 환경이 필요합니다. 실제 RTCPeerConnection, 참가자 페이지, 채팅 UI, QR UI와 VS 규칙은 연결되어 있습니다. [리모트 플레이 문서](../docs/remote-play.md)의 실행·전송 설정과 제한을 참고합니다. CO-OP 공유 보드 규칙과 Electron 패키징은 별도 단계입니다.

@@ -113,6 +113,13 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
   }
+  if (message.type === 'drop-peer') {
+   requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can release a controller.', 403);
+   const slot = room.slots.find(s => s.playerId === message.to);
+   requireValue(slot?.peer, 'PEER_NOT_CONNECTED', 'The controller slot is empty.', 409);
+   requireValue(slot.generation === message.generation, 'STALE_GENERATION', 'The controller slot has been replaced.', 409);
+   const departing=slot.peer;detach(departing);send(departing,{type:'left',reason:'connection-lost'});departing.ws.close(1000,'connection-lost');return;
+  }
   if (message.type === 'signal') {
    const signal = validateSignal(message.signal, peer.role);
    let destination;
