@@ -2,6 +2,8 @@
  import PixelText from './PixelText.svelte';
  import type { App } from '#lib/services/app.svelte.js';
  let { app }: { app: App } = $props();
+ // Connect this handler to the Electron preload bridge during desktop packaging.
+ function quitGame() {}
 </script>
 
 <section class="main-menu">
@@ -13,6 +15,7 @@
   <button class="latin-menu" onclick={() => app.configure('coop')}><PixelText text="CO-OP" /></button>
   <button onclick={() => app.open('leaderboard')}><PixelText text="기록" /></button>
   <button onclick={() => app.open('options')}><PixelText text="옵션" /></button>
+  <button onclick={quitGame}><PixelText text="게임 종료" /></button>
  </nav>
 </section>
 
@@ -24,4 +27,5 @@
  .latin-menu { font-size:40px; }
  button:hover, button:focus-visible { background:#ffebcd; color:#493047; box-shadow:4px 4px 0 #a57669; transform:translate(-2px,-2px); }
  @media(max-height:480px) { .main-menu { gap:12px; } .game-logo { font-size:44px; } nav { gap:2px; } button { padding:4px 24px; font-size:24px; } .latin-menu { font-size:28px; } }
+ @media(max-height:380px) { .main-menu { gap:8px; } .game-logo { font-size:36px; } button { padding:2px 24px; font-size:22px; } .latin-menu { font-size:24px; } }
 </style>
