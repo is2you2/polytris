@@ -1,8 +1,9 @@
 <script lang="ts">
+ import type { GameAudio } from '#lib/services/game-audio.js';
  import ComputerVersus from './ComputerVersus.svelte';
  import CanvasGame from './CanvasGame.svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
- let { app, settings }: { app:App; settings:Settings } = $props();
+ let { app, settings, audio }: { app:App; settings:Settings;audio:GameAudio } = $props();
 </script>
-{#if app.computer}<ComputerVersus {app} {settings} />{:else}<CanvasGame {app} {settings} />{/if}
+{#if app.computer}<ComputerVersus {app} {settings} {audio} />{:else}<CanvasGame {app} {settings} {audio} />{/if}

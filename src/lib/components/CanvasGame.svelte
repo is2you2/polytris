@@ -1,5 +1,6 @@
 <script lang="ts">
- import { onMount } from 'svelte';
+ import type { GameAudio } from '#lib/services/game-audio.js';
+ import { onMount, untrack } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { chooseBoardRows } from '#lib/services/board-profile.js';
@@ -10,9 +11,10 @@
  import { canvasPoint, hitTest, type CanvasCommand } from '#lib/services/canvas-layout.js';
  import InputController from './InputController.svelte';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
- let { app, settings }: { app:App; settings:Settings } = $props();
+ let { app, settings, audio }: { app:App; settings:Settings;audio:GameAudio } = $props();
  const options={rows:24};
- const game=createGame(options);
+ const sounds=untrack(()=>audio.player(0));
+ const game=createGame(options,true,cue=>sounds.play(cue));
  const input=createCanvasInput(game,()=>app.open('home'));
  let canvas:HTMLCanvasElement;
  let container:HTMLDivElement;
@@ -66,7 +68,7 @@
    frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize);input.dispatch({type:'releaseAll'},performance.now());game.saveRecord();host?.dispose();host=undefined;};
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize);input.dispatch({type:'releaseAll'},performance.now());game.saveRecord();sounds.stop();host?.dispose();host=undefined;};
  });
 </script>
 <svelte:window onblur={backgroundPause} />

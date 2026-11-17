@@ -3,9 +3,10 @@ import { act, advance, newGame, type Action, type GameOptions, difficulty, recei
 import { browserStorage, saveRun, newRunId, steamBridge, submitSteamRun } from './leaderboard.ts';
 import { createAttackEffects } from './attack-effects.ts';
 import { createGameEffects } from './game-effects.ts';
+import { transitionSounds, type SoundCue } from './game-sounds.ts';
 import { createPieceMotion } from './piece-motion.ts';
 
-export function createGame(options?:GameOptions,recordRuns=true) {
+export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:SoundCue)=>void) {
  let state = $state(newGame(options??(()=>.5)));
  const effects=createGameEffects();
  const motion=createPieceMotion();
@@ -16,6 +17,11 @@ export function createGame(options?:GameOptions,recordRuns=true) {
  let selectedBlockIndex=$state(0);
  let runId='';
  let leaderboardStatus=$state<'idle'|'saved'|'uploaded'|'upload-failed'>('idle');
+ function feedback(before:typeof state,action?:Action){
+  const oldAttack=attacks.current?.id;attacks.consume(before,state);
+  for(const cue of transitionSounds(before,state,action))sound?.(cue);
+  if(attacks.current&&attacks.current.id!==oldAttack)sound?.({kind:'attack'});
+ }
  function finishRun(){
   if(recorded||!recordRuns||state.status!=='over'||state.mode==='coop')return;
   selectionPending=true;
@@ -43,7 +49,7 @@ export function createGame(options?:GameOptions,recordRuns=true) {
  return {
   get state() { return state; },
   receive(cells:number,seed:number,from?:number){state=receiveAttack(state,cells,seed,from);},
-  end(){state={...state,status:'over'};record();finishRun();},
+  end(){const before=state;state={...state,status:'over'};feedback(before);record();finishRun();},
   get effects(){return effects.items;},
   get attack(){return attacks.current;},
   get rotation(){return motion.rotation;},
@@ -58,11 +64,11 @@ export function createGame(options?:GameOptions,recordRuns=true) {
   loadRecord() {
    try { const saved = Number(localStorage.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }
   },
-  act(action: Action) { const before=state;state = act(state, action);motion.consume(before,state,action);attacks.consume(before,state); effects.consume(state.lastEvent); record(); finishRun(); },
-  tick(elapsed: number) { if(state.status==='running'){effects.tick(elapsed);motion.tick(elapsed);attacks.tick(elapsed);} const before=state;state = advance(state, elapsed);attacks.consume(before,state); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },
-  pause() { if (state.status === 'running') state = { ...state, status: 'paused' }; },
-  togglePause() { if (state.status !== 'over') state = { ...state, status: state.status === 'paused' ? 'running' : 'paused' }; },
-  restart() { if(state.status==='over'&&!recorded&&state.mode==='single')return;record();recorded=false;selectionPending=false;selectedBlockIndex=0;leaderboardStatus='idle';runId=newRunId(); state = newGame(options??Math.random); effects.clear(); motion.clear(); attacks.clear(); },
+  act(action: Action) { const before=state;state = act(state, action);motion.consume(before,state,action);feedback(before,action); effects.consume(state.lastEvent); record(); finishRun(); },
+  tick(elapsed: number) { if(state.status==='running'){effects.tick(elapsed);motion.tick(elapsed);attacks.tick(elapsed);} const before=state;state = advance(state, elapsed);feedback(before); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },
+  pause() { const before=state;if (state.status === 'running') state = { ...state, status: 'paused' };feedback(before); },
+  togglePause() { const before=state;if (state.status !== 'over') state = { ...state, status: state.status === 'paused' ? 'running' : 'paused' };feedback(before); },
+  restart() { if(state.status==='over'&&!recorded&&state.mode==='single')return;record();recorded=false;selectionPending=false;selectedBlockIndex=0;leaderboardStatus='idle';runId=newRunId(); state = newGame(options??Math.random); effects.clear(); motion.clear(); attacks.clear();sound?.({kind:'start'}); },
   saveRecord: record
  };
 }

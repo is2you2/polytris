@@ -1,5 +1,6 @@
 <script lang="ts">
- import { onMount } from 'svelte';
+ import type { GameAudio } from '#lib/services/game-audio.js';
+ import { onMount, untrack } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { chooseBoardRows } from '#lib/services/board-profile.js';
@@ -14,9 +15,10 @@
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Action, GameState } from '#lib/services/game-rules.js';
  import InputController from './InputController.svelte';
- let { app, settings }:{app:App;settings:Settings}=$props();
+ let { app, settings, audio }:{app:App;settings:Settings;audio:GameAudio}=$props();
  const options={mode:'versus' as const,seed:1,rows:24};
- const you=createGame(options),cpu=createGame(options,false);
+ const sounds=untrack(()=>audio.player(0)),cpuSounds=untrack(()=>audio.player(1));
+ const you=createGame(options,true,cue=>sounds.play(cue)),cpu=createGame(options,false,cue=>cpuSounds.play(cue));
  let match=createComputerMatch([you,cpu],options.seed);
  let host:ReturnType<typeof createCanvasHost>|undefined,client:ReturnType<typeof createBotClient>|undefined;
  let canvas:HTMLCanvasElement,container:HTMLDivElement;
@@ -63,7 +65,7 @@
      expected=signature(cpu.state);nextAction=clock+({easy:105,normal:65,hard:30}[level]);
      if(action==='drop'){actions=[];nextDecision=clock+botProfiles[level].delayMs;}
     }
-    const result=match.resolve();if(result){generation++;actions=[];}else if(!actions.length)think();
+    const result=match.resolve();if(result){sounds.play({kind:result==='WIN'?'win':result==='LOSE'?'lose':'draw'});cpuSounds.play({kind:result==='WIN'?'lose':result==='LOSE'?'win':'draw'});generation++;actions=[];}else if(!actions.length)think();
    }
    const common={bestScore:0,ghost:settings.ghost,mode:'versus' as const,playerCount:2,localVersus:true,reducedMotion:settings.reducedMotion||reduced.matches,time:clock};
    host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),pressure:match.pressures[0],effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,pressure:match.pressures[1],effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
@@ -72,7 +74,7 @@
    frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{generation++;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize);client?.dispose();host?.dispose();};
+  return ()=>{generation++;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize);client?.dispose();sounds.stop();cpuSounds.stop();host?.dispose();};
  });
 </script>
 <svelte:window onblur={()=>input.blur()} />
