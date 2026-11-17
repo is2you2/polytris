@@ -17,3 +17,10 @@ export function canvasPresentation(viewWidth:number,viewHeight:number,pixelRatio
  const scale=Math.max(1,Math.floor(Math.min(availableWidth/bitmap.width,availableHeight/bitmap.height)));
  return {width:bitmap.width*scale/ratio,height:bitmap.height*scale/ratio,left:Math.floor((availableWidth-bitmap.width*scale)/2)/ratio,top:Math.floor((availableHeight-bitmap.height*scale)/2)/ratio,scale};
 }
+
+/** Two simultaneous boards need more logical UI space on small desktop windows. */
+export function duelResolution(width:number,height:number){
+ if(height>=width)return canvasResolution(width,height);
+ const scale=Math.min(1,960/width,540/height);
+ return {width:Math.max(2,Math.floor(width*scale/2)*2),height:Math.max(2,Math.floor(height*scale/2)*2)};
+}

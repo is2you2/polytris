@@ -7,9 +7,9 @@ export type ArenaLayout = {
  board: Rect; stats: Rect[]; hold: Rect; next: Rect;
  targets: HitTarget[]; menu: Rect; footerY: number;
 };
-export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number}): ArenaLayout {
- const compact = height >= width;
- const landscape = width > height && height < 470;
+export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false): ArenaLayout {
+ const compact = !duelPanel && height >= width;
+ const landscape = duelPanel || width > height && height < 470;
  const pad = compact ? 12 : Math.min(44, width * .04);
  const header = landscape ? 46 : 64;
  const footer = 26;

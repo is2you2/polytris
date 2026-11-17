@@ -2,17 +2,17 @@
 const textCache=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement;left:number;top:number;width:number}>();
 export function pixelText(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){
  if(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'){ctx.fillText(value,Math.round(x),Math.round(y));return;}
- const key=JSON.stringify([ctx.font,ctx.fillStyle,ctx.textBaseline,value]);
+ const key=JSON.stringify([ctx.font,ctx.fillStyle,ctx.textBaseline,ctx.letterSpacing,value]);
  let glyph=textCache.get(key);
  if(!glyph){
   const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
   const pen=canvas.getContext('2d',{willReadFrequently:true}) as CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D|null;
   if(!pen)return;
-  pen.font=ctx.font;pen.textAlign='left';pen.textBaseline=ctx.textBaseline;
+  pen.font=ctx.font;pen.textAlign='left';pen.textBaseline=ctx.textBaseline;pen.letterSpacing=ctx.letterSpacing??'0px';
   const metrics=pen.measureText(value),left=Math.ceil(metrics.actualBoundingBoxLeft)+1,top=Math.ceil(metrics.actualBoundingBoxAscent)+1;
   canvas.width=Math.max(1,Math.ceil(metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight)+2);
   canvas.height=Math.max(1,Math.ceil(metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent)+2);
-  pen.font=ctx.font;pen.textAlign='left';pen.textBaseline=ctx.textBaseline;pen.fillStyle=ctx.fillStyle;pen.fillText(value,left,top);
+  pen.font=ctx.font;pen.textAlign='left';pen.textBaseline=ctx.textBaseline;pen.letterSpacing=ctx.letterSpacing??'0px';pen.fillStyle=ctx.fillStyle;pen.fillText(value,left,top);
   const pixels=pen.getImageData(0,0,canvas.width,canvas.height);
   for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=128?255:0;
   pen.putImageData(pixels,0,0);

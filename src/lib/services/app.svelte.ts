@@ -1,17 +1,21 @@
+import type { BotLevel } from './bot-planner.ts';
 export type Screen = 'home' | 'game' | 'options' | 'leaderboard' | 'setup';
 export type Mode = 'single' | 'versus' | 'coop';
 export function createApp() {
 	let screen = $state<Screen>('home');
 	let mode = $state<Mode>('single');
 	let playerCount = $state(2);
+ let computer=$state(false);let botLevel=$state<BotLevel>('normal');
 	return {
-		get screen() { return screen; },
+		get computer(){return computer;},get botLevel(){return botLevel;},set botLevel(value:BotLevel){botLevel=value;},
+  startComputer(){mode='versus';computer=true;playerCount=2;screen='game';},
+  get screen() { return screen; },
 		get mode() { return mode; },
 		get playerCount() { return playerCount; },
 		set playerCount(value: number) { playerCount = Math.max(2, Math.min(4, Math.round(value))); },
 		open(next: Screen) { screen = next; },
-		configure(next: Exclude<Mode, 'single'>) { mode = next; screen = 'setup'; },
-		start(next: Mode) { mode = next; screen = 'game'; }
+		configure(next: Exclude<Mode, 'single'>) { mode = next; computer=false;screen = 'setup'; },
+		start(next: Mode) { mode = next; computer=false;screen = 'game'; }
 	};
 }
 export type App = ReturnType<typeof createApp>;

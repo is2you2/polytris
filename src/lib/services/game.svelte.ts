@@ -1,10 +1,10 @@
-import { act, advance, newGame, type Action, type GameOptions, difficulty } from './game-rules.js';
+import { act, advance, newGame, type Action, type GameOptions, difficulty, receiveAttack } from './game-rules.js';
 
 import { browserStorage, saveRun, newRunId, steamBridge, submitSteamRun } from './leaderboard.ts';
 import { createGameEffects } from './game-effects.ts';
 import { createPieceMotion } from './piece-motion.ts';
 
-export function createGame(options?:GameOptions) {
+export function createGame(options?:GameOptions,recordRuns=true) {
  let state = $state(newGame(options??(()=>.5)));
  const effects=createGameEffects();
  const motion=createPieceMotion();
@@ -15,7 +15,7 @@ export function createGame(options?:GameOptions) {
  let runId='';
  let leaderboardStatus=$state<'idle'|'saved'|'uploaded'|'upload-failed'>('idle');
  function finishRun(){
-  if(recorded||state.status!=='over'||state.mode!=='single')return;
+  if(recorded||!recordRuns||state.status!=='over'||state.mode==='coop')return;
   selectionPending=true;
  }
  function confirmSelection(){
@@ -24,22 +24,24 @@ export function createGame(options?:GameOptions) {
   if(!block)return;
   recorded=true;selectionPending=false;
   if(!runId)runId=newRunId();
-  const run={id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:difficulty(state.lines).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
+  const run={mode:state.mode,id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:difficulty(state.lines).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
   try{saveRun(browserStorage(),run);leaderboardStatus='saved';}catch{leaderboardStatus='upload-failed';return;}
   const bridge=steamBridge();
-  if(bridge)void submitSteamRun(bridge,run).then(()=>{if(runId===run.id)leaderboardStatus='uploaded';}).catch(()=>{if(runId===run.id)leaderboardStatus='upload-failed';});
+  if(bridge&&state.mode==='single')void submitSteamRun(bridge,run).then(()=>{if(runId===run.id)leaderboardStatus='uploaded';}).catch(()=>{if(runId===run.id)leaderboardStatus='upload-failed';});
  }
  function selectBlock(index:number){
   if(!selectionPending||!Number.isInteger(index)||index<0||index>=state.collection.shapes.length)return;
   selectedBlockIndex=index;
  }
  function record() {
-  if (state.score <= bestScore) return;
+  if (!recordRuns||state.mode!=='single'||state.score <= bestScore) return;
   bestScore = state.score;
   try { localStorage.setItem('polytris-best-score', String(bestScore)); } catch { /* Session record remains available. */ }
  }
  return {
   get state() { return state; },
+  receive(cells:number,seed:number){state=receiveAttack(state,cells,seed);},
+  end(){state={...state,status:'over'};record();finishRun();},
   get effects(){return effects.items;},
   get rotation(){return motion.rotation;},
   get drops(){return motion.drops;},

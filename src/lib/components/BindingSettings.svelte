@@ -1,4 +1,5 @@
 <script lang="ts">
+ import PixelText from './PixelText.svelte';
  import { onMount } from 'svelte';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import type { ControllerButton } from '#lib/services/controller-input.js';
@@ -40,14 +41,14 @@
  });
 </script>
 <div class="binding-devices" role="group" aria-label="입력 장치">
- <button class:selected={device==='keyboard'} aria-pressed={device==='keyboard'} onclick={()=>{cancel();device='keyboard';}}>키보드</button>
- <button class:selected={device==='gamepad'} aria-pressed={device==='gamepad'} onclick={()=>{cancel();device='gamepad';}}>게임패드</button>
+ <button class:selected={device==='keyboard'} aria-pressed={device==='keyboard'} onclick={()=>{cancel();device='keyboard';}}><PixelText text="키보드" /></button>
+ <button class:selected={device==='gamepad'} aria-pressed={device==='gamepad'} onclick={()=>{cancel();device='gamepad';}}><PixelText text="게임패드" /></button>
 </div>
-<div class="binding-status" role="status">{#if waiting}입력 대기 · {device==='gamepad'?'버튼을 누른 뒤 놓으세요':'Esc 취소'}{:else if device==='gamepad'}{connected?'연결됨':'게임패드 버튼을 눌러 연결'}{/if}</div>
+<div class="binding-status" role="status"><PixelText text={waiting?`입력 대기 · ${device==='gamepad'?'버튼을 누른 뒤 놓으세요':'Esc 취소'}`:device==='gamepad'?(connected?'연결됨':'게임패드 버튼을 눌러 연결'):''} /></div>
 <div class="binding-list">
- {#each controls as control}<div class="binding-row"><span>{control.label}</span><button class:waiting={waiting===control.id} aria-label={`${control.label} ${device==='keyboard'?'키보드':'게임패드'} 변경`} onclick={()=>capture(control.id)}>{waiting===control.id?'입력…':device==='keyboard'?keyLabel(settings.keyboard[control.id]):padLabel(settings.gamepad[control.id])}</button></div>{/each}
+ {#each controls as control}<div class="binding-row"><span><PixelText text={control.label} /></span><button class:waiting={waiting===control.id} aria-label={`${control.label} ${device==='keyboard'?'키보드':'게임패드'} 변경`} onclick={()=>capture(control.id)}><PixelText text={waiting===control.id?'입력…':device==='keyboard'?keyLabel(settings.keyboard[control.id]):padLabel(settings.gamepad[control.id])} /></button></div>{/each}
 </div>
-<div class="binding-footer">{#if waiting}<button class="secondary" onclick={cancel}>취소</button>{/if}<button class="secondary" onclick={()=>{cancel();settings.resetBindings();settings.save();}}>기본값 복원</button></div>
+<div class="binding-footer">{#if waiting}<button class="secondary" onclick={cancel}><PixelText text="취소" /></button>{/if}<button class="secondary" onclick={()=>{cancel();settings.resetBindings();settings.save();}}><PixelText text="기본값 복원" /></button></div>
 
 <style>
  .binding-devices { display:flex; gap:12px; }

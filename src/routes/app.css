@@ -956,3 +956,33 @@ button:focus-visible,input:focus-visible { outline-color:#ffe2a4; }
 
 .canvas-game { background:#100d1c; }
 .canvas-game>canvas:first-child { position:absolute; image-rendering:crisp-edges; image-rendering:pixelated; }
+/* Menus share the game's raster lettering and two-pixel hardware-like borders. */
+button,input,kbd { border-radius:0; }
+.screen-heading h1 { font-weight:900; }
+.rank-medal { border-radius:0; }
+.option-tabs button,.secondary,.ranking-tabs button { border-radius:0; }
+.system-bar { font-size:16px; }
+.game-logo { letter-spacing:-2px; text-shadow:none; }
+.ambient { border-width:4px; }
+.party-confetti i { transform:none; }
+.block-badge svg { shape-rendering:crispEdges; }
+/* Short pixel labels need a larger cap height than body copy. */
+.option-tabs button { font-size:24px; }
+.ranking-tabs button { font-size:22px; }
+.mode-tabs button { font-size:28px; }
+.secondary { font-size:20px; }
+.start-button { font-size:24px; text-align:center; }
+.start-button>.pixel-copy { float:none; }
+@media(max-width:800px) {
+ .option-tabs button,.ranking-tabs button { font-size:22px; }
+ .mode-tabs button { font-size:24px; }
+ .secondary { font-size:18px; }
+}
+@media(max-height:500px) and (orientation:landscape) {
+ .option-tabs button { font-size:20px; }
+ .mode-tabs button { font-size:22px; }
+}
+@media(max-width:800px) {
+ .ranking-tabs:not(.mode-tabs) { gap:8px; }
+ .ranking-tabs:not(.mode-tabs) button { flex:1; min-width:0; padding:12px 8px; }
+}

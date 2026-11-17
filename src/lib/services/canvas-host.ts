@@ -3,7 +3,7 @@ import { renderArena, type CanvasView } from './canvas-renderer.ts';
 import type { ArenaLayout } from './canvas-layout.ts';
 export type PlayerSurface = { playerId:number; canvas:HTMLCanvasElement; width:number; height:number; layout:ArenaLayout|null };
 /** Host owns every surface. Hidden participant surfaces still render in the same RAF. */
-export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,playerCount:number){
+export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,playerCount:number,resolution=canvasResolution){
  if(!Number.isInteger(playerCount)||playerCount<1||playerCount>4)throw new RangeError('Player count must be between 1 and 4');
  const streams=new Map<number,MediaStream>();
  let disposed=false;
@@ -15,7 +15,7 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
  });
  function get(playerId:number){if(disposed)throw new Error('Canvas host is disposed');const surface=surfaces[playerId];if(!surface)throw new RangeError('Unknown player');return surface;}
  function resize(playerId:number,width:number,height:number,_ratio=1){
-  const surface=get(playerId);const size=canvasResolution(width,height);surface.width=size.width;surface.height=size.height;
+  const surface=get(playerId);const size=resolution(width,height);surface.width=size.width;surface.height=size.height;
   const w=size.width,h=size.height;
   if(surface.canvas.width!==w||surface.canvas.height!==h){surface.canvas.width=w;surface.canvas.height=h;}
  }
