@@ -11,7 +11,7 @@ import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
- menuProgress?:number;
+ menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
  spectator?:boolean;duelPanel?:boolean;heading?:string;localVersus?:boolean;result?:'WIN'|'LOSE'|'DRAW'|null;opponent?:CanvasView;miniOpponent?:GameState;
  pressure?:AttackPressure;attack?:AttackEffect|null;playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
@@ -63,7 +63,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(view.opponent)return renderDuel(ctx,width,height,view);
  const s=view.state;const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length);
  partyBackdrop(ctx,width,height,view.time??0,Boolean(view.reducedMotion));
- const sender=s.active.attackFrom===undefined?'상대':view.localVersus?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
+ const sender=s.active.attackFrom===undefined?'상대':view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
  text(ctx,s.active.garbage?(l.sidebar.width<64?`${sender}!`:`${sender} 공격`):view.heading?(l.sidebar.width<104?view.heading.split(' · ')[0]:view.heading):(view.mode==='single'?(l.sidebar.width<76?'SOLO':'싱글플레이'):view.mode==='coop'?'CO-OP':'VS'),l.heading.x,l.heading.y,14,s.active.garbage?'#ff92a6':'#c5a9c9','left',600);
  if(view.mode!=='single'&&!view.localVersus)return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
@@ -126,7 +126,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  const latest=view.effects?.at(-1);
  const slots=notificationSlots(l.notifications,{pressure:view.pressure?.remainingMs!==undefined&&view.pressure.remainingMs!==null,attack:Boolean(view.attack&&view.attack.age<view.attack.duration),combo:Boolean(latest&&latest.age<(latest.event.chain>1?1000:700))},{board:b,state:s});
  if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
- if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
+ if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus&&!view.humanPlayers),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
  if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s),diff.level);
  box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,l.sidebar.width<58?'H':'HOLD',l.hold.x+6,l.hold.y+(l.hold.height<40?2:9));
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+(l.hold.height<40?18:22),width:l.hold.width-12,height:Math.max(1,l.hold.height-(l.hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+Math.max(18,(l.hold.height-20)/2),20,'#5d748b','center');
@@ -140,6 +140,8 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  });ctx.globalAlpha=1;
  if(s.incoming.length)text(ctx,l.next.width<76?'!':`!${s.incoming.length}`,l.next.x+l.next.width-5,l.next.y+9,14,'#ff92a6','right');
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
+ if(view.eliminated){text(ctx,'OUT',b.x+b.width/2,b.y+b.height*.4,28,'#ffa9c9','center',900);l.targets=[];return l;}
+ if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}
  const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',undefined,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length);
  if(!view.spectator)for(const t of runningLayout.targets)button(ctx,t);
  if(s.status!=='running'){

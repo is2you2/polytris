@@ -31,6 +31,6 @@
 }} />
 <div class="app-shell" class:menu-screen={app.screen === 'home'} class:in-game={app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
- <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
+ <main bind:this={content} tabindex="-1">{#if app.screen === 'home'}<MainMenu {app} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
  {#if app.screen !== 'game' && app.screen !== 'home'}<div class="system-bar"><span><PixelText text="↑ ↓ 선택 · Enter 확인 · Esc 돌아가기" /></span><span><PixelText text="POLYTRIS" /></span></div>{/if}
 </div>

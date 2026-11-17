@@ -5,6 +5,9 @@
  import type { ControllerButton } from '#lib/services/controller-input.js';
  import { controls, keyboardChord, keyLabel, padLabel, padTokens } from '#lib/services/control-bindings.js';
  let { settings }:{settings:Settings}=$props();
+ let player=$state(0);
+ let pads=$state<{index:number;id:string}[]>([]);
+ const profile=$derived(settings.players[player]);
  let device=$state<'keyboard'|'gamepad'>('keyboard');
  let waiting=$state<ControllerButton|null>(null);
  let connected=$state(false);
@@ -19,20 +22,21 @@
    if(event.code==='Escape'){cancel();return;}
    if(device!=='keyboard'||event.repeat)return;
    const chord=keyboardChord(event);if(!chord)return;
-   settings.bindKey(waiting,chord);settings.save();cancel();
+   if(profile.keyboard===null)return;
+   settings.bindKey(waiting,chord,profile.keyboard);settings.save();cancel();
   }
   window.addEventListener('keydown',key,true);
   let frame=0;
   function poll(){
    let pad:Gamepad|undefined;
-   try{pad=navigator.getGamepads?.().find((pad):pad is Gamepad=>Boolean(pad?.connected));}catch{/* Keyboard remains available. */}
+   try{const all=navigator.getGamepads?.()??[];pads=all.flatMap(p=>p?.connected?[{index:p.index,id:p.id}]:[]);pad=all.find((p):p is Gamepad=>Boolean(p?.connected&&p.index===profile.gamepad));}catch{/* Keyboard remains available. */}
    connected=Boolean(pad);
    if(waiting&&device==='gamepad'){
     const tokens=pad?padTokens(pad):[];
     if(!pad){armed=false;candidate=[];}
     else if(!armed){if(!tokens.length)armed=true;}
     else if(tokens.length){if(tokens.length>=candidate.length)candidate=tokens;}
-    else if(candidate.length){settings.bindPad(waiting,candidate);settings.save();cancel();}
+    else if(candidate.length){settings.bindPad(waiting,candidate,player);settings.save();cancel();}
    }
    frame=requestAnimationFrame(poll);
   }
@@ -40,17 +44,29 @@
   return ()=>{window.removeEventListener('keydown',key,true);cancelAnimationFrame(frame);};
  });
 </script>
+<div class="player-tabs" role="group" aria-label="플레이어 입력 설정">{#each [0,1,2,3] as id}<button class:selected={player===id} aria-pressed={player===id} onclick={()=>{cancel();player=id;}}><PixelText text={`P${id+1}`} /></button>{/each}</div>
+<div class="device-assignment">
+ <label><PixelText text="키보드" /><select aria-label={`P${player+1} 키보드 배정`} value={profile.keyboard??''} onchange={(event)=>{cancel();settings.assignKeyboard(player,event.currentTarget.value===''?null:Number(event.currentTarget.value));settings.save();}}><option value="">사용 안 함</option><option value={0}>키보드 1</option><option value={1}>키보드 2</option></select></label>
+ <label><PixelText text="게임패드" /><select aria-label={`P${player+1} 게임패드 배정`} value={profile.gamepad??''} onchange={(event)=>{cancel();settings.assignGamepad(player,event.currentTarget.value===''?null:Number(event.currentTarget.value));settings.save();}}><option value="">사용 안 함</option>{#each [...new Set([0,1,2,3,...pads.map(p=>p.index),...(profile.gamepad===null?[]:[profile.gamepad])])].sort((a,b)=>a-b) as index}<option value={index}>패드 {index+1}{pads.find(p=>p.index===index)?` · ${pads.find(p=>p.index===index)!.id.slice(0,32)}`:' · 미연결'}</option>{/each}</select></label>
+</div>
 <div class="binding-devices" role="group" aria-label="입력 장치">
  <button class:selected={device==='keyboard'} aria-pressed={device==='keyboard'} onclick={()=>{cancel();device='keyboard';}}><PixelText text="키보드" /></button>
  <button class:selected={device==='gamepad'} aria-pressed={device==='gamepad'} onclick={()=>{cancel();device='gamepad';}}><PixelText text="게임패드" /></button>
 </div>
-<div class="binding-status" role="status"><PixelText text={waiting?`입력 대기 · ${device==='gamepad'?'버튼을 누른 뒤 놓으세요':'Esc 취소'}`:device==='gamepad'?(connected?'연결됨':'게임패드 버튼을 눌러 연결'):''} /></div>
+<div class="binding-status" role="status"><PixelText text={waiting?`입력 대기 · ${device==='gamepad'?'버튼을 누른 뒤 놓으세요':'Esc 취소'}`:device==='gamepad'?(profile.gamepad===null?'패드 선택':connected?'연결됨':'게임패드 버튼을 눌러 연결'):''} /></div>
 <div class="binding-list">
- {#each controls as control}<div class="binding-row"><span><PixelText text={control.label} /></span><button class:waiting={waiting===control.id} aria-label={`${control.label} ${device==='keyboard'?'키보드':'게임패드'} 변경`} onclick={()=>capture(control.id)}><PixelText text={waiting===control.id?'입력…':device==='keyboard'?keyLabel(settings.keyboard[control.id]):padLabel(settings.gamepad[control.id])} /></button></div>{/each}
+ {#each controls as control}<div class="binding-row"><span><PixelText text={control.label} /></span><button class:waiting={waiting===control.id} disabled={device==='keyboard'?profile.keyboard===null:profile.gamepad===null} aria-label={`${control.label} ${device==='keyboard'?'키보드':'게임패드'} 변경`} onclick={()=>capture(control.id)}><PixelText text={waiting===control.id?'입력…':device==='keyboard'?(profile.keyboard===null?'—':keyLabel(settings.keyboards[profile.keyboard][control.id])):padLabel(profile.bindings[control.id])} /></button></div>{/each}
 </div>
-<div class="binding-footer">{#if waiting}<button class="secondary" onclick={cancel}><PixelText text="취소" /></button>{/if}<button class="secondary" onclick={()=>{cancel();settings.resetBindings();settings.save();}}><PixelText text="기본값 복원" /></button></div>
+<div class="binding-footer">{#if waiting}<button class="secondary" onclick={cancel}><PixelText text="취소" /></button>{/if}<button class="secondary" onclick={()=>{cancel();settings.resetBindings(player);settings.save();}}><PixelText text="기본값 복원" /></button></div>
 
 <style>
+ .player-tabs { display:flex;gap:8px;margin-bottom:12px; }
+ .player-tabs button { flex:1;padding:10px;border:2px solid #775c80;background:#30233d;font-size:22px; }
+ .player-tabs button.selected { background:#ffe2a4;color:#493047; }
+ .device-assignment { display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px; }
+ .device-assignment label { display:flex;align-items:center;gap:10px;font-size:18px; }
+ select { max-width:190px;padding:8px;background:#30233d;color:#ffe2a4;border:1px solid #775c80;font:inherit; }
+ .binding-row button:disabled { opacity:.4; }
  .binding-devices { display:flex; gap:12px; }
  .binding-devices button { border:1px solid #775c80; background:#30233d; color:#cdb8d6; border-radius:2px; padding:12px 20px; font-size:18px; }
  .binding-devices button.selected { background:#ffe2a4; color:#493047; }

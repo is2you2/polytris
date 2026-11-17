@@ -32,10 +32,10 @@ export function audioPeakCurve(){
 /** One shared context; each player has a separate mix and optional WebRTC output. */
 export function createGameAudio(){
  let context:AudioContext|undefined,master:GainNode|undefined,volume=1,disposed=false;
- const channels=new Map<number,{gain:GainNode;output:WaveShaperNode;stream?:MediaStreamAudioDestinationNode;voices:Set<AudioScheduledSourceNode>;lastMove:number}>();
+ const channels=new Map<number,{gain:GainNode;output:WaveShaperNode;monitored:boolean;stream?:MediaStreamAudioDestinationNode;voices:Set<AudioScheduledSourceNode>;lastMove:number}>();
  function ensure(){
   if(disposed||typeof window==='undefined'||!window.AudioContext)return;
-  if(!context){context=new AudioContext();master=context.createGain();master.gain.value=volume;master.connect(context.destination);}
+  if(!context){context=new AudioContext();master=context.createGain();master.gain.value=volume;const output=context.createWaveShaper();output.curve=audioPeakCurve();master.connect(output);output.connect(context.destination);}
   return context;
  }
  function mix(player:number){
@@ -46,7 +46,7 @@ export function createGameAudio(){
    gain.gain.value=2.6; // +12 dB relative to the original 0.65 player mix.
    output.curve=audioPeakCurve();gain.connect(output);
    if(player===0)output.connect(master!);
-   channel={gain,output,voices:new Set(),lastMove:-Infinity};channels.set(player,channel);
+   channel={gain,output,monitored:player===0,voices:new Set(),lastMove:-Infinity};channels.set(player,channel);
   }
   return channel;
  }
@@ -75,6 +75,7 @@ export function createGameAudio(){
      source.connect(gain);channel.voices.add(source);source.onended=()=>{source.disconnect();gain.disconnect();channel.voices.delete(source);};source.start(at);source.stop(at+tone.duration+.01);
     }
    },
+   monitor(enabled:boolean){const channel=mix(player);if(!channel||channel.monitored===enabled)return;if(enabled)channel.output.connect(master!);else channel.output.disconnect(master!);channel.monitored=enabled;},
    capture(){const channel=mix(player);if(!channel||!context)return null;if(!channel.stream){channel.stream=context.createMediaStreamDestination();channel.output.connect(channel.stream);}return channel.stream.stream;},
    stop(){stop(player);}
   };},

@@ -33,3 +33,5 @@
 - [Canvas captureStream](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream)
 - [RTCPeerConnection addTrack](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTrack)
 - [DataChannel 생성 옵션](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/createDataChannel)
+
+- 같은 기기에서 플레이하는 2~4인 로컬 VS와 플레이어별 키보드/게임패드 배정은 [로컬 멀티플레이 문서](local-multiplayer.md)를 참고한다. LAN의 원격 참가 화면과 구분한다.

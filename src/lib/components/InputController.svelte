@@ -2,74 +2,49 @@
  import { onMount } from 'svelte';
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
- import { controls, keyboardChord, padTokens, activePadControls } from '#lib/services/control-bindings.js';
- let { send, settings }: { send:(message:ControllerMessage)=>void; settings:Settings } = $props();
- let touch=$state(false);
- let pressed=$state(new Set<ControllerButton>());
+ import { createLocalInput } from '#lib/services/local-input.js';
+ let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0 }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number } = $props();
+ let touch=$state(false),pressed=$state(new Set<ControllerButton>());
  let root:HTMLDivElement;
- const sources=new Map<string,ControllerButton>();
  const captures=new Map<number,HTMLElement>();
+ const input=createLocalInput(()=>({keyboards:settings.keyboards,players:settings.players}),(player,message)=>{
+  pressed=input.buttons(touchPlayer);
+  if(sendPlayer)sendPlayer(player,message);else if(player===0)send(message);
+ },()=>playerCount);
+ const touchButtons=new Map<number,ControllerButton>();
  const directions: {button:ControllerButton; icon:string; label:string}[]=[
   {button:'up',icon:'▲',label:'위'}, {button:'left',icon:'◀',label:'왼쪽'},
   {button:'right',icon:'▶',label:'오른쪽'}, {button:'down',icon:'▼',label:'아래'}
  ];
- function press(source:string,button:ControllerButton){
-  if(sources.has(source))return;
-  sources.set(source,button);pressed=new Set(sources.values());send({type:'press',source,button});
- }
- function release(source:string){
-  const button=sources.get(source);if(!button)return;
-  sources.delete(source);pressed=new Set(sources.values());send({type:'release',source,button});
- }
  function releaseAll(){
   for(const [id,element] of captures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
-  captures.clear();sources.clear();pressed=new Set();send({type:'releaseAll'});
+  captures.clear();touchButtons.clear();input.releaseAll();pressed=new Set();
  }
  function pointerdown(event:PointerEvent,button:ControllerButton){
   event.preventDefault();const element=event.currentTarget as HTMLElement;
-  captures.set(event.pointerId,element);element.setPointerCapture(event.pointerId);press(`touch-${event.pointerId}`,button);
+  captures.set(event.pointerId,element);touchButtons.set(event.pointerId,button);element.setPointerCapture(event.pointerId);input.press(touchPlayer,`touch-${event.pointerId}`,button);
  }
  function pointermove(event:PointerEvent){
   if(!captures.has(event.pointerId))return;
   const element=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-control]');
   const button=element&&root.contains(element)?element.dataset.control as ControllerButton:undefined;
-  const source=`touch-${event.pointerId}`;
-  if(sources.get(source)===button)return;
-  release(source);if(button)press(source,button);
+  if(touchButtons.get(event.pointerId)===button)return;
+  input.release(`touch-${event.pointerId}`);touchButtons.delete(event.pointerId);
+  if(button){touchButtons.set(event.pointerId,button);input.press(touchPlayer,`touch-${event.pointerId}`,button);}
  }
- function pointerup(event:PointerEvent){captures.delete(event.pointerId);release(`touch-${event.pointerId}`);}
- function activate(event:MouseEvent,button:ControllerButton){
-  if(event.detail!==0)return;
-  press('accessible',button);release('accessible');
- }
- function keydown(event:KeyboardEvent){
-  const chord=keyboardChord(event);
-  const button=controls.find(control=>settings.keyboard[control.id]===chord)?.id??(event.code==='Escape'?'start':event.code==='Tab'?(event.shiftKey?'up':'down'):undefined);
-  if(!button)return;
-  event.preventDefault();if(!event.repeat)press(`key-${event.code}`,button);
- }
+ function pointerup(event:PointerEvent){captures.delete(event.pointerId);touchButtons.delete(event.pointerId);input.release(`touch-${event.pointerId}`);}
+ function activate(event:MouseEvent,button:ControllerButton){if(event.detail!==0)return;input.press(touchPlayer,'accessible',button);input.release('accessible');}
  onMount(()=>{
   const media=window.matchMedia('(pointer: coarse)');
   const update=()=>{releaseAll();touch=media.matches||navigator.maxTouchPoints>0;};
   update();media.addEventListener('change',update);window.addEventListener('resize',update);
   let frame=0;
-  function poll(){
-   let pad:Gamepad|undefined;
-   try{pad=navigator.getGamepads?.().find((p):p is Gamepad=>Boolean(p?.connected));}catch{/* Other inputs remain available. */}
-   const tokens=pad?padTokens(pad):[];
-   const activeControls=activePadControls(settings.gamepad,tokens);
-   for(const {id:control} of controls){
-    const source=`pad-${control}`;
-    const active=activeControls.includes(control);
-    if(active)press(source,control);else release(source);
-   }
-   frame=requestAnimationFrame(poll);
-  }
+  function poll(){let pads:readonly (Gamepad|null)[]=[];try{pads=navigator.getGamepads?.()??[];}catch{/* Other inputs remain available. */}input.poll(pads);frame=requestAnimationFrame(poll);}
   frame=requestAnimationFrame(poll);
   return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('resize',update);releaseAll();};
  });
 </script>
-<svelte:window onkeydown={keydown} onkeyup={(event)=>{release(`key-${event.code}`);if(/^(Control|Alt|Shift|Meta)/.test(event.code))for(const source of [...sources.keys()])if(source.startsWith('key-'))release(source);}} onblur={releaseAll} />
+<svelte:window onkeydown={(event)=>input.keydown(event)} onkeyup={(event)=>input.keyup(event)} onblur={releaseAll} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}
