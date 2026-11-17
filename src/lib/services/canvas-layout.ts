@@ -16,10 +16,10 @@ export function arenaLayout(width: number, height: number, status: string, selec
  const statsHeight = compact ? 60 : 0;
  const top = header + statsHeight + (compact ? 10 : 0);
  const bottom = height - footer - 10;
- const side = compact ? 76 : landscape ? 140 : Math.min(180, width * .18);
- const gap = compact ? 10 : 24;
+ const side = compact ? 76 : landscape ? Math.min(140,Math.max(72,Math.floor(width*.2))) : Math.min(180, width * .18);
+ const gap = compact ? 10 : landscape ? 12 : 24;
  const availableWidth = width - pad * 2 - (compact ? side + gap : 2 * (side + gap));
- const cell = Math.max(1, Math.min((bottom - top) / 20, availableWidth / 10));
+ const cell = Math.max(1, Math.floor(Math.min((bottom - top) / 20, availableWidth / 10)));
  const board = { x: compact ? pad + (availableWidth - cell * 10) / 2 : (width - cell * 10) / 2, y: top + Math.max(0, (bottom - top - cell * 20) / 2), width: cell * 10, height: cell * 20 };
  const stats: Rect[] = compact
   ? Array.from({length:3},(_,i)=>({x:pad+i*(width-pad*2+6)/3,y:header,width:(width-pad*2-12)/3,height:60}))
@@ -52,6 +52,7 @@ export function arenaLayout(width: number, height: number, status: string, selec
   commands.forEach((command,i)=>targets.push({x:menu.x+22,y:menu.y+(status==='over'?155:100)+i*42,width:menuWidth-44,height:34,command,label:labels[command as keyof typeof labels]}));
  }
 
+ for(const rect of [board,...stats,hold,next,...targets,menu]){rect.x=Math.round(rect.x);rect.y=Math.round(rect.y);rect.width=Math.round(rect.width);rect.height=Math.round(rect.height);}
  return {width,height,compact,landscape,board,stats,hold,next,targets,menu,footerY:height-footer};
 }
 export function hitTest(targets: HitTarget[], x: number, y: number): HitTarget | undefined {

@@ -1,3 +1,4 @@
+import { pixelText, pixelPolygon, pixelEllipse } from './pixel-art.ts';
 import { difficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
 import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 import { renderClearEffects, effectShake } from './canvas-effects.ts';
@@ -11,22 +12,30 @@ export type CanvasView = {
 const palette:Record<string,string>={mint:'#a0f5bc',purple:'#b494ff',orange:'#ffab66',blue:'#78b9ff',pink:'#ff85b8',yellow:'#ffe66d',cyan:'#68e0df',garbage:'#ff5378'};
 const font='"Courier New", "Malgun Gothic", monospace';
 function box(ctx:CanvasRenderingContext2D,r:Rect,fill='#14202c',stroke='#304254',radius=4){
- ctx.fillStyle=fill;ctx.beginPath();ctx.rect(Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height));ctx.fill();
- if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+ const x=Math.round(r.x),y=Math.round(r.y),w=Math.round(r.width),h=Math.round(r.height);
+ ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);
+ if(stroke){ctx.fillStyle=stroke;ctx.fillRect(x,y,w,1);ctx.fillRect(x,y+h-1,w,1);ctx.fillRect(x,y,1,h);ctx.fillRect(x+w-1,y,1,h);}
 }
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=12,color='#e8edf4',align:CanvasTextAlign='left',weight=400){
- ctx.font=`${weight} ${Math.max(14,size)}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillText(value,x,y);
+ ctx.font=`${weight} ${Math.max(14,size)}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';pixelText(ctx,value,x,y);
 }
 function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,14,'#c5a9c9','left',600);}
-function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false){
+function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false,rotation?:{x:number;y:number;angle:number}){
  if(ghost){box(ctx,r,'#ffe2a414','#ffe2a4',0);return;}
  const fill=palette[color];if(!fill)return;
- ctx.fillStyle=fill;ctx.fillRect(r.x,r.y,r.width,r.height);
- ctx.fillStyle='#ffffff48';ctx.fillRect(r.x,r.y,r.width,Math.max(1,r.height*.09));ctx.fillRect(r.x,r.y,Math.max(1,r.width*.08),r.height);
- ctx.fillStyle='#00000020';ctx.fillRect(r.x,r.y+r.height*.86,r.width,r.height*.14);
+ function paint(x:number,y:number,width:number,height:number,color:string){
+  ctx.fillStyle=color;
+  if(!rotation?.angle){ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(width)),Math.max(1,Math.round(height)));return;}
+  const {x:cx,y:cy,angle}=rotation,c=Math.cos(angle),s=Math.sin(angle);
+  pixelPolygon(ctx,[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}].map(p=>({x:cx+(p.x-cx)*c-(p.y-cy)*s,y:cy+(p.x-cx)*s+(p.y-cy)*c})));
+ }
+ paint(r.x,r.y,r.width,r.height,fill);
+ paint(r.x,r.y,r.width,Math.max(1,Math.round(r.height*.09)),'#ffffff48');
+ paint(r.x,r.y,Math.max(1,Math.round(r.width*.08)),r.height,'#ffffff48');
+ const bevel=Math.max(1,Math.round(r.height*.14));paint(r.x,r.y+r.height-bevel,r.width,bevel,'#00000020');
 }
 function preview(ctx:CanvasRenderingContext2D,shape:Shape,r:Rect){
- const size=dimensions(shape.cells);const cell=Math.min(24,r.width/size.width,r.height/size.height);
+ const size=dimensions(shape.cells);const cell=Math.max(1,Math.floor(Math.min(24,r.width/size.width,r.height/size.height)));
  const x=r.x+(r.width-cell*size.width)/2,y=r.y+(r.height-cell*size.height)/2;
  for(const c of shape.cells)block(ctx,{x:x+c.x*cell+1,y:y+c.y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},shape.color);
 }
@@ -50,11 +59,11 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  label(ctx,'LEVEL',level.x+10,level.y+8);
  text(ctx,String(diff.level).padStart(2,'0'),level.x+10,level.y+24,small?25:36,'#ffe2a4','left',800);
  ctx.fillStyle='#51405e';ctx.fillRect(level.x+10,level.y+level.height-9,level.width-20,3);
- ctx.fillStyle='#ffe2a4';ctx.shadowColor='#ffe2a4';ctx.shadowBlur=0;ctx.fillRect(level.x+10,level.y+level.height-9,(level.width-20)*diff.progress,3);ctx.shadowBlur=0;
+ ctx.fillStyle='#ffe2a4';ctx.shadowColor='#ffe2a4';ctx.shadowBlur=0;ctx.fillRect(level.x+10,level.y+level.height-9,Math.round((level.width-20)*diff.progress),3);ctx.shadowBlur=0;
  label(ctx,'COMBO',combo.x+10,combo.y+8);
  text(ctx,s.combo?`${s.combo}`:'—',combo.x+10,combo.y+24,small?25:36,s.combo?'#ffa9c9':'#725d84','left',800);
  // Everything inside this bitmap is present in captureStream, including HUD and game menus. The DOM controller is intentionally excluded.
- const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(shake.x,shake.y);ctx.shadowColor='#f8a4d333';ctx.shadowBlur=0;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320','#b390b1',2);ctx.shadowBlur=0;
+ const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(Math.round(shake.x),Math.round(shake.y));ctx.shadowColor='#f8a4d333';ctx.shadowBlur=0;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320','#b390b1',2);ctx.shadowBlur=0;
  ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.width,b.height);ctx.clip();
  const clearing=view.effects?.at(-1);
  const collapse=clearing&&clearing.event.id===s.pieces&&clearing.age<380&&!view.reducedMotion?clearing:undefined;
@@ -67,7 +76,7 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
   const oldY=collapse?surviving[y-collapse.event.count]:undefined;
   const progress=collapse?1-(1-Math.max(0,Math.min(1,(collapse.age-150)/230)))**3:1;
   const drawY=oldY===undefined?y:oldY+(y-oldY)*progress;
-  block(ctx,{x:b.x+x*cell+1,y:b.y+drawY*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.board[y][x]);
+  block(ctx,{x:b.x+x*cell+1,y:Math.round(b.y+drawY*cell)+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.board[y][x]);
  }
  const gy=ghostY(s);
  for(const c of s.active.cells){
@@ -77,26 +86,25 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  const rotation=!view.reducedMotion&&view.rotation?.piece===s.pieces?view.rotation:null;
  const size=dimensions(s.active.cells),cx=s.active.x+size.width/2,cy=s.active.y+size.height/2;
  const ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
- ctx.save();ctx.translate(b.x+(cx+(rotation?.offsetX??0)*ease)*cell,b.y+(cy+(rotation?.offsetY??0)*ease)*cell);ctx.rotate((rotation?.angle??0)*ease);
- for(const c of s.active.cells)block(ctx,{x:(c.x-size.width/2)*cell+1,y:(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color);
- ctx.restore();
+ const center={x:b.x+(cx+(rotation?.offsetX??0)*ease)*cell,y:b.y+(cy+(rotation?.offsetY??0)*ease)*cell,angle:(rotation?.angle??0)*ease};
+ for(const c of s.active.cells)block(ctx,{x:center.x+(c.x-size.width/2)*cell+1,y:center.y+(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color,false,center);
  for(const drop of view.drops??[]){
   const fade=Math.max(0,1-drop.age/460),impact=1-(1-Math.min(1,drop.age/380))**3;
   ctx.save();ctx.globalAlpha=fade;
   const columns=dropFootprint(drop.piece);
   const silhouette=(startY:number)=>{
-   ctx.beginPath();
-   columns.forEach((column,i)=>{const x=b.x+(drop.piece.x+column.x)*cell,y=b.y+(startY+column.top)*cell;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);ctx.lineTo(x+cell,y);});
-   for(const column of [...columns].reverse()){const x=b.x+(drop.piece.x+column.x)*cell,y=b.y+(drop.piece.y+column.bottom+1)*cell;ctx.lineTo(x+cell,y);ctx.lineTo(x,y);}
-   ctx.closePath();
+   const points:{x:number;y:number}[]=[];
+   columns.forEach((column,i)=>{const x=b.x+(drop.piece.x+column.x)*cell,y=b.y+(startY+column.top)*cell;points.push({x,y},{x:x+cell,y});});
+   for(const column of [...columns].reverse()){const x=b.x+(drop.piece.x+column.x)*cell,y=b.y+(drop.piece.y+column.bottom+1)*cell;points.push({x:x+cell,y},{x,y});}
+   pixelPolygon(ctx,points);
   };
   if(!view.reducedMotion&&drop.distance>0&&drop.age<180){
-   const tail=ctx.createLinearGradient(0,b.y+drop.fromY*cell,0,b.y+(drop.piece.y+dimensions(drop.piece.cells).height)*cell);tail.addColorStop(0,'#ffe2a400');tail.addColorStop(1,'#ffe2a488');ctx.fillStyle=tail;silhouette(drop.fromY);ctx.fill();
+   const tail=ctx.createLinearGradient(0,b.y+drop.fromY*cell,0,b.y+(drop.piece.y+dimensions(drop.piece.cells).height)*cell);tail.addColorStop(0,'#ffe2a400');tail.addColorStop(1,'#ffe2a488');ctx.fillStyle=tail;silhouette(drop.fromY);
   }
-  ctx.fillStyle='#fff3d4';ctx.globalAlpha=fade*Math.max(0,1-drop.age/240)*.75;silhouette(drop.piece.y);ctx.fill();ctx.globalAlpha=fade;
+  ctx.fillStyle='#fff3d4';ctx.globalAlpha=fade*Math.max(0,1-drop.age/240)*.75;silhouette(drop.piece.y);ctx.globalAlpha=fade;
   const d=dimensions(drop.piece.cells),x=b.x+(drop.piece.x+d.width/2)*cell,y=b.y+(drop.piece.y+d.height)*cell;
-  ctx.strokeStyle='#ffe2a4';ctx.lineWidth=Math.max(1,cell*.09)*fade;
-  if(!view.reducedMotion){ctx.beginPath();ctx.ellipse(x,y,cell*(d.width/2+impact*2),cell*(.15+impact*.55),0,0,Math.PI*2);ctx.stroke();}
+  ctx.fillStyle='#ffe2a4';
+  if(!view.reducedMotion){pixelEllipse(ctx,x,y,cell*(d.width/2+impact*2),cell*(.15+impact*.55));}
   ctx.restore();
  }
  renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion));ctx.restore();ctx.restore();
@@ -108,7 +116,7 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
  if(s.incoming.length)text(ctx,`⚠ ${s.incoming.length}`,l.next.x+8,l.next.y+l.next.height+16,11,'#ff92a6');
  const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running');
  for(const t of runningLayout.targets)button(ctx,t);
- ctx.strokeStyle='#ffffff12';ctx.beginPath();ctx.moveTo(14,l.footerY);ctx.lineTo(width-14,l.footerY);ctx.stroke();text(ctx,'POLYTRIS',width-16,l.footerY+8,9,'#8197ad','right');
+ ctx.fillStyle='#ffffff12';ctx.fillRect(14,l.footerY,width-28,1);text(ctx,'POLYTRIS',width-16,l.footerY+8,9,'#8197ad','right');
  if(s.status!=='running'){
   ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);
   if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);

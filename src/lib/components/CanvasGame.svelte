@@ -5,6 +5,7 @@
  import { createGame } from '#lib/services/game.svelte.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
+ import { canvasPresentation } from '#lib/services/canvas-resolution.js';
  import { canvasPoint, hitTest, type CanvasCommand } from '#lib/services/canvas-layout.js';
  import InputController from './InputController.svelte';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
@@ -41,8 +42,14 @@
   game.loadRecord();game.restart();
   const mode=app.mode;
   host=createCanvasHost(canvas,container,mode==='single'?1:app.playerCount);
-  const resize=()=>{const rect=container.getBoundingClientRect();host?.resize(0,rect.width,rect.height,window.devicePixelRatio);};
-  const observer=new ResizeObserver(resize);observer.observe(container);resize();canvas.focus();
+  const resize=()=>{
+   const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;
+   host?.resize(0,rect.width*Math.min(1,ratio),rect.height*Math.min(1,ratio));
+   const surface=host?.surfaces[0];if(!surface)return;
+   const display=canvasPresentation(rect.width,rect.height,ratio,surface);
+   Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
+  };
+  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();canvas.focus();
   let frame=0,last=performance.now(),previousStatus='',partyTime=0,endAge=0;
   const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
@@ -56,7 +63,7 @@
    frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{cancelAnimationFrame(frame);observer.disconnect();input.dispatch({type:'releaseAll'},performance.now());game.saveRecord();host?.dispose();host=undefined;};
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize);input.dispatch({type:'releaseAll'},performance.now());game.saveRecord();host?.dispose();host=undefined;};
  });
 </script>
 <svelte:window onblur={backgroundPause} />

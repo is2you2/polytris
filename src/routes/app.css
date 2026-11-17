@@ -953,3 +953,6 @@ button:focus-visible,input:focus-visible { outline-color:#ffe2a4; }
 .option-tabs button.selected { background:#382544; color:#ffe66d; border-color:#ff85b8; }
 .ranking-list { border-top:2px solid #93729d; border-bottom:2px solid #93729d; }
 .party-confetti i { border-radius:0; animation:none; opacity:.4; }
+
+.canvas-game { background:#100d1c; }
+.canvas-game>canvas:first-child { position:absolute; image-rendering:crisp-edges; image-rendering:pixelated; }
