@@ -36,7 +36,7 @@
  const receive=createControllerInput(message=>input.dispatch(message,performance.now()),()=>you.state.status);
  function controls(message:ControllerMessage){receive(message);}
  function target(event:PointerEvent){const surface=host?.surfaces[0];if(!surface?.layout)return;const point=canvasPoint(canvas.getBoundingClientRect(),event.clientX,event.clientY,surface.width,surface.height);return hitTest(surface.layout.targets,point.x,point.y);}
- function pointerdown(event:PointerEvent){event.preventDefault();canvas.focus();const t=target(event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)you.selectBlock(t.selectionIndex);else if(t)input.dispatch({type:'command',command:t.command},performance.now());}
+ function pointerdown(event:PointerEvent){event.preventDefault();canvas.focus();if(!input.ready(performance.now()))return;const t=target(event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)you.selectBlock(t.selectionIndex);else if(t)input.dispatch({type:'command',command:t.command},performance.now());}
  function think(){
   if(requesting||!client||clock<nextDecision||cpu.state.status!=='running'||match.result)return;
   requesting=true;const version=generation,key=signature(cpu.state);
@@ -66,7 +66,7 @@
     const result=match.resolve();if(result){generation++;actions=[];}else if(!actions.length)think();
    }
    const common={bestScore:0,ghost:settings.ghost,mode:'versus' as const,playerCount:2,localVersus:true,reducedMotion:settings.reducedMotion||reduced.matches,time:clock};
-   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,pressure:match.pressures[0],effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,pressure:match.pressures[1],effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
+   host?.render(()=>({...common,state:you.state,playerId:0,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),pressure:match.pressures[0],effects:you.effects,attack:you.attack,rotation:you.rotation,drops:you.drops,selectionPending:you.selectionPending,selectedBlockIndex:you.selectedBlockIndex,result:match.result,heading:`YOU · ${levelLabel}`,opponent:{...common,state:cpu.state,playerId:1,menuIndex:0,pressure:match.pressures[1],effects:cpu.effects,attack:cpu.attack,rotation:cpu.rotation,drops:cpu.drops,heading:'CPU'}}));
    const next=`컴퓨터 대전 · ${levelLabel} · ${you.state.board.length}행 · ${match.result??(you.state.status==='paused'?'일시정지':'플레이 중')}${you.selectionPending?' · 최악의 블록 선택':''}${you.state.active.garbage?' · CPU가 보낸 공격 블록':''}${match.pressures[0].remainingMs!==null?` · 강제 착지 ${Math.ceil(match.pressures[0].remainingMs!/1000)}초`:''}`;
    if(statusText!==next)statusText=next;
    frame=requestAnimationFrame(loop);

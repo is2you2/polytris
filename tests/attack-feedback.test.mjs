@@ -34,7 +34,7 @@ test('short portrait layouts reserve space for the CPU board above the footer',(
 test('attack bubbles fit their playfield and show the source and taunt',()=>{
  const labels=[];const ctx=new Proxy({}, {get(target,key){if(key==='fillText')return value=>labels.push(value);return target[key]??(()=>{});},set(target,key,value){target[key]=value;return true;}});
  for(const width of [50,90,140,200,320]){
-  const b={x:10,y:40,width,height:width*2},r=attackNoticeLayout(b);assert.ok(r.x>=b.x+b.width+4&&r.y>=b.y);
+  const b={x:10,y:40,width,height:width*2},r=attackNoticeLayout(b);assert.ok(r.x>=b.x&&r.x+r.width<=b.x+b.width&&r.y>=b.y);
  }
  renderAttackNotice(ctx,{x:0,y:0,width:220,height:440},{id:1,age:0,duration:1600,from:1,cells:8},0,true,false);
  assert.ok(labels.includes('CPU → YOU'));assert.ok(labels.includes('이거나 먹어라!'));

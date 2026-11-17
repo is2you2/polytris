@@ -41,10 +41,10 @@ test('pause, menu navigation, restart, exit and blur share one input path',()=>{
  const p=port(),{input,game}=p;
  input.dispatch({type:'confirm'},0);assert.equal(game.state.status,'paused');
  input.dispatch({type:'press',source:'late',action:'drop'},1);assert.equal(game.state.pieces,0);
- input.dispatch({type:'confirm'},2);assert.equal(game.state.status,'running');
- input.dispatch({type:'press',source:'left',action:'left'},3);input.blur();assert.equal(game.state.status,'paused');
- input.dispatch({type:'navigate',direction:1},4);input.dispatch({type:'confirm'},5);assert.equal(game.state.status,'running');assert.equal(game.state.score,0);
- input.dispatch({type:'command',command:'pause'},6);input.dispatch({type:'navigate',direction:-1},7);input.dispatch({type:'confirm'},8);assert.equal(p.exited,1);
+ input.dispatch({type:'confirm'},500);assert.equal(game.state.status,'running');
+ input.dispatch({type:'press',source:'left',action:'left'},501);input.blur();assert.equal(game.state.status,'paused');
+ input.dispatch({type:'navigate',direction:1},1001);input.dispatch({type:'confirm'},1002);assert.equal(game.state.status,'running');assert.equal(game.state.score,0);
+ input.dispatch({type:'command',command:'pause'},1003);input.dispatch({type:'navigate',direction:-1},1503);input.dispatch({type:'confirm'},1504);assert.equal(p.exited,1);
 });
 test('held inputs are cleared on automatic game-over transitions',()=>{
  let state={...newGame(()=>.5),status:'over'};
@@ -73,4 +73,24 @@ test('captured canvas exposes game UI only, with no virtual direction or ABC tar
   const paused=arenaLayout(width,height,'paused');
   assert.deepEqual(paused.targets.map(t=>t.command),['resume','restart','exit']);
  }
+});
+
+test('menu opening rejects navigation, confirmation and pointer commands for 500ms',()=>{
+ const {game,input}=port();
+ input.dispatch({type:'confirm'},100);
+ assert.equal(input.menuProgress(100),0);
+ assert.equal(input.menuProgress(350),.5);
+ for(const now of [101,350,599]){
+  input.dispatch({type:'navigate',direction:1},now);
+  input.dispatch({type:'confirm'},now);
+  input.dispatch({type:'command',command:'restart'},now);
+  assert.equal(game.state.status,'paused');assert.equal(input.menuIndex,0);
+ }
+ assert.equal(input.ready(600),true);
+ input.dispatch({type:'confirm'},600);assert.equal(game.state.status,'running');
+ input.dispatch({type:'press',source:'left',action:'left'},601);
+ input.dispatch({type:'command',command:'pause'},610);
+ input.dispatch({type:'release',source:'left'},620);
+ input.dispatch({type:'releaseAll'},630);
+ assert.equal(input.ready(1109),false);assert.equal(input.ready(1110),true);
 });

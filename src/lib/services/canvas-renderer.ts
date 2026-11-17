@@ -1,4 +1,4 @@
-import { notificationSlots } from './notification-layout.ts';
+import { notificationSlots, notificationOpacity } from './notification-layout.ts';
 import { renderAttackPressure } from './canvas-pressure.ts';
 import type { AttackPressure } from './attack-pressure.ts';
 import { renderAttackNotice } from './canvas-attack.ts';
@@ -11,6 +11,7 @@ import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
+ menuProgress?:number;
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
  spectator?:boolean;duelPanel?:boolean;heading?:string;localVersus?:boolean;result?:'WIN'|'LOSE'|'DRAW'|null;opponent?:CanvasView;miniOpponent?:GameState;
  pressure?:AttackPressure;attack?:AttackEffect|null;playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
@@ -123,10 +124,10 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  }
  renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion),null);ctx.restore();ctx.restore();
  const latest=view.effects?.at(-1);
- const slots=notificationSlots(l.notifications,{pressure:view.pressure?.remainingMs!==undefined&&view.pressure.remainingMs!==null,attack:Boolean(view.attack&&view.attack.age<view.attack.duration),combo:Boolean(latest&&latest.age<(latest.event.chain>1?1000:700))});
- if(slots.pressure)renderAttackPressure(ctx,b,view.pressure,slots.pressure);
- if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus),Boolean(view.reducedMotion),slots.attack);
- if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion));
+ const slots=notificationSlots(l.notifications,{pressure:view.pressure?.remainingMs!==undefined&&view.pressure.remainingMs!==null,attack:Boolean(view.attack&&view.attack.age<view.attack.duration),combo:Boolean(latest&&latest.age<(latest.event.chain>1?1000:700))},{board:b,state:s});
+ if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
+ if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
+ if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s));
  box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,l.sidebar.width<58?'H':'HOLD',l.hold.x+6,l.hold.y+(l.hold.height<40?2:9));
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+(l.hold.height<40?18:22),width:l.hold.width-12,height:Math.max(1,l.hold.height-(l.hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+Math.max(18,(l.hold.height-20)/2),20,'#5d748b','center');
  box(ctx,l.next,'#2c203b88',s.incoming.length?'#ff5378':'#6b4f70');label(ctx,l.sidebar.width<58?'N':'NEXT',l.next.x+8,l.next.y+9);
@@ -144,6 +145,11 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(s.status!=='running'){
   ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);
   if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);
+  const progress=Math.max(0,Math.min(1,view.menuProgress??1));
+  if(progress<1)for(const target of l.targets)target.disabled=true;
+  ctx.save();
+  const scale=view.reducedMotion?1:.82+.18*(1-(1-progress)**3),cx=l.menu.x+l.menu.width/2,cy=l.menu.y+l.menu.height/2;
+  ctx.translate(cx,cy);ctx.scale(scale,scale);ctx.translate(-cx,-cy);ctx.globalAlpha=progress;
   box(ctx,l.menu,'#34233f','#ac7f9f',14);
   if(selection){
    text(ctx,view.result?`${view.result} · 최악의 블록`:'최악의 블록',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
@@ -158,11 +164,12 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
    }
    const previous=l.targets.find(t=>t.command==='previous-shapes')!;
    text(ctx,`${selection.selected+1} / ${selection.count}`,l.menu.x+l.menu.width/2,previous.y+8,9,'#bfa3c7','center');
-   return l;
+   ctx.restore();return l;
   }
   text(ctx,s.status==='over'?(view.result??'게임 오버'):'일시정지',l.menu.x+22,l.menu.y+42,21,'#ffe2a4','left',800);
   if(s.status==='over'){text(ctx,`${s.score.toLocaleString()} 점`,l.menu.x+22,l.menu.y+82,27,'#ffa9c9');text(ctx,`${s.lines}줄 · ${s.bestCombo} COMBO`,l.menu.x+22,l.menu.y+122,11,'#c6acce');}
   l.targets.forEach((t,i)=>button(ctx,t,i===view.menuIndex));
+  ctx.restore();
  }
  return l;
 }

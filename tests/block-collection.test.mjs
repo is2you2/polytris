@@ -62,8 +62,8 @@ test('selection blocks restart/exit and routes controller navigation before subm
  state.collection={maxCells:4,shapes:[l,mirror]};
  const port={get state(){return state;},get selectionPending(){return pending;},get selectedBlockIndex(){return index;},act(){},pause(){},togglePause(){},restart(){restarted++;},selectBlock(i){index=i;},moveSelection(d){index=(index+d+2)%2;},confirmSelection(){pending=false;confirmed++;}};
  const input=createCanvasInput(port,()=>exited++);input.dispatch({type:'command',command:'exit'},0);assert.equal(exited,0);
- input.dispatch({type:'navigate',direction:1},1);assert.equal(index,1);assert.equal(confirmed,0);
- input.dispatch({type:'confirm'},2);assert.equal(confirmed,1);input.dispatch({type:'confirm'},3);assert.equal(restarted,1);
+ input.dispatch({type:'navigate',direction:1},500);assert.equal(index,1);assert.equal(confirmed,0);
+ input.dispatch({type:'confirm'},501);assert.equal(confirmed,1);assert.equal(input.menuProgress(501),1);input.dispatch({type:'confirm'},502);assert.equal(restarted,1);
 });
 test('candidate pages remain reachable and inside phone/landscape viewports',()=>{
  for(const [width,height] of [[320,568],[390,844],[844,390],[568,320]])for(const count of [1,6,7,25])for(const selected of [0,count-1]){

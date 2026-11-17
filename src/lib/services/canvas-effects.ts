@@ -51,22 +51,21 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
   }
  }
  ctx.restore();
- if(notice!==null)renderClearNotice(ctx,notice??{x:board.x+board.width+6,y:board.y,width:160,height:68},effects,reduced);
+ if(notice!==null)renderClearNotice(ctx,notice??{x:board.x+6,y:board.y+Math.round(board.height*.12),width:board.width-12,height:68},effects,reduced);
 }
-/** The feedback panel lives outside the board; only the actual row removal stays on it. */
-export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects:ClearEffect[],reduced:boolean){
+/** The feedback panel sits above the stack and fades when it overlaps the landing cells. */
+export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects:ClearEffect[],reduced:boolean,visibility=1){
  const effect=effects.at(-1);if(!effect)return;
  const {event,age,duration}=effect,textDuration=Math.min(duration,event.chain>1?1000:700);
  const opacity=Math.min(1,age/40)*Math.max(0,Math.min(1,(textDuration-age)/160));if(!opacity)return;
  const compact=rect.width<88,inner=Math.max(1,rect.width-8);
  const headline=event.chain>1?(compact?String(event.combo):`${event.combo} COMBO`):compact?`${event.count}줄`:event.count===1?'CLEAR!':event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`;
  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
- ctx.globalAlpha=opacity*.3;ctx.fillStyle='#25152f';ctx.fillRect(rect.x,rect.y,rect.width,rect.height);
- ctx.globalAlpha=opacity*.75;ctx.fillStyle=event.chain>1?'#ffe66d':'#ff85b8';ctx.fillRect(rect.x,rect.y,2,rect.height);
+ ctx.globalAlpha=opacity*visibility;ctx.fillStyle=event.chain>1?'#ffe66d':'#ff85b8';
  ctx.textAlign='center';ctx.textBaseline='top';
  const units=Array.from(headline).reduce((n,c)=>n+(/[^\x00-\x7f]/.test(c)?1:.64),0);
  const size=Math.max(12,Math.min(compact?24:22,Math.floor(inner/Math.max(1,units)),Math.floor(rect.height*.48)));
- ctx.font=`900 ${size}px ${font}`;ctx.globalAlpha=opacity*.88;pixelText(ctx,headline,rect.x+rect.width/2,rect.y+4);
+ ctx.font=`900 ${size}px ${font}`;ctx.globalAlpha=opacity*visibility;pixelText(ctx,headline,rect.x+rect.width/2,rect.y+4);
  let y=rect.y+size+8;
  if(event.chain>1){ctx.font=`900 ${rect.width<48?12:14}px ${font}`;ctx.fillStyle='#ffe66d';pixelText(ctx,compact?'콤보':event.count>1?(event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`):'',rect.x+rect.width/2,y);y+=16;}
  if(event.levelAfter>event.levelBefore&&y+14<rect.y+rect.height){ctx.font='900 12px '+font;ctx.fillStyle='#95dcff';pixelText(ctx,`LV ${event.levelAfter}`,rect.x+rect.width/2,y);}

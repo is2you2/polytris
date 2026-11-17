@@ -38,7 +38,7 @@ export function arenaLayout(width: number, height: number, status: string, selec
   const unit=(opponentHeight-2)/opponentRows;
   opponent={x:right+(side-unit*10-2)/2,y:height-margin-opponentHeight,width:unit*10+2,height:opponentHeight};
  }
- const notifications={x:right,y:margin,width:side,height:Math.max(1,(opponent?opponent.y-20-gap:height-margin)-margin)};
+ const notifications={x:board.x+6,y:board.y+Math.round(board.height*.12),width:board.width-12,height:Math.min(200,Math.floor(board.height*.4))};
  const dense=statHeight<50;
  const targets:HitTarget[]=[{x:left+2,y:pauseY,width:side-4,height:pauseHeight,command:'pause',label:side<76?'II':'일시정지',disabled:status==='over'}];
  const menuWidth = selection?Math.min(440,width-32):Math.min(320,width-40);
