@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAttackPressure } from '../src/lib/services/attack-pressure.ts';
 import { createComputerMatch } from '../src/lib/services/computer-match.ts';
-import { newGame, receiveAttack, act } from '../src/lib/services/game-rules.ts';
+import { newGame, receiveAttack, adjustExperience, act } from '../src/lib/services/game-rules.ts';
 const queued=(count)=>{let s=newGame({mode:'versus',seed:42,rows:28});for(let i=0;i<count;i++)s=receiveAttack(s,5,7+i,1);return s;};
 test('pressure starts only at the participant count, then forces a drop after three seconds',()=>{
  const pressure=createAttackPressure(2),single=queued(1),two=queued(2);
@@ -20,7 +20,7 @@ test('pause freezes pressure, dequeueing below the threshold cancels it and arri
  s=act(s,'hold');pressure.sync(s);assert.equal(s.incoming.length,1);assert.equal(pressure.state.remainingMs,null);
 });
 test('host match forces one real placement and activates the attack via the existing action path',()=>{
- const make=(state)=>({state,act(action){this.state=act(this.state,action,()=>.5);},receive(cells,seed,from){this.state=receiveAttack(this.state,cells,seed,from);},end(){this.state={...this.state,status:'over'};}});
+ const make=(state)=>({state,act(action){this.state=act(this.state,action,()=>.5);},adjustExperience(delta){this.state=adjustExperience(this.state,delta);},receive(cells,seed,from,experience){this.state=receiveAttack(this.state,cells,seed,from,experience);},end(){this.state={...this.state,status:'over'};}});
  const you=make(queued(2)),cpu=make(newGame({mode:'versus',seed:42,rows:28})),match=createComputerMatch([you,cpu],42);
  match.tick(2900);assert.equal(you.state.pieces,0);assert.equal(match.pressures[0].remainingMs,100);
  match.tick(100);assert.equal(you.state.pieces,1);assert.ok(you.state.active.garbage);assert.equal(you.state.incoming.length,1);assert.equal(match.pressures[0].remainingMs,null);

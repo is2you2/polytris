@@ -4,7 +4,7 @@ import type { AttackPressure } from './attack-pressure.ts';
 import { renderAttackNotice } from './canvas-attack.ts';
 import type { AttackEffect } from './attack-effects.ts';
 import { pixelText, pixelPolygon, pixelEllipse } from './pixel-art.ts';
-import { difficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
+import { gameDifficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
 import { arenaLayout, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 import { renderClearEffects, renderClearNotice, effectShake } from './canvas-effects.ts';
 import { partyBackdrop, partyBurst } from './party-art.ts';
@@ -68,7 +68,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(view.mode!=='single'&&!view.localVersus)return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
  const [score,level,combo]=l.stats, tight=score.height<32,thin=score.width<58,inline=score.height<26;
- const diff=difficulty(s.lines,s.mode),labelY=tight?0:l.dense?2:8,valueY=inline?0:tight?12:l.dense?16:26,valueSize=tight?16:l.dense?20:28,valueX=inline&&!thin?22:4;
+ const diff=gameDifficulty(s),labelY=tight?0:l.dense?2:8,valueY=inline?0:tight?12:l.dense?16:26,valueSize=tight?16:l.dense?20:28,valueX=inline&&!thin?22:4;
  const shownScore=s.score>=1_000_000?`${Math.floor(s.score/1_000_000)}M`:s.score>=(thin?1000:10000)?`${Math.floor(s.score/1000)}K`:s.score.toLocaleString();
  if(!inline||!thin)label(ctx,inline||thin?'S':'SCORE',score.x+6,score.y+labelY);
  text(ctx,shownScore,score.x+valueX,score.y+valueY,Math.min(valueSize,Math.floor((score.width-valueX-6)/(shownScore.length*.64))),'#f0f8ff','left',800);
@@ -127,7 +127,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  const slots=notificationSlots(l.notifications,{pressure:view.pressure?.remainingMs!==undefined&&view.pressure.remainingMs!==null,attack:Boolean(view.attack&&view.attack.age<view.attack.duration),combo:Boolean(latest&&latest.age<(latest.event.chain>1?1000:700))},{board:b,state:s});
  if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
  if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
- if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s));
+ if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s),diff.level);
  box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,l.sidebar.width<58?'H':'HOLD',l.hold.x+6,l.hold.y+(l.hold.height<40?2:9));
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+(l.hold.height<40?18:22),width:l.hold.width-12,height:Math.max(1,l.hold.height-(l.hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+Math.max(18,(l.hold.height-20)/2),20,'#5d748b','center');
  box(ctx,l.next,'#2c203b88',s.incoming.length?'#ff5378':'#6b4f70');label(ctx,l.sidebar.width<58?'N':'NEXT',l.next.x+8,l.next.y+9);

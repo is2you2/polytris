@@ -25,7 +25,7 @@ test('effects consume each clear once, expire, reset on restart and honor reduce
  fx.tick(2000);assert.equal(fx.items.length,0);fx.consume(state.lastEvent);assert.equal(fx.items.length,0);
  fx.clear();fx.consume(state.lastEvent);assert.equal(fx.items.length,1);assert.equal(clearTitle(2),'DOUBLE');assert.equal(clearTitle(3),'TRIPLE');assert.equal(clearTitle(4),'QUAD');
 });
-test('a seeded versus sequence stays identical despite different clears and injected garbage',()=>{
+test('a seeded versus sequence stays identical at equal experience despite injected garbage',()=>{
  let a=newGame({mode:'versus',seed:123456}),b=newGame({mode:'versus',seed:123456});
  assert.deepEqual(a.active,b.active);assert.deepEqual(a.next,b.next);
  for(let i=0;i<80;i++){
@@ -33,7 +33,7 @@ test('a seeded versus sequence stays identical despite different clears and inje
   b=receiveAttack(b,5+i%16,900+i);assert.equal(b.nextBaseIndex,beforeIndex);assert.ok(previewQueue(b)[0].garbage);
   b=act({...b,board:empty()},'drop');assert.ok(b.active.garbage);
   b=act({...b,board:empty()},'drop');
-  a=act({...a,board:empty(),lines:i*4},'drop');
+  a=act({...a,board:empty()},'drop');
   assert.deepEqual(a.active,b.active);assert.deepEqual(a.next,b.next);assert.equal(a.nextBaseIndex,b.nextBaseIndex);
  }
  assert.notDeepEqual(Array.from({length:20},(_,i)=>versusPieceAt(123,i)),Array.from({length:20},(_,i)=>versusPieceAt(456,i)));

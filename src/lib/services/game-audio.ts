@@ -31,7 +31,7 @@ export function audioPeakCurve(){
 }
 /** One shared context; each player has a separate mix and optional WebRTC output. */
 export function createGameAudio(){
- let context:AudioContext|undefined,master:GainNode|undefined,volume=.55,disposed=false;
+ let context:AudioContext|undefined,master:GainNode|undefined,volume=1,disposed=false;
  const channels=new Map<number,{gain:GainNode;output:WaveShaperNode;stream?:MediaStreamAudioDestinationNode;voices:Set<AudioScheduledSourceNode>;lastMove:number}>();
  function ensure(){
   if(disposed||typeof window==='undefined'||!window.AudioContext)return;

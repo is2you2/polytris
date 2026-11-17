@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createComputerMatch } from '../src/lib/services/computer-match.ts';
-import { newGame, act, receiveAttack, advance } from '../src/lib/services/game-rules.ts';
+import { newGame, act, receiveAttack, adjustExperience, advance } from '../src/lib/services/game-rules.ts';
 import { planBot } from '../src/lib/services/bot-planner.ts';
 import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
-function player(seed){let state=newGame({mode:'versus',seed});return {get state(){return state;},act(a){state=act(state,a);},tick(ms){state=advance(state,ms);},set(s){state=s;},receive(cells,seed,from){state=receiveAttack(state,cells,seed,from);},end(){state={...state,status:'over'};}};}
+function player(seed){let state=newGame({mode:'versus',seed});return {get state(){return state;},act(a){state=act(state,a);},tick(ms){state=advance(state,ms);},set(s){state=s;},adjustExperience(delta){state=adjustExperience(state,delta);},receive(cells,seed,from,experience){state=receiveAttack(state,cells,seed,from,experience);},end(){state={...state,status:'over'};}};}
 
 test('offline match uses matching seed sequences and applies each combo attack once',()=>{
  const a=player(42),b=player(42),match=createComputerMatch([a,b],42);

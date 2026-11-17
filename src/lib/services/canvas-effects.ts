@@ -54,7 +54,7 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
  if(notice!==null)renderClearNotice(ctx,notice??{x:board.x+6,y:board.y+Math.round(board.height*.12),width:board.width-12,height:68},effects,reduced);
 }
 /** The feedback panel sits above the stack and fades when it overlaps the landing cells. */
-export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects:ClearEffect[],reduced:boolean,visibility=1){
+export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects:ClearEffect[],reduced:boolean,visibility=1,currentLevel=Infinity){
  const effect=effects.at(-1);if(!effect)return;
  const {event,age,duration}=effect,textDuration=Math.min(duration,event.chain>1?1000:700);
  const opacity=Math.min(1,age/40)*Math.max(0,Math.min(1,(textDuration-age)/160));if(!opacity)return;
@@ -68,6 +68,6 @@ export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects
  ctx.font=`900 ${size}px ${font}`;ctx.globalAlpha=opacity*visibility;pixelText(ctx,headline,rect.x+rect.width/2,rect.y+4);
  let y=rect.y+size+8;
  if(event.chain>1){ctx.font=`900 ${rect.width<48?12:14}px ${font}`;ctx.fillStyle='#ffe66d';pixelText(ctx,compact?'콤보':event.count>1?(event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`):'',rect.x+rect.width/2,y);y+=16;}
- if(event.levelAfter>event.levelBefore&&y+14<rect.y+rect.height){ctx.font='900 12px '+font;ctx.fillStyle='#95dcff';pixelText(ctx,`LV ${event.levelAfter}`,rect.x+rect.width/2,y);}
+ if(event.levelAfter>event.levelBefore&&event.levelAfter<=currentLevel&&y+14<rect.y+rect.height){ctx.font='900 12px '+font;ctx.fillStyle='#95dcff';pixelText(ctx,`LV ${event.levelAfter}`,rect.x+rect.width/2,y);}
  ctx.restore();
 }

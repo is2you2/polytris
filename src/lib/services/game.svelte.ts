@@ -1,4 +1,4 @@
-import { act, advance, newGame, type Action, type GameOptions, difficulty, receiveAttack } from './game-rules.js';
+import { act, advance, newGame, type Action, type GameOptions, gameDifficulty, adjustExperience, receiveAttack } from './game-rules.js';
 
 import { browserStorage, saveRun, newRunId, steamBridge, submitSteamRun } from './leaderboard.ts';
 import { createAttackEffects } from './attack-effects.ts';
@@ -32,7 +32,7 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
   if(!block)return;
   recorded=true;selectionPending=false;
   if(!runId)runId=newRunId();
-  const run={mode:state.mode,rows:state.board.length,id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:difficulty(state.lines,state.mode).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
+  const run={mode:state.mode,rows:state.board.length,id:runId,score:state.score,lines:state.lines,combo:state.bestCombo,level:gameDifficulty(state).level,recordedAt:Date.now(),block:{cells:block.cells.map(cell=>({...cell})),color:block.color}};
   try{saveRun(browserStorage(),run);leaderboardStatus='saved';}catch{leaderboardStatus='upload-failed';return;}
   const bridge=steamBridge();
   if(bridge&&state.mode==='single')void submitSteamRun(bridge,run).then(()=>{if(runId===run.id)leaderboardStatus='uploaded';}).catch(()=>{if(runId===run.id)leaderboardStatus='upload-failed';});
@@ -48,7 +48,8 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
  }
  return {
   get state() { return state; },
-  receive(cells:number,seed:number,from?:number){state=receiveAttack(state,cells,seed,from);},
+  receive(cells:number,seed:number,from?:number,experience=0){state=receiveAttack(state,cells,seed,from,experience);},
+  adjustExperience(delta:number){state=adjustExperience(state,delta);},
   end(){const before=state;state={...state,status:'over'};feedback(before);record();finishRun();},
   get effects(){return effects.items;},
   get attack(){return attacks.current;},

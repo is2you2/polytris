@@ -7,7 +7,7 @@ export const HEIGHT = 20;
 export const FALL_MS = 800;
 export const LOCK_MS = 450;
 export type Cell = { x: number; y: number };
-export type Shape = { cells: Cell[]; color: string; garbage?: boolean; attackFrom?:number };
+export type Shape = { cells: Cell[]; color: string; garbage?: boolean; attackFrom?:number;attackExperience?:number };
 export type ClearEvent = { id:number; rows:{y:number;colors:string[]}[]; count:number; combo:number; chain:number; scoreGain:number; levelBefore:number; levelAfter:number; attackCells:number };
 export type GameOptions = { mode?:'single'|'versus'|'coop'; seed?:number; rows?:number };
 export const XP_PER_LINE = 2;
@@ -16,6 +16,7 @@ export const MAX_GARBAGE_CELLS = 20;
 export const VERSUS_PIECES_PER_LEVEL = 12;
 export type Piece = Shape & { x: number; y: number; spawnCells?: Cell[] };
 export type GameState = {
+ experienceShift:number;
  board: string[][];
  collection:BlockCollection;
  active: Piece;
@@ -52,11 +53,22 @@ const tetrominoes = [
  [[0,0],[0,1],[1,1],[2,1]],
  [[2,0],[0,1],[1,1],[2,1]]
 ];
-export function difficulty(lines: number,mode:'single'|'versus'|'coop'='single') {
- const experience = lines * XP_PER_LINE;
+export function difficulty(lines: number,mode:'single'|'versus'|'coop'='single',shift=0) {
+ const experience = Math.max(0,lines * XP_PER_LINE+(mode==='versus'?shift:0));
  const level = 1 + Math.floor(experience / XP_PER_LEVEL);
  const progress = experience % XP_PER_LEVEL / XP_PER_LEVEL;
  return { level, maxCells: Math.min(mode==='single'?12:8, level + 3), complexChance: Math.min(.45, (level - 1) * .08), remaining: Math.ceil((XP_PER_LEVEL - experience % XP_PER_LEVEL) / XP_PER_LINE), experience, progress };
+}
+export function gameDifficulty(state:Pick<GameState,'lines'|'mode'|'experienceShift'>){return difficulty(state.lines,state.mode,state.experienceShift??0);}
+/** A successful attack passes half of ALL currently held XP, including received XP. */
+export function attackExperience(sender:GameState,receiver:GameState,cells:number){
+ if(sender.mode!=='versus'||receiver.mode!=='versus'||sender.status==='over'||receiver.status==='over'||cells<5)return 0;
+ return gameDifficulty(sender).experience/2;
+}
+export function adjustExperience(state:GameState,delta:number):GameState{
+ if(state.mode!=='versus'||!Number.isFinite(delta))return state;
+ const shift=Math.max(-state.lines*XP_PER_LINE,(state.experienceShift??0)+delta);
+ return shift===(state.experienceShift??0)?state:{...state,experienceShift:shift};
 }
 export function normalize(cells: Cell[]): Cell[] {
  const minX = Math.min(...cells.map(c => c.x));
@@ -105,11 +117,11 @@ function draw(lines: number, bag: number[], random: Random,mode:'single'|'versus
 function spawn(shape: Shape): Piece {
  return { ...shape, spawnCells: shape.cells, x: Math.floor((WIDTH - dimensions(shape.cells).width) / 2), y: 0 };
 }
-/** The nth versus piece depends only on match seed + base index, never a player's clears or attacks. */
-export function versusPieceAt(seed:number,index:number):Shape {
+/** Seed + base index fix the random roll; effective XP controls its complexity tier. */
+export function versusPieceAt(seed:number,index:number,experience?:number):Shape {
  const random=seededRandom(mixSeed(seed,index));
  const lines=Math.floor(index/VERSUS_PIECES_PER_LEVEL)*(XP_PER_LEVEL/XP_PER_LINE);
- const diff=difficulty(lines,'versus');
+ const diff=difficulty(experience===undefined?lines:experience/XP_PER_LINE,'versus');
  if(diff.maxCells>4 && random()<diff.complexChance){
   let size=5;while(size<diff.maxCells&&random()<.45)size++;
   return complexShape(size,random);
@@ -131,11 +143,11 @@ export function newGame(source:Random|GameOptions = Math.random):GameState {
   if(mode==='versus')shapes.push(versusPieceAt(seed,i));
   else {const drawn=draw(0,bag,random,mode);bag=drawn.bag;shapes.push(drawn.shape);}
  }
- return { collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
+ return { experienceShift:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
 }
 function takeNext(state:GameState,lines:number,random:Random){
  if(state.incoming.length)return {active:spawn(state.incoming[0]),incoming:state.incoming.slice(1),next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex};
- const drawn=state.mode==='versus'?{shape:versusPieceAt(state.seed,state.nextBaseIndex),bag:state.bag}:draw(lines,state.bag,random,state.mode);
+ const drawn=state.mode==='versus'?{shape:versusPieceAt(state.seed,state.nextBaseIndex,difficulty(lines,state.mode,state.experienceShift??0).experience),bag:state.bag}:draw(lines,state.bag,random,state.mode);
  return {active:spawn(state.next[0]),incoming:state.incoming,next:[...state.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:state.nextBaseIndex+1};
 }
 export function previewQueue(state:GameState):Shape[]{return [...state.incoming,...state.next].slice(0,3);}
@@ -144,12 +156,14 @@ export function attackSize(cleared:number,combo:number):number {
  if(cleared<=0 || cleared===1&&combo<=1)return 0;
  return Math.min(MAX_GARBAGE_CELLS,Math.max(5,cleared+combo));
 }
-export function receiveAttack(state:GameState,cells:number,seed:number,from?:number):GameState {
+export function receiveAttack(state:GameState,cells:number,seed:number,from?:number,experience=0):GameState {
  if(state.status==='over')return state;
  if(!Number.isInteger(cells)||cells<5||cells>MAX_GARBAGE_CELLS)throw new RangeError('Attack size must be between 5 and 20 cells');
  if(from!==undefined&&(!Number.isInteger(from)||from<0||from>3))throw new RangeError('Invalid attack sender');
- const shape={...complexShape(cells,seededRandom(seed)),color:'garbage',garbage:true,...(from!==undefined?{attackFrom:from}:{})};
- return {...state,incoming:[...state.incoming,shape]};
+ if(!Number.isFinite(experience)||experience<0)throw new RangeError('Invalid attack experience');
+ const adjusted=adjustExperience(state,experience),accepted=(adjusted.experienceShift??0)-(state.experienceShift??0);
+ const shape={...(accepted?{attackExperience:accepted}:{}),...complexShape(cells,seededRandom(seed)),color:'garbage',garbage:true,...(from!==undefined?{attackFrom:from}:{})};
+ return {...adjusted,incoming:[...state.incoming,shape]};
 }
 export function fits(board: string[][], piece: Piece): boolean {
  return piece.cells.every(c => {
@@ -178,14 +192,14 @@ function lock(state: GameState, random: Random): GameState {
  const lines=state.lines+cleared.count;
  const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
  const queued=takeNext(state,lines,random);
- const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,levelBefore:difficulty(state.lines,state.mode).level,levelAfter:difficulty(lines,state.mode).level,attackCells:attackSize(cleared.count,combo)}:state.lastEvent;
+ const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,levelBefore:gameDifficulty(state).level,levelAfter:difficulty(lines,state.mode,state.experienceShift??0).level,attackCells:attackSize(cleared.count,combo)}:state.lastEvent;
  return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
 }
 export function act(state: GameState, action: Action, random: Random = Math.random): GameState {
  if (state.status !== 'running') return state;
  if (action === 'hold') {
   if (state.holdUsed) return state;
-  const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{}),...(state.active.attackFrom!==undefined?{attackFrom:state.active.attackFrom}:{})};
+  const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{}),...(state.active.attackFrom!==undefined?{attackFrom:state.active.attackFrom}:{}),...(state.active.attackExperience?{attackExperience:state.active.attackExperience}:{})};
   const queued=state.held?{active:spawn(state.held),incoming:state.incoming,next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex}:takeNext(state,state.lines,random);
   return {...state,...queued,collection:collectBlock(collectBlock(state.collection,state.active),queued.active),held,holdUsed:true,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
  }

@@ -8,7 +8,7 @@ export function renderAttackNotice(ctx:CanvasRenderingContext2D,board:Rect,effec
  const r=target??attackNoticeLayout(board),taunt=attackTaunt(effect.id),compact=r.width<100;
  const sender=effect.from===undefined?'상대':localVersus?(effect.from===0?'YOU':'CPU'):`P${effect.from+1}`;
  const receiver=localVersus?(playerId===0?'YOU':'CPU'):`P${playerId+1}`;
- const origin=compact?sender:`${sender} → ${receiver}`,fade=effect.age>1300?Math.max(0,(effect.duration-effect.age)/300):1;
+ const origin=effect.experience?`${sender} · +${Number(effect.experience.toFixed(2))} XP`:compact?sender:`${sender} → ${receiver}`,fade=effect.age>1300?Math.max(0,(effect.duration-effect.age)/300):1;
  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.height);ctx.clip();
  const title=(value:string,y:number,desired:number,color:string)=>{
   const units=Array.from(value).reduce((n,c)=>n+(/[^\x00-\x7f]/.test(c)?1:.64),0),size=Math.max(10,Math.min(desired,Math.floor((r.width-8)/Math.max(1,units))));

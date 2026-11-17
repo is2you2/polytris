@@ -3,7 +3,7 @@ import type { ControllerButton } from './controller-input.ts';
 export function createSettings() {
 	let keyboard = $state<KeyboardBindings>({...defaultKeyboard});
  let gamepad = $state<PadBindings>(structuredClone(defaultPad));
- let soundVolume=$state(.55);
+ let soundVolume=$state(1);
  let ghost = $state(true);
 	let reducedMotion = $state(false);
 	return {
