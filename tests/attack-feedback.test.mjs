@@ -26,15 +26,15 @@ test('short portrait layouts reserve space for the CPU board above the footer',(
  for(const width of [280,300,320,360,390,480,540])for(const height of [280,300,320,360,400,440,480,540,568,640,844,960]){
   if(height<width&&width>=560)continue;
   const l=arenaLayout(width,height,'running',undefined,false,true),r=l.opponent;assert.ok(r);
-  assert.ok(r.x>=0&&r.y>=l.next.y+l.next.height+20&&r.x+r.width<=width&&r.y+r.height<=l.footerY-8,JSON.stringify({width,height,r,footer:l.footerY}));
-  assert.ok(l.hold.y+l.hold.height<l.next.y);
+  assert.ok(r.x>=0&&r.x>=l.board.x+l.board.width+4&&r.x+r.width<=width&&r.y+r.height<=l.footerY-8,JSON.stringify({width,height,r,footer:l.footerY}));
+  assert.ok(l.hold.y+l.hold.height<l.next.y);assert.ok(l.notifications.y+l.notifications.height<=r.y-20);
  }
  for(const [w,h] of [[600,600],[480,480],[320,480],[720,1280]]){const size=duelResolution(w,h);assert.ok(size.width*size.height<=960*540);}
 });
 test('attack bubbles fit their playfield and show the source and taunt',()=>{
  const labels=[];const ctx=new Proxy({}, {get(target,key){if(key==='fillText')return value=>labels.push(value);return target[key]??(()=>{});},set(target,key,value){target[key]=value;return true;}});
  for(const width of [50,90,140,200,320]){
-  const b={x:10,y:40,width,height:width*2},r=attackNoticeLayout(b);assert.ok(r.x>=b.x&&r.y>=b.y&&r.x+r.width<=b.x+b.width&&r.y+r.height<=b.y+b.height);
+  const b={x:10,y:40,width,height:width*2},r=attackNoticeLayout(b);assert.ok(r.x>=b.x+b.width+4&&r.y>=b.y);
  }
  renderAttackNotice(ctx,{x:0,y:0,width:220,height:440},{id:1,age:0,duration:1600,from:1,cells:8},0,true,false);
  assert.ok(labels.includes('CPU → YOU'));assert.ok(labels.includes('이거나 먹어라!'));

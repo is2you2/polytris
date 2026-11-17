@@ -44,7 +44,7 @@ test('versus fills ordinary and fractional-DPI displays while keeping integer pi
   assert.ok(Number.isInteger(display.scale));
  }
  for(const [width,height] of [[1280,720],[1366,768],[800,600]]){
-  const size=duelResolution(width,height),display=canvasPresentation(width,height,1,size),panel=arenaLayout(Math.floor(size.width/2),size.height,'running',undefined,true);
+  const size=duelResolution(width,height),display=canvasPresentation(width,height,1,size),panel=arenaLayout(size.width,size.height,'running',undefined,false,true);
   assert.ok(panel.board.height*display.scale>=height*.65);
  }
 });

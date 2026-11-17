@@ -1,5 +1,5 @@
 /** Canvas 2D has no standard switch for vector/text antialiasing. Rasterize explicitly. */
-const textCache=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement;left:number;top:number;width:number}>();
+const textCache=new Map<string,{canvas:OffscreenCanvas|HTMLCanvasElement;left:number;top:number;width:number;inkTop:number;inkBottom:number}>();
 export function pixelText(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){
  if(typeof document==='undefined'&&typeof OffscreenCanvas==='undefined'){ctx.fillText(value,Math.round(x),Math.round(y));return;}
  const key=JSON.stringify([ctx.font,ctx.fillStyle,ctx.textBaseline,ctx.letterSpacing,value]);
@@ -14,14 +14,22 @@ export function pixelText(ctx:CanvasRenderingContext2D,value:string,x:number,y:n
   canvas.height=Math.max(1,Math.ceil(metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent)+2);
   pen.font=ctx.font;pen.textAlign='left';pen.textBaseline=ctx.textBaseline;pen.letterSpacing=ctx.letterSpacing??'0px';pen.fillStyle=ctx.fillStyle;pen.fillText(value,left,top);
   const pixels=pen.getImageData(0,0,canvas.width,canvas.height);
-  for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=128?255:0;
+  let inkTop=canvas.height,inkBottom=-1;
+  for(let i=3;i<pixels.data.length;i+=4){
+   pixels.data[i]=pixels.data[i]>=128?255:0;
+   if(pixels.data[i]){const row=Math.floor((i-3)/4/canvas.width);inkTop=Math.min(inkTop,row);inkBottom=Math.max(inkBottom,row);}
+  }
+  if(inkBottom<0){inkTop=0;inkBottom=0;}
   pen.putImageData(pixels,0,0);
-  glyph={canvas,left,top,width:metrics.width};
+  glyph={canvas,left,top,width:metrics.width,inkTop,inkBottom};
   if(textCache.size>=256)textCache.delete(textCache.keys().next().value!);
   textCache.set(key,glyph);
  }
  const align=ctx.textAlign==='center'?glyph.width/2:ctx.textAlign==='right'||ctx.textAlign==='end'?glyph.width:0;
- ctx.imageSmoothingEnabled=false;ctx.drawImage(glyph.canvas,Math.round(x-align-glyph.left),Math.round(y-glyph.top));
+ // Anchor top/middle/bottom to the measured ink, rather than the font's em box.
+ // Some fallback fonts extend above a `top` baseline and would otherwise be clipped.
+ const offset=ctx.textBaseline==='top'?glyph.inkTop:ctx.textBaseline==='middle'?(glyph.inkTop+glyph.inkBottom)/2:ctx.textBaseline==='bottom'?glyph.inkBottom:glyph.top;
+ ctx.imageSmoothingEnabled=false;ctx.drawImage(glyph.canvas,Math.round(x-align-glyph.left),Math.round(y-offset));
 }
 export type PixelPoint={x:number;y:number};
 /** Scanline fill produces binary pixel edges, even for a smoothly rotating shape. */

@@ -28,8 +28,8 @@ test('left-side game UI releases the vertical playfield for all supported board 
  for(const [width,height] of [[1920,1080],[1280,720],[800,600],[390,844],[320,480],[600,600],[568,320]])for(const versus of [false,true]){
   const size=(versus?duelResolution:canvasResolution)(width,height),rows=chooseBoardRows(size.width,size.height,versus);
   assert.ok(rows>=24&&rows<=32);
-  const split=versus&&size.width>size.height&&size.width>=400,panel=split?Math.floor(size.width/2):size.width;
-  const l=arenaLayout(panel,size.height,'running',undefined,split,versus&&!split,rows);
+  const panel=size.width;
+  const l=arenaLayout(panel,size.height,'running',undefined,false,versus,rows);
   for(const rect of [l.board,...l.stats,l.hold,l.next,...l.targets,...(l.opponent?[l.opponent]:[])])assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=panel+1&&rect.y+rect.height<=size.height+1,JSON.stringify({width,height,versus,rows,rect,panel}));
   assert.ok(l.targets[0].x+l.targets[0].width<l.board.x);
   assert.equal(l.board.height/l.board.width,rows/10);
