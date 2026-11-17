@@ -122,7 +122,7 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
   if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);
   box(ctx,l.menu,'#34233f','#ac7f9f',14);
   if(selection){
-   text(ctx,'오늘의 블록',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
+   text(ctx,'최악의 블록',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
    text(ctx,`${s.score.toLocaleString()}점 · ${s.collection.maxCells}칸`,l.menu.x+22,l.menu.y+75,10,'#cfb4d4');
    for(const t of l.targets){
     if(t.command==='pick-shape'){

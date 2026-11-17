@@ -15,7 +15,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "node --test --test-isolation=none tests/*.test.mjs",
-		"dev:server": "node server/index.js"
+		"dev:server": "node server/index.js",
+		"bench:bot": "node scripts/benchmark-bot.mjs"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^4.0.1",

@@ -1,0 +1,377 @@
+{
+  "runtime": "159.0.8154.6",
+  "environment": "Headless Chromium on the same desktop/container; worker baseline and 4x CPU-throttled main-thread synthetic stress, not a mobile-device measurement",
+  "worker": {
+    "results": [
+      {
+        "level": "easy",
+        "samples": 126,
+        "coldMs": 10.900000002235174,
+        "medianMs": 3.100000001490116,
+        "p95Ms": 6.399999998509884,
+        "maxMs": 8.199999999254942,
+        "noPlan": 0,
+        "truncated": 0,
+        "bySize": [
+          {
+            "cells": 4,
+            "medianMs": 2.699999999254942,
+            "p95Ms": 8.199999999254942,
+            "maxNodes": 628,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 5,
+            "medianMs": 3.300000000745058,
+            "p95Ms": 5.199999999254942,
+            "maxNodes": 576,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 6,
+            "medianMs": 3.400000002235174,
+            "p95Ms": 7.100000001490116,
+            "maxNodes": 576,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 7,
+            "medianMs": 3.7999999970197678,
+            "p95Ms": 5.099999997764826,
+            "maxNodes": 524,
+            "maxPlacements": 30
+          },
+          {
+            "cells": 8,
+            "medianMs": 3.400000002235174,
+            "p95Ms": 7,
+            "maxNodes": 524,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 12,
+            "medianMs": 3.400000002235174,
+            "p95Ms": 6.699999999254942,
+            "maxNodes": 428,
+            "maxPlacements": 26
+          },
+          {
+            "cells": 20,
+            "medianMs": 2.5,
+            "p95Ms": 5.399999998509884,
+            "maxNodes": 340,
+            "maxPlacements": 22
+          }
+        ]
+      },
+      {
+        "level": "normal",
+        "samples": 126,
+        "coldMs": 3.600000001490116,
+        "medianMs": 2.5,
+        "p95Ms": 4.199999999254942,
+        "maxMs": 6.399999998509884,
+        "noPlan": 0,
+        "truncated": 0,
+        "bySize": [
+          {
+            "cells": 4,
+            "medianMs": 2.100000001490116,
+            "p95Ms": 4,
+            "maxNodes": 628,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 5,
+            "medianMs": 3.399999998509884,
+            "p95Ms": 6.399999998509884,
+            "maxNodes": 576,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 6,
+            "medianMs": 2.400000002235174,
+            "p95Ms": 3.699999999254942,
+            "maxNodes": 576,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 7,
+            "medianMs": 2.399999998509884,
+            "p95Ms": 3.599999997764826,
+            "maxNodes": 524,
+            "maxPlacements": 30
+          },
+          {
+            "cells": 8,
+            "medianMs": 2.699999999254942,
+            "p95Ms": 3.7000000029802322,
+            "maxNodes": 524,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 12,
+            "medianMs": 2.800000000745058,
+            "p95Ms": 4.699999999254942,
+            "maxNodes": 428,
+            "maxPlacements": 26
+          },
+          {
+            "cells": 20,
+            "medianMs": 1.8999999985098839,
+            "p95Ms": 4.199999999254942,
+            "maxNodes": 340,
+            "maxPlacements": 22
+          }
+        ]
+      },
+      {
+        "level": "hard",
+        "samples": 126,
+        "coldMs": 10.899999998509884,
+        "medianMs": 9.199999999254942,
+        "p95Ms": 16,
+        "maxMs": 23.299999997019768,
+        "noPlan": 0,
+        "truncated": 0,
+        "bySize": [
+          {
+            "cells": 4,
+            "medianMs": 10.200000002980232,
+            "p95Ms": 17.699999999254942,
+            "maxNodes": 3061,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 5,
+            "medianMs": 7.300000000745058,
+            "p95Ms": 16,
+            "maxNodes": 2991,
+            "maxPlacements": 34
+          },
+          {
+            "cells": 6,
+            "medianMs": 11.800000000745058,
+            "p95Ms": 23.299999997019768,
+            "maxNodes": 2982,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 7,
+            "medianMs": 7.100000001490116,
+            "p95Ms": 15.600000001490116,
+            "maxNodes": 2909,
+            "maxPlacements": 30
+          },
+          {
+            "cells": 8,
+            "medianMs": 11.5,
+            "p95Ms": 15.899999998509884,
+            "maxNodes": 2882,
+            "maxPlacements": 32
+          },
+          {
+            "cells": 12,
+            "medianMs": 6.5,
+            "p95Ms": 15.699999999254942,
+            "maxNodes": 2674,
+            "maxPlacements": 26
+          },
+          {
+            "cells": 20,
+            "medianMs": 5.699999999254942,
+            "p95Ms": 14.800000000745058,
+            "maxNodes": 2445,
+            "maxPlacements": 22
+          }
+        ]
+      }
+    ],
+    "mainThreadFrames": 127
+  },
+  "throttled": [
+    {
+      "level": "easy",
+      "samples": 63,
+      "coldMs": 34.600000001490116,
+      "medianMs": 12,
+      "p95Ms": 21.700000002980232,
+      "maxMs": 24.300000000745058,
+      "noPlan": 0,
+      "truncated": 0,
+      "bySize": [
+        {
+          "cells": 4,
+          "medianMs": 10.199999999254942,
+          "p95Ms": 21.700000002980232,
+          "maxNodes": 628,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 5,
+          "medianMs": 15.399999998509884,
+          "p95Ms": 17.5,
+          "maxNodes": 576,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 6,
+          "medianMs": 11.599999997764826,
+          "p95Ms": 19.899999998509884,
+          "maxNodes": 576,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 7,
+          "medianMs": 12,
+          "p95Ms": 17.699999999254942,
+          "maxNodes": 524,
+          "maxPlacements": 30
+        },
+        {
+          "cells": 8,
+          "medianMs": 10.799999997019768,
+          "p95Ms": 16.300000000745058,
+          "maxNodes": 524,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 12,
+          "medianMs": 14.100000001490116,
+          "p95Ms": 24.300000000745058,
+          "maxNodes": 428,
+          "maxPlacements": 26
+        },
+        {
+          "cells": 20,
+          "medianMs": 7.400000002235174,
+          "p95Ms": 22.5,
+          "maxNodes": 340,
+          "maxPlacements": 22
+        }
+      ]
+    },
+    {
+      "level": "normal",
+      "samples": 63,
+      "coldMs": 16.300000000745058,
+      "medianMs": 10.699999999254942,
+      "p95Ms": 16.399999998509884,
+      "maxMs": 18.5,
+      "noPlan": 0,
+      "truncated": 0,
+      "bySize": [
+        {
+          "cells": 4,
+          "medianMs": 7.799999997019768,
+          "p95Ms": 16.399999998509884,
+          "maxNodes": 628,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 5,
+          "medianMs": 12.600000001490116,
+          "p95Ms": 15.600000001490116,
+          "maxNodes": 576,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 6,
+          "medianMs": 10.900000002235174,
+          "p95Ms": 18.5,
+          "maxNodes": 576,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 7,
+          "medianMs": 10.699999999254942,
+          "p95Ms": 15.199999999254942,
+          "maxNodes": 524,
+          "maxPlacements": 30
+        },
+        {
+          "cells": 8,
+          "medianMs": 11.600000001490116,
+          "p95Ms": 15.099999997764826,
+          "maxNodes": 524,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 12,
+          "medianMs": 12.5,
+          "p95Ms": 17.800000000745058,
+          "maxNodes": 428,
+          "maxPlacements": 26
+        },
+        {
+          "cells": 20,
+          "medianMs": 7.099999997764826,
+          "p95Ms": 16.199999999254942,
+          "maxNodes": 340,
+          "maxPlacements": 22
+        }
+      ]
+    },
+    {
+      "level": "hard",
+      "samples": 63,
+      "coldMs": 53.70000000298023,
+      "medianMs": 40.30000000074506,
+      "p95Ms": 70.30000000074506,
+      "maxMs": 81.39999999850988,
+      "noPlan": 0,
+      "truncated": 0,
+      "bySize": [
+        {
+          "cells": 4,
+          "medianMs": 45.100000001490116,
+          "p95Ms": 81.39999999850988,
+          "maxNodes": 3061,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 5,
+          "medianMs": 32,
+          "p95Ms": 71.60000000149012,
+          "maxNodes": 2991,
+          "maxPlacements": 34
+        },
+        {
+          "cells": 6,
+          "medianMs": 47.80000000074506,
+          "p95Ms": 70.30000000074506,
+          "maxNodes": 2982,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 7,
+          "medianMs": 28.099999997764826,
+          "p95Ms": 68.69999999925494,
+          "maxNodes": 2909,
+          "maxPlacements": 30
+        },
+        {
+          "cells": 8,
+          "medianMs": 51,
+          "p95Ms": 69.69999999925494,
+          "maxNodes": 2882,
+          "maxPlacements": 32
+        },
+        {
+          "cells": 12,
+          "medianMs": 27.5,
+          "p95Ms": 68.20000000298023,
+          "maxNodes": 2674,
+          "maxPlacements": 26
+        },
+        {
+          "cells": 20,
+          "medianMs": 22.399999998509884,
+          "p95Ms": 65.10000000149012,
+          "maxNodes": 2445,
+          "maxPlacements": 22
+        }
+      ]
+    }
+  ]
+}
