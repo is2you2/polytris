@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createPolytrisServer } from './app.js';
 
@@ -8,10 +7,11 @@ function portValue(value, name) {
  return port;
 }
 const staticDir = fileURLToPath(new URL('./build', import.meta.url));
-const port = portValue(process.env.POLYTRIS_PORT ?? 8101, 'POLYTRIS_PORT');
+const development = process.argv.includes('--dev');
+const port = portValue(process.env.POLYTRIS_PORT ?? (development ? 8101 : 8100), 'POLYTRIS_PORT');
 const clientPort = process.env.POLYTRIS_CLIENT_PORT !== undefined
  ? portValue(process.env.POLYTRIS_CLIENT_PORT, 'POLYTRIS_CLIENT_PORT')
- : existsSync(fileURLToPath(new URL('./build/index.html', import.meta.url))) ? undefined : 8100;
+ : development ? 8100 : undefined;
 const server = createPolytrisServer({ staticDir, clientPort });
 try {
  const info = await server.start({ port, host: process.env.POLYTRIS_HOST ?? '0.0.0.0' });

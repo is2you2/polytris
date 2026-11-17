@@ -4,7 +4,21 @@ Node.js HTTP 서버와 `ws` 서버를 한 포트에 제공합니다. 게임 로�
 
 VS 메뉴의 **컴퓨터 대전**은 Node 서버 없이 클라이언트만 실행해도 사용할 수 있습니다. 아래 서버 구성은 사람 사이의 LAN 연결을 위한 것입니다.
 
-## 실행
+## 빌드 후 단일 서버 실행
+
+프로젝트 루트에서 다음을 실행합니다.
+
+```sh
+npm run build:server
+cd server
+node index.js
+```
+
+`build:server`는 Svelte 정적 빌드를 만든 뒤 `server/build`를 새 결과물로 교체합니다. 서버의 소스·설정은 건드리지 않습니다. `http://127.0.0.1:8100`에서 게임을 열며 API와 `ws://127.0.0.1:8100/ws`도 같은 포트를 사용합니다. 초대 URL도 호스트 LAN IP의 8100 포트입니다. Vite는 실행하지 않습니다. 실행 위치와 무관하게 index.js 옆의 build 폴더를 읽습니다.
+
+Node와 프로젝트 의존성은 필요합니다. Electron 패키징과 별도 배포용 의존성 복제는 아직 수행하지 않습니다.
+
+## 개발 중 분리 실행
 
 프로젝트 루트에서 터미널 두 개를 사용합니다.
 
@@ -18,16 +32,16 @@ npm run dev
 - Vite가 `/api`와 `/ws`를 Node 서버로 프록시합니다. 클라이언트는 상대 경로로 API를 호출하고, 현재 페이지의 origin에서 WebSocket에 연결하면 됩니다.
 - 기본 서버 바인딩은 `0.0.0.0`이며, 시작 시 호스트의 외부 IPv4 및 URL로 표현 가능한 IPv6 주소를 한 번 수집해 메모리에 유지합니다. IPv6 link-local 주소는 zone ID의 브라우저 URL 호환성 때문에 제외합니다.
 - 개발 초대 URL은 `http://<LAN-IP>:8100/?room=<roomId>`입니다. 주소 목록에는 여러 NIC/VPN/가상 인터페이스가 있을 수 있으므로 사용할 네트워크 주소를 클라이언트에서 선택할 수 있습니다.
-- `server/build/index.html`이 존재하면 `server/build`를 정적으로 제공합니다. 없으면 `/`는 개발 안내 JSON을 반환합니다. 빌드 복제·패키징 자동화는 아직 추가하지 않았습니다.
+- `server/build/index.html`이 존재하면 `server/build`를 정적으로 제공합니다. 없으면 `/`는 개발 안내 JSON을 반환합니다. `npm run build:server`로 정적 빌드 복제를 수행합니다.
 
 | 환경 변수 | 기본값 | 용도 |
 | --- | --- | --- |
-| `POLYTRIS_PORT` | `8101` | HTTP + WS 포트 |
+| `POLYTRIS_PORT` | 단일 서버 `8100`, `--dev` 실행 시 `8101` | HTTP + WS 포트 |
 | `POLYTRIS_HOST` | `0.0.0.0` | 바인딩 주소 |
 | `POLYTRIS_CLIENT_PORT` | 개발 시 `8100`, 정적 빌드가 있으면 서버 포트 | 초대 URL의 클라이언트 포트 |
 | `POLYTRIS_SERVER_URL` | `http://127.0.0.1:8101` | Vite 프록시 대상; Vite 실행 시 적용 |
 
-포트를 변경하면 Node 및 Vite 설정을 함께 맞춥니다. 정적 호스팅 시에는 `POLYTRIS_CLIENT_PORT`를 생략하면 서버의 실제 포트가 사용됩니다. 현재 기본 바인딩은 IPv4이며, IPv6 주소에 직접 접속하려면 해당 환경에서 IPv6 바인딩이 필요합니다.
+`npm run dev:server`는 `--dev`를 전달하므로 server/build가 있어도 개발용 8101 포트를 유지합니다. 포트를 변경하면 Node 및 Vite 설정을 함께 맞춥니다. 정적 호스팅 시에는 `POLYTRIS_CLIENT_PORT`를 생략하면 서버의 실제 포트가 사용됩니다. 현재 기본 바인딩은 IPv4이며, IPv6 주소에 직접 접속하려면 해당 환경에서 IPv6 바인딩이 필요합니다.
 
 ## HTTP API
 
