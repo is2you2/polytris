@@ -1,12 +1,37 @@
 <script lang="ts">
+ import { onMount } from 'svelte';
+ import DemoPlay from './DemoPlay.svelte';
+ import { createAttractMode, type DemoMode } from '#lib/services/attract-mode.js';
+ import type { Settings } from '#lib/services/settings.svelte.js';
  import PixelText from './PixelText.svelte';
  import type { App } from '#lib/services/app.svelte.js';
- let { app }: { app: App } = $props();
+ let { app,settings }: { app: App;settings:Settings } = $props();
+ let demo=$state<DemoMode|null>(null);
+ onMount(()=>{
+  const idle=createAttractMode(performance.now());let suppressUntil=0;
+  function activity(event:Event){
+   const now=performance.now(),wasDemo=idle.activity(now);
+   if(wasDemo){demo=null;suppressUntil=now+500;}
+   if(wasDemo||now<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}
+  }
+  const events=['keydown','keyup','pointerdown','pointerup','pointermove','click','wheel','touchstart'];
+  for(const type of events)window.addEventListener(type,activity,{capture:true,passive:false});
+  function visibility(){idle.activity(performance.now());demo=null;}
+  document.addEventListener('visibilitychange',visibility);
+  const timer=setInterval(()=>{
+   if(document.hidden)return;
+   const gamepadActive=Array.from(navigator.getGamepads?.()??[]).some(pad=>pad&&(pad.buttons.some(button=>button.pressed)||pad.axes.some(axis=>Math.abs(axis)>.35)));
+   if(gamepadActive){idle.activity(performance.now());demo=null;return;}
+   demo=idle.tick(performance.now());
+  },200);
+  return ()=>{clearInterval(timer);for(const type of events)window.removeEventListener(type,activity,true);document.removeEventListener('visibilitychange',visibility);};
+ });
  // Connect this handler to the Electron preload bridge during desktop packaging.
  function quitGame() {}
 </script>
 
 <section class="main-menu">
+ {#if demo}<DemoPlay initialMode={demo} {settings} />{/if}
  <div class="party-confetti" aria-hidden="true">{#each Array(24) as _, i}<i style:--i={i} style:left={`${(i*37+9)%100}%`} style:top={`${(i*23+7)%100}%`}></i>{/each}</div>
  <h1 class="game-logo"><PixelText text="POLY" /><span><PixelText text="TRIS" /></span><i><PixelText text="." /></i></h1>
  <nav aria-label="메인 메뉴">
@@ -21,6 +46,9 @@
 
 <style>
  .main-menu { position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(20px,5vh,48px); width:100%; height:100%; }
+ .main-menu { overflow:hidden; }
+ .main-menu .party-confetti i { animation:title-drift 12s steps(16,end) infinite;animation-delay:calc(var(--i)*-.6s); }
+ @keyframes title-drift { 0%,100% { transform:translate(0,-12px) rotate(0deg);opacity:.25; } 50% { transform:translate(16px,16px) rotate(90deg);opacity:.6; } }
  .game-logo { font-size:clamp(42px,10vw,108px); transform-origin:center; }
  nav { display:flex; flex-direction:column; gap:8px; width:min(360px,100%); }
  button { border:1px solid transparent; border-radius:2px; padding:10px 24px; background:transparent; color:#fff0d4; font-size:32px; font-weight:750; letter-spacing:1px; }
