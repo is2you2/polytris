@@ -1,5 +1,6 @@
 <script lang="ts">
  import { tr } from '#lib/services/i18n.js';
+ import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
  import { onMount } from 'svelte';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLanRoom } from '#lib/services/lan-room.svelte.js';
@@ -45,7 +46,15 @@
  }
  function loaded(){frameReady=true;if(!tutorialMode)client?.ready();}
  function leave(){release();client?.dispose();room.leave();onleave();}
- onMount(()=>{display=createRemoteDisplay(canvas,loaded,message=>{error=message;status='disconnected';});const observer=new ResizeObserver(resize);observer.observe(root);window.addEventListener('resize',resize);return ()=>{observer.disconnect();window.removeEventListener('resize',resize);display?.dispose();client?.dispose();room.leave();audio.pause();audio.srcObject=null;};});
+ onMount(()=>{
+  function lobbyKey(event:KeyboardEvent){
+   if(tutorialMode||playing&&!showChat)return;
+   const action=menuKey(event,editingMenuTarget(event.target));if(!action)return;
+   event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;
+   if(action==='back')leave();else confirmMenu(root.querySelector('.connection-panel'),playing?'.actions button':'.start-button');
+  }
+  window.addEventListener('keydown',lobbyKey,true);
+  display=createRemoteDisplay(canvas,loaded,message=>{error=message;status='disconnected';});const observer=new ResizeObserver(resize);observer.observe(root);window.addEventListener('resize',resize);return ()=>{window.removeEventListener('keydown',lobbyKey,true);observer.disconnect();window.removeEventListener('resize',resize);display?.dispose();client?.dispose();room.leave();audio.pause();audio.srcObject=null;};});
 </script>
 <svelte:window onblur={release} onclick={()=>{if(needsAudio)void enableAudio();}} onkeydown={()=>{if(needsAudio)void enableAudio();}} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)release();}} />

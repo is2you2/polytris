@@ -1,5 +1,6 @@
 <script lang="ts">
  import { tr, type Locale } from '#lib/services/i18n.js';
+ import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
  import { onMount, tick, untrack } from 'svelte';
  import { SvelteSet } from 'svelte/reactivity';
  import type { App } from '#lib/services/app.svelte.js';
@@ -156,9 +157,10 @@
  onMount(()=>{
   tutorialDone=tutorials.has(mode);
   function lobbyKey(event:KeyboardEvent){
-   if(tutorialDone!==true||event.key!=='Escape'||started&&!showRoom)return;
-   event.preventDefault();event.stopImmediatePropagation();
-   app.open('home');
+   if(tutorialDone!==true||started&&!showRoom)return;
+   const action=menuKey(event,editingMenuTarget(event.target));if(!action)return;
+   event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;
+   if(action==='back')app.open('home');else confirmMenu(root.querySelector('.room-panel'),'.room-actions button');
   }
   // Capture before controller bindings and chat fields consume Escape.
   window.addEventListener('keydown',lobbyKey,true);

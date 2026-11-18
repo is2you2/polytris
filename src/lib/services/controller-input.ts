@@ -27,7 +27,7 @@ export function createControllerInput(send:(message:InputMessage)=>void,status:(
   if(status()!=='running'){
    if(['up','down','left','right'].includes(message.button))send({type:'navigate',direction:message.button==='up'||message.button==='left'?-1:1});
    else if(message.button==='a')send({type:'confirm'});
-   else if(message.button==='b'&&status()==='paused')send({type:'command',command:'resume'});
+   else if(message.button==='b')send({type:'command',command:status()==='paused'?'resume':'exit'});
    return;
   }
   send({type:'press',source:message.source,action:actions[message.button]});

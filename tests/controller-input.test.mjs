@@ -17,8 +17,8 @@ test('controller menu navigation and confirmation are interpreted at the host',(
  const sent=[];let status='paused';const receive=createControllerInput(m=>sent.push(m),()=>status);
  for(const button of ['up','down','a','b','c','start'])receive({type:'press',source:button,button});
  assert.deepEqual(sent,[{type:'navigate',direction:-1},{type:'navigate',direction:1},{type:'confirm'},{type:'command',command:'resume'},{type:'confirm'}]);
- status='over';sent.length=0;receive({type:'press',source:'a',button:'a'});receive({type:'release',source:'left',button:'left'});
- assert.deepEqual(sent,[{type:'confirm'},{type:'release',source:'left'}]);
+ status='over';sent.length=0;receive({type:'press',source:'a',button:'a'});receive({type:'press',source:'b',button:'b'});receive({type:'release',source:'left',button:'left'});
+ assert.deepEqual(sent,[{type:'confirm'},{type:'command',command:'exit'},{type:'release',source:'left'}]);
 });
 test('keyboard and standard gamepad bind to the same logical controller buttons',()=>{
  assert.deepEqual(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC','Enter'].map(k=>keyboardButtons[k]),['up','down','left','right','a','b','c','start']);

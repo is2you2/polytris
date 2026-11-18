@@ -1,5 +1,6 @@
 <script lang="ts">
  import { tr, language, initializeLanguage } from '#lib/services/i18n.js';
+ import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
 	import PixelText from '#lib/components/PixelText.svelte';
 	import { onMount } from 'svelte';
 	import MainMenu from '#lib/components/MainMenu.svelte';
@@ -28,8 +29,9 @@
 <svelte:window onpointerdown={()=>audio.unlock()} onkeydown={(event) => {
  audio.unlock();
  if (app.screen === 'game'||participantRoom) return;
- if (event.key === 'Escape' && app.screen !== 'home') { event.preventDefault(); app.open('home'); }
- if (['ArrowDown', 'ArrowUp'].includes(event.key) && !(event.target instanceof HTMLInputElement)) {
+ const editing=editingMenuTarget(event.target),action=menuKey(event,editing);
+ if(action){event.preventDefault();if(event.repeat)return;if(action==='back'){if(app.screen!=='home')app.open('home');}else confirmMenu(content);return;}
+ if (['ArrowDown', 'ArrowUp'].includes(event.key) && !editing) {
   const buttons = Array.from(content.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
   const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
   if (buttons.length) { event.preventDefault(); const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length; buttons[next].focus(); }

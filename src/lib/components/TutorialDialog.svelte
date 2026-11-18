@@ -1,5 +1,6 @@
 <script lang="ts">
  import { tr } from '#lib/services/i18n.js';
+ import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
  import { onMount } from 'svelte';
  import type { Mode } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
@@ -20,7 +21,8 @@
   const previous=document.activeElement;nextButton.focus();
   function key(event:KeyboardEvent){
    event.stopImmediatePropagation();
-   if(event.key==='Escape'){event.preventDefault();oncomplete();}
+   const action=menuKey(event,editingMenuTarget(event.target));
+   if(action){event.preventDefault();if(!event.repeat){if(action==='back')oncomplete();else confirmMenu(panel);}return;}
    else if(event.key==='ArrowRight'){event.preventDefault();if(!event.repeat)next();}
    else if(event.key==='ArrowLeft'){event.preventDefault();step=Math.max(0,step-1);}
    else if(event.key==='Tab'){
