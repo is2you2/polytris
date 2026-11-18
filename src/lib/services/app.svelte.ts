@@ -10,7 +10,7 @@ export function createApp() {
 		get playerCount() { return playerCount; },
 		set playerCount(value: number) { playerCount = Math.max(2, Math.min(4, Math.round(value))); },
 		open(next: Screen) { screen = next; },
-		configure(next: Exclude<Mode, 'single'>) { mode = next;screen = next==='versus'?'game':'setup'; },
+		configure(next: Exclude<Mode, 'single'>) { mode = next;screen = 'game'; },
 		start(next: Mode) { mode = next;screen = 'game'; }
 	};
 }

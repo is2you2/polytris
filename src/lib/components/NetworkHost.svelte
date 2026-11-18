@@ -147,6 +147,13 @@
   const size=remoteResolution(width,height,pixelRatio);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
  }
  onMount(()=>{
+  function lobbyKey(event:KeyboardEvent){
+   if(event.key!=='Escape'||started&&!showRoom)return;
+   event.preventDefault();event.stopImmediatePropagation();
+   app.open('home');
+  }
+  // Capture before controller bindings and chat fields consume Escape.
+  window.addEventListener('keydown',lobbyKey,true);
   host=createCanvasHost(canvas,root,count);
   host.surfaces.forEach((surface,i)=>{if(i)panels[i].append(surface.canvas);surface.canvas.tabIndex=0;if(i)surface.canvas.addEventListener('pointerdown',event=>pointerdown(i,event));});
   resize=()=>{
@@ -186,7 +193,7 @@
    if(texts.some((text,i)=>text!==status[i]))status=texts;frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
+  return ()=>{disposed=true;window.removeEventListener('keydown',lobbyKey,true);cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
  });
  function profileName(profile:number){const p=settings.players[profile];return [p.keyboard===null?'':`키보드 ${p.keyboard+1}`,p.gamepad===null?'':`패드 ${p.gamepad+1}`].filter(Boolean).join(' + ');}
  function slotOwner(id:number){if(bots[id])return '컴퓨터';if(id===0)return profileName(0)||'호스트';const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?'리모트 컨트롤러':'참가 대기';}
