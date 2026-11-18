@@ -16,7 +16,7 @@ test('combo counts cumulative cleared rows and exposes multi-clear/level-up even
  let state=act(setup(newGame(()=>.5)),'drop',()=>.5);
  assert.equal(state.combo,2);assert.equal(state.chain,1);assert.equal(state.lastEvent.count,2);assert.equal(state.lastEvent.rows[0].y,18);assert.equal(state.lastEvent.scoreGain,400);
  state=act(setup(state),'drop',()=>.5);assert.equal(state.combo,4);assert.equal(state.chain,2);assert.equal(state.lastEvent.scoreGain,600);
- state=act(setup(state),'drop',()=>.5);assert.equal(state.lastEvent.levelBefore,1);assert.equal(state.lastEvent.levelAfter,2);assert.equal(state.combo,6);
+ state=act(setup(state),'drop',()=>.5);assert.equal(state.lastEvent.levelBefore,2);assert.equal(state.lastEvent.levelAfter,3);assert.equal(state.combo,6);
  state=act({...state,board:empty(),active:square},'drop',()=>.5);assert.equal(state.combo,0);assert.equal(state.chain,0);assert.equal(state.bestCombo,6);
 });
 test('effects consume each clear once, expire, reset on restart and honor reduced motion',()=>{

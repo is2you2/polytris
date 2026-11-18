@@ -1,11 +1,11 @@
 import { collectBlock } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
-import { newGame, draw, dimensions, rotate, fits, clearRows, difficulty, FALL_MS, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
+import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, FALL_MS, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
 export type CoopPlayer={id:number;game:GameState;waiting:boolean};
 export type CoopState={team:GameState;players:CoopPlayer[]};
 const playerColors=['cyan','pink','yellow','mint'];
 function randomFor(game:GameState){return seededRandom(mixSeed(game.seed,game.nextBaseIndex));}
-function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop');return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
 function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
 export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
  if(!fits(state.team.board,piece))return false;
@@ -24,7 +24,7 @@ function placeSpawn(state:CoopState,player:CoopPlayer){
  player.waiting=x===undefined;player.game.active={...shape,x:x??ideal,y:x===undefined?-4:0};
 }
 function refresh(state:CoopState){
- for(const player of state.players){player.game.board=state.team.board;player.game.status=state.team.status;player.game.lines=state.team.lines;}
+ for(const player of state.players){player.game.board=state.team.board;player.game.status=state.team.status;player.game.lines=state.team.lines;player.game.experienceBonus=state.team.experienceBonus;}
  for(const player of state.players)if(player.waiting&&state.team.status==='running')placeSpawn(state,player);
  return state;
 }
@@ -46,8 +46,9 @@ function settle(state:CoopState,player:CoopPlayer){
  const cleared=clearRows(board),team=state.team;
  const combo=cleared.count?team.combo+cleared.count:0,chain=cleared.count?team.chain+1:0,lines=team.lines+cleared.count;
  const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
- state.team={...team,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,levelBefore:difficulty(team.lines,'coop').level,levelAfter:difficulty(lines,'coop').level,attackCells:0}:team.lastEvent};
- player.game=next({...player.game,pieces:player.game.pieces+1,holdUsed:false},lines);
+ const experienceGain=clearExperience(cleared.count,combo),experienceBonus=(team.experienceBonus??0)+experienceGain-cleared.count*XP_PER_LINE;
+ state.team={...team,experienceBonus,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(team).level,levelAfter:gameDifficulty({...team,lines,experienceBonus}).level,attackCells:0}:team.lastEvent};
+ player.game=next({...player.game,experienceBonus,pieces:player.game.pieces+1,holdUsed:false},lines);
  player.game.active.color=playerColors[player.id];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id]}));player.waiting=true;
  // Collapsed settled rows can meet a live piece. Lift the live piece without changing its shape.
  for(const other of state.players)if(!other.waiting){

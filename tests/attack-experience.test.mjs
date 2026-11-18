@@ -47,12 +47,12 @@ test('seed rolls agree at equal XP, while XP gifts actually change newly generat
 });
 test('computer match transfers half once, including to already burdened targets',()=>{
  const player=state=>({state,act(a){this.state=act(this.state,a);},adjustExperience(d){this.state=adjustExperience(this.state,d);},receive(c,s,f,e){this.state=receiveAttack(this.state,c,s,f,e);},end(){this.state={...this.state,status:'over'};}});
- const a=player(ready(base(4))),b=player(base()),match=createComputerMatch([a,b],42);a.act('drop');const total=xp(a.state)+xp(b.state);match.resolve();assert.equal(a.state.experienceShift,-6);assert.equal(b.state.experienceShift,6);assert.equal(xp(a.state)+xp(b.state),total);match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.experienceShift,6);
- const c=player(ready(base(4))),d=player(adjustExperience(base(),20)),full=createComputerMatch([c,d],42);c.act('drop');full.resolve();assert.equal(c.state.experienceShift,-6);assert.equal(d.state.experienceShift,26);assert.equal(d.state.incoming.length,1);
+ const a=player(ready(base(4))),b=player(base()),match=createComputerMatch([a,b],42);a.act('drop');const total=xp(a.state)+xp(b.state);match.resolve();assert.equal(a.state.experienceShift,-7);assert.equal(b.state.experienceShift,7);assert.equal(xp(a.state)+xp(b.state),total);match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.experienceShift,7);
+ const c=player(ready(base(4))),d=player(adjustExperience(base(),20)),full=createComputerMatch([c,d],42);c.act('drop');full.resolve();assert.equal(c.state.experienceShift,-7);assert.equal(d.state.experienceShift,27);assert.equal(d.state.incoming.length,1);
 });
 test('host session moves XP with its gift and does not redeliver the event',()=>{
  const session=createVersusSession(3,42,28);const source=session.states[0];const prepared=ready(source);source.board.splice(0,source.board.length,...prepared.board);Object.assign(source.active,prepared.active);
- session.act(0,'drop');const gift=session.drainAttacks();assert.equal(gift.length,1);assert.equal(gift[0].experience,2);assert.equal(session.states[0].experienceShift,-2);assert.equal(session.states[1].experienceShift,2);assert.equal(session.states[2].experienceShift,0);
+ session.act(0,'drop');const gift=session.drainAttacks();assert.equal(gift.length,1);assert.equal(gift[0].experience,3);assert.equal(session.states[0].experienceShift,-3);assert.equal(session.states[1].experienceShift,3);assert.equal(session.states[2].experienceShift,0);
  session.tick(1);assert.deepEqual(session.drainAttacks(),[]);
 });
 
@@ -64,21 +64,21 @@ test('fractional XP is preserved exactly and a receiver can pass that gift on',(
 const player=state=>({state,act(a){this.state=act(this.state,a);},adjustExperience(d){this.state=adjustExperience(this.state,d);},receive(c,s,f,e){this.state=receiveAttack(this.state,c,s,f,e);},end(){this.state={...this.state,status:'over'};}});
 test('simultaneous attacks use pre-transfer XP, with no player-number advantage',()=>{
  const a=player(ready(base(48))),b=player(ready(base(48))),match=createComputerMatch([a,b],42);
- a.act('drop');b.act('drop');assert.equal(xp(a.state),100);assert.equal(xp(b.state),100);match.resolve();
- assert.equal(xp(a.state),100);assert.equal(xp(b.state),100);assert.equal(a.state.incoming[0].attackExperience,50);assert.equal(b.state.incoming[0].attackExperience,50);
+ a.act('drop');b.act('drop');assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);match.resolve();
+ assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);assert.equal(a.state.incoming[0].attackExperience,51);assert.equal(b.state.incoming[0].attackExperience,51);
  match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(b.state.incoming.length,1);
 });
 test('simultaneous forced drops also transfer from one shared snapshot',()=>{
  const queued=()=>ready(receiveAttack(receiveAttack(base(48),5,11),5,12));
  const a=player(queued()),b=player(queued()),match=createComputerMatch([a,b],42);match.tick(3000);
- assert.equal(a.state.pieces,1);assert.equal(b.state.pieces,1);assert.equal(xp(a.state),100);assert.equal(xp(b.state),100);
+ assert.equal(a.state.pieces,1);assert.equal(b.state.pieces,1);assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);
 });
 test('four-player simultaneous forced attacks form a symmetric, conserving ring',()=>{
  const session=createVersusSession(4,42,28);
  for(const state of session.states){let s={...state,lines:48};for(let i=0;i<4;i++)s=receiveAttack(s,5,10+i);Object.assign(state,ready(s));}
  session.tick(3000);const gifts=session.drainAttacks();assert.equal(gifts.length,4);
- for(const gift of gifts)assert.equal(gift.experience,50);
- for(const state of session.states){assert.equal(state.pieces,1);assert.equal(xp(state),100);}
+ for(const gift of gifts)assert.equal(gift.experience,51);
+ for(const state of session.states){assert.equal(state.pieces,1);assert.equal(xp(state),102);}
 });
 test('repeated offensive play shifts burden instead of deleting XP, and total growth is only cleared rows',()=>{
  let active=base(50),passive=base();
