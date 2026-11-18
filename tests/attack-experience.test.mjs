@@ -84,5 +84,5 @@ test('repeated offensive play shifts burden instead of deleting XP, and total gr
  let active=base(50),passive=base();
  for(let i=0;i<20;i++){active={...active,lines:active.lines+1};[active,passive]=transfer(active,passive,5);assert.ok(xp(active)>=0);assert.equal(xp(active)+xp(passive),100+2*(i+1));}
  assert.ok(xp(active)<3);assert.ok(xp(passive)>137);
- assert.equal(gameDifficulty(passive).maxCells,8);assert.equal(gameDifficulty(passive).complexChance,.45);
+ assert.equal(gameDifficulty(passive).maxCells,12);assert.equal(gameDifficulty(passive).complexChance,.45);
 });

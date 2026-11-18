@@ -57,7 +57,7 @@ export function difficulty(lines: number,mode:'single'|'versus'|'coop'='single',
  const experience = Math.max(0,lines * XP_PER_LINE+(mode==='versus'?shift:0));
  const level = 1 + Math.floor(experience / XP_PER_LEVEL);
  const progress = experience % XP_PER_LEVEL / XP_PER_LEVEL;
- return { level, maxCells: Math.min(mode==='single'?12:8, level + 3), complexChance: Math.min(.45, (level - 1) * .08), remaining: Math.ceil((XP_PER_LEVEL - experience % XP_PER_LEVEL) / XP_PER_LINE), experience, progress };
+ return { level, maxCells: Math.min(12, level + 3), complexChance: Math.min(.45, (level - 1) * .08), remaining: Math.ceil((XP_PER_LEVEL - experience % XP_PER_LEVEL) / XP_PER_LINE), experience, progress };
 }
 export function gameDifficulty(state:Pick<GameState,'lines'|'mode'|'experienceShift'>){return difficulty(state.lines,state.mode,state.experienceShift??0);}
 /** A successful attack passes half of ALL currently held XP, including received XP. */

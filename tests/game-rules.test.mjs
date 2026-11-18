@@ -83,7 +83,7 @@ test('difficulty grows complexity while retaining majority four-cell blocks',()=
 });
 test('generated polyominoes contain unique, connected cells and fit the board',()=>{
  let seed=12345;const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2**32;};
- for(let size=5;size<=8;size++)for(let trial=0;trial<100;trial++){
+ for(let size=5;size<=12;size++)for(let trial=0;trial<100;trial++){
   const shape=complexShape(size,rng);assert.equal(shape.cells.length,size);
   const keys=new Set(shape.cells.map(c=>`${c.x},${c.y}`));assert.equal(keys.size,size);
   const seen=new Set();const queue=[shape.cells[0]];

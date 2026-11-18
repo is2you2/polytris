@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, advance, ghostY, clearRows, difficulty, complexShape, fits } from '../src/lib/services/game-rules.ts';
+import { newGame, act, advance, ghostY, clearRows, difficulty, draw, versusPieceAt, complexShape, fits } from '../src/lib/services/game-rules.ts';
 import { chooseBoardRows } from '../src/lib/services/board-profile.ts';
 import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
 import { canvasResolution, duelResolution } from '../src/lib/services/canvas-resolution.ts';
@@ -18,11 +18,21 @@ test('expanded boards preserve their height through collision, clearing and grav
  }
  const a=advance(newGame({rows:20,seed:42}),16000),b=advance(newGame({rows:32,seed:42}),16000);assert.ok(a.pieces>b.pieces);
 });
-test('single play unlocks 12 cells, while versus keeps its existing eight-cell cap',()=>{
- assert.equal(difficulty(40,'single').maxCells,12);assert.equal(difficulty(100,'versus').maxCells,8);
- let state={...newGame({seed:1}),lines:40},seen=false;
- for(let i=0;i<5;i++){state=act({...state,board:Array.from({length:20},()=>Array(10).fill(''))},'drop',()=>0);if(state.next.some(shape=>shape.cells.length===12))seen=true;}
- assert.ok(seen);
+test('all modes naturally unlock 12-cell pieces at level nine without incoming attacks',()=>{
+ for(const mode of ['single','versus','coop']){
+  assert.equal(difficulty(35,mode).maxCells,11);assert.equal(difficulty(40,mode).maxCells,12);assert.equal(difficulty(1000,mode).maxCells,12);
+  assert.equal(draw(40,[],()=>0,mode).shape.cells.length,12);
+  assert.equal(draw(40,[],()=>.99,mode).shape.cells.length,4);
+ }
+ const seen=new Set();
+ for(let index=0;index<10000;index++){
+  const shape=versusPieceAt(42,index,80);seen.add(shape.cells.length);assert.ok(shape.cells.length<=12);assert.ok(!shape.garbage);
+  if(seen.size===9)break;
+ }
+ assert.deepEqual([...seen].sort((a,b)=>a-b),[4,5,6,7,8,9,10,11,12]);
+ let state={...newGame({seed:1}),lines:40},seenSingle=false;
+ for(let i=0;i<5;i++){state=act({...state,board:Array.from({length:20},()=>Array(10).fill(''))},'drop',()=>0);if(state.next.some(shape=>shape.cells.length===12))seenSingle=true;}
+ assert.ok(seenSingle);
 });
 test('left-side game UI releases the vertical playfield for all supported board profiles',()=>{
  for(const [width,height] of [[1920,1080],[1280,720],[800,600],[390,844],[320,480],[600,600],[568,320]])for(const versus of [false,true]){
