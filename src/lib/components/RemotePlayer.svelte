@@ -66,14 +66,29 @@
  <GameChat {room} bind:this={chat} active={playing&&!tutorialMode&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
  {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>{tr("방")}</button>{/if}
  {#if needsAudio}<button class="audio-enable" onclick={enableAudio}>{tr("소리 켜기")}</button>{/if}
- {#if !playing||showChat}<section class="connection-panel" aria-label={tr("리모트 플레이 연결")}>
- <h1><PixelText text="POLYTRIS" /></h1><p role="status">{status==='idle'?tr("친구의 게임에 참가"):status==='connecting'?tr("호스트 연결 중"):status==='disconnected'?tr("연결이 끊어졌습니다"):tr("P{0} · 호스트 시작 대기",[room.playerId+1])}</p>
- {#if status==='idle'||status==='disconnected'}<button class="start-button" onclick={join}>{status==='idle'?tr("참가"):tr("다시 연결")}</button>{/if}
+ {#if !playing||showChat}<section class="connection-panel" class:connected={room.connected} aria-label={tr("리모트 플레이 연결")}>
+ <header class="connection-heading"><h1><PixelText text="POLYTRIS" /></h1><p role="status">{status==='idle'?tr("친구의 게임에 참가"):status==='connecting'?tr("호스트 연결 중"):status==='disconnected'?tr("연결이 끊어졌습니다"):tr("P{0} · 호스트 시작 대기",[room.playerId+1])}</p>
  {#if error||room.error}<p role="alert">{tr(error||room.error)}</p>{/if}
+ </header>
+ {#if status==='idle'||status==='disconnected'}<button class="start-button" onclick={join}>{status==='idle'?tr("참가"):tr("다시 연결")}</button>{/if}
+
  {#if room.connected}<LanChat {room} onfocus={release} />{/if}
  <div class="actions">{#if playing}<button class="secondary" onclick={()=>showChat=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={leave}>{tr("나가기")}</button></div>
  </section>{/if}
 </div>
 <style>
  .remote-player { width:100%;height:100%;position:relative;overflow:hidden;background:#100d1c; }canvas { position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;touch-action:none; }.connection-panel { position:absolute;inset:0;z-index:5;background:#21182fe8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;overflow:auto; }.connection-panel :global(.chat) { max-width:560px; }h1 { color:#ffe66d;font-size:clamp(32px,8vw,64px);margin:0; }p { font-size:20px;margin:0;text-align:center; }.start-button { width:min(320px,100%); }.actions { display:flex;gap:12px; }.chat-toggle,.audio-enable { position:absolute;z-index:4;right:12px;top:12px;background:#30213fcc;border:1px solid #93729d;color:#ffe2a4;padding:8px 16px;font-size:18px; }.audio-enable { left:12px;right:auto; }
+ .connection-heading{display:flex;flex-direction:column;align-items:center;gap:16px;flex-shrink:0;text-align:center;max-width:100%}
+ .connection-panel.connected{justify-content:flex-start}
+ .connection-panel.connected :global(.chat){display:flex;flex-direction:column;flex:1 1 240px;min-height:220px;max-width:720px}
+ .connection-panel.connected :global(.messages){flex:1;min-height:110px;height:0}
+ .connection-panel>.actions,.connection-panel>.start-button{flex-shrink:0}
+ @media(max-width:650px){.connection-panel{padding:16px;gap:14px}.connection-heading{gap:10px}.connection-panel.connected :global(.chat){min-height:280px}.connection-panel.connected :global(.messages){min-height:160px}}
+ @media(min-width:650px) and (max-height:550px) and (orientation:landscape){
+  .connection-panel.connected{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;gap:14px;padding:16px;align-items:stretch}
+  .connected .connection-heading{grid-column:1;grid-row:1;align-self:center;min-height:0;max-height:100%;overflow:auto}.connected .connection-heading h1{font-size:32px}.connected .connection-heading p{font-size:18px}
+  .connection-panel.connected :global(.chat){grid-column:2;grid-row:1 / span 2;min-height:0;height:100%;max-width:none}
+  .connection-panel.connected :global(.messages){min-height:60px}.connection-panel.connected>.actions{grid-column:1;grid-row:2;justify-content:center;flex-wrap:wrap}.connected .actions button{font-size:18px;padding:10px 16px}
+ }
+
 </style>

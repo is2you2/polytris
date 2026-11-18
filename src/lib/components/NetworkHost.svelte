@@ -39,6 +39,7 @@
  let root:HTMLDivElement,panels:HTMLDivElement[]=[];let canvas=$state<HTMLCanvasElement>(null!);
  let host:ReturnType<typeof createCanvasHost>|undefined,remote:ReturnType<typeof createRemoteHost>|undefined;
  let chatOpen=$state(false),chat:GameChat;
+ let mobileInput=$state(false);
  let tutorialDone=$state<boolean|null>(null);
  function completeTutorial(){tutorials.complete(mode);tutorialDone=true;}
  let started=$state(false),creating=$state(true),showRoom=$state(false),failure=$state(''),joinError=$state('');
@@ -155,6 +156,9 @@
   const size=remoteResolution(width,height,pixelRatio);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
  }
  onMount(()=>{
+  const pointerMedia=window.matchMedia('(pointer: coarse)');
+  const updatePointer=()=>{mobileInput=pointerMedia.matches;};
+  updatePointer();pointerMedia.addEventListener('change',updatePointer);
   tutorialDone=tutorials.has(mode);
   function lobbyKey(event:KeyboardEvent){
    if(tutorialDone!==true||started&&!showRoom)return;
@@ -203,9 +207,9 @@
    if(texts.some((text,i)=>text!==status[i]))status=texts;frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{disposed=true;window.removeEventListener('keydown',lobbyKey,true);cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
+  return ()=>{disposed=true;pointerMedia.removeEventListener('change',updatePointer);window.removeEventListener('keydown',lobbyKey,true);cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
  });
- function profileName(profile:number){const p=settings.players[profile];return [p.keyboard===null?'':tr("키보드 {0}",[p.keyboard+1]),p.gamepad===null?'':tr("패드 {0}",[p.gamepad+1])].filter(Boolean).join(' + ');}
+ function profileName(profile:number,includeKeyboard=true){const p=settings.players[profile];return [!includeKeyboard||p.keyboard===null?'':tr("키보드 {0}",[p.keyboard+1]),p.gamepad===null?'':tr("패드 {0}",[p.gamepad+1])].filter(Boolean).join(' + ');}
  function slotOwner(id:number){if(bots[id])return tr("컴퓨터");if(id===0)return profileName(0)||tr("호스트");const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?tr("리모트 컨트롤러"):tr("참가 대기");}
 </script>
 <svelte:window onblur={releaseLocalInputs} />
@@ -227,7 +231,7 @@
     <select class="small" aria-label={tr("P{0} 컴퓨터 난이도",[id+1])} value={bots[id]} disabled={started||pendingBots.has(id)||creating} onchange={event=>configureComputer(id,event.currentTarget.value as BotLevel)}>{#each levels as level}<option value={level.id}>{level.name}</option>{/each}</select>
     <button class="small" disabled={started||pendingBots.has(id)||creating} onclick={()=>configureComputer(id,null)}>{tr("연결 해제")}</button>
    {:else if id>0&&localIds.includes(id)}<button class="small" onclick={()=>disconnect(id)}>{tr("연결 해제")}</button>
-   {:else if id>0&&!occupiedIds.includes(id)}<div class="join-options">{#each settings.players as p,profile}{#if profile>0&&localSeats[profile]===null&&profileName(profile)}<button class="small" disabled={creating||pendingProfiles.has(profile)} onclick={()=>claim(profile,id)}>{profileName(profile)}</button>{/if}{/each}{#if !isCoop&&!started}<button class="small" disabled={creating||pendingBots.has(id)} onclick={()=>configureComputer(id,'normal')}>{tr("컴퓨터")}</button>{/if}<span>{tr("패드 START / QR")}</span></div>
+   {:else if id>0&&!occupiedIds.includes(id)}<div class="join-options">{#each settings.players as p,profile}{#if profile>0&&localSeats[profile]===null&&profileName(profile,!mobileInput)}<button class="small" disabled={creating||pendingProfiles.has(profile)} onclick={()=>claim(profile,id)}>{profileName(profile,!mobileInput)}</button>{/if}{/each}{#if !isCoop&&!started}<button class="small" disabled={creating||pendingBots.has(id)} onclick={()=>configureComputer(id,'normal')}>{tr("컴퓨터")}</button>{/if}<span>{tr("패드 START / QR")}</span></div>
    {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?tr("준비 완료"):tr("연결 중")}</span>{/if}</div>
   </article>{/each}</div>
   {#if joinError}<p role="alert">{tr(joinError)}</p>{/if}
