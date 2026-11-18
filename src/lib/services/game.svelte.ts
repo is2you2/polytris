@@ -61,6 +61,7 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
   selectBlock,
   moveSelection(direction:number){const count=state.collection.shapes.length;if(selectionPending&&count)selectBlock((selectedBlockIndex+direction+count)%count);},
   confirmSelection,
+  discardRecord(){recorded=true;selectionPending=false;},
   get bestScore() { return bestScore; },
   loadRecord() {
    try { const saved = Number(localStorage.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }

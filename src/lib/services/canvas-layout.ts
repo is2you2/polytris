@@ -27,9 +27,10 @@ export function arenaLayout(width: number, height: number, status: string, selec
  }
  const ui=available-headingHeight-pauseHeight-gap*6;
  const spare=Math.max(0,ui-statMin*3-holdMin-nextMin);
- const statHeight=statMin+Math.min(24,Math.floor(spare*.1));
- const holdHeight=holdMin+Math.min(60,Math.floor(spare*.18));
- const nextHeight=Math.max(nextMin,ui-statHeight*3-holdHeight);
+ const fit=Math.min(1,ui/(statMin*3+holdMin+nextMin));
+ const statHeight=Math.max(10,Math.floor(statMin*fit))+Math.min(24,Math.floor(spare*.1));
+ const holdHeight=Math.max(16,Math.floor(holdMin*fit))+Math.min(60,Math.floor(spare*.18));
+ const nextHeight=Math.max(8,ui-statHeight*3-holdHeight);
  const pauseY=margin+headingHeight+gap;
  const stats=Array.from({length:3},(_,i)=>({x:left,y:pauseY+pauseHeight+gap+i*(statHeight+gap),width:side,height:statHeight}));
  const hold={x:left,y:stats[2].y+statHeight+gap,width:side,height:holdHeight};

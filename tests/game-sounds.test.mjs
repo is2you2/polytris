@@ -31,3 +31,19 @@ test('all patches are finite short envelopes, with capped six-line and long-comb
 test('audio service is safe without a browser or an unlocked context',()=>{
  const audio=createGameAudio();audio.setVolume(.5);const player=audio.player(0);player.play({kind:'win'});assert.equal(player.capture(),null);player.stop();audio.unlock();audio.dispose();audio.unlock();player.play({kind:'start'});
 });
+
+test('remote audio keeps a silent capture clock between effects and releases it on disposal',()=>{
+ const old=globalThis.window,oldContext=globalThis.AudioContext,clocks=[],tracks=[],destinations=[];
+ const node=()=>({connect(){},disconnect(){}});
+ class Context{
+  currentTime=0;state='running';destination={};
+  createGain(){return {...node(),gain:{value:1,setTargetAtTime(){}}};}
+  createWaveShaper(){return node();}
+  createMediaStreamDestination(){const track={stopped:0,stop(){this.stopped++;}},destination={stream:{getTracks:()=>[track]}};tracks.push(track);destinations.push(destination);return destination;}
+  createConstantSource(){const clock={offset:{value:1},started:0,stopped:0,disconnected:0,connect(to){this.target=to;},start(){this.started++;},stop(){this.stopped++;},disconnect(){this.disconnected++;}};clocks.push(clock);return clock;}
+  close(){return Promise.resolve();}
+ }
+ globalThis.window={AudioContext:Context};globalThis.AudioContext=Context;let audio;
+ try{audio=createGameAudio();const player=audio.player(1),stream=player.capture();assert.equal(player.capture(),stream);assert.equal(clocks.length,1);const clock=clocks[0];assert.equal(clock.offset.value,0);assert.equal(clock.target,destinations[0]);assert.equal(clock.started,1);player.stop();assert.equal(clock.stopped,0);audio.dispose();assert.equal(clock.stopped,1);assert.equal(clock.disconnected,1);assert.equal(tracks[0].stopped,1);}
+ finally{audio?.dispose();if(old===undefined)delete globalThis.window;else globalThis.window=old;if(oldContext===undefined)delete globalThis.AudioContext;else globalThis.AudioContext=oldContext;}
+});

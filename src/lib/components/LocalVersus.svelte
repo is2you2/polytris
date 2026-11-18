@@ -9,7 +9,7 @@
  import { createVersusMatch } from '#lib/services/computer-match.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
- import { canvasPresentation, duelResolution } from '#lib/services/canvas-resolution.js';
+ import { presentCanvas, duelResolution } from '#lib/services/canvas-resolution.js';
  import { chooseBoardRows } from '#lib/services/board-profile.js';
  import { canvasPoint, hitTest } from '#lib/services/canvas-layout.js';
  import InputController from './InputController.svelte';
@@ -44,7 +44,7 @@
   hosts=games.map((_,i)=>createCanvasHost(canvases[i],panels[i],1,duelResolution));
   sounds.forEach(sound=>sound.monitor(true));
   const resize=()=>{
-   hosts.forEach((host,i)=>{const r=panels[i].getBoundingClientRect(),ratio=window.devicePixelRatio;host.resize(0,r.width,r.height,ratio);canvases[i].dataset.playerId=String(i);const display=canvasPresentation(r.width,r.height,ratio,host.surfaces[0]);Object.assign(canvases[i].style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});});
+   hosts.forEach((host,i)=>{const r=panels[i].getBoundingClientRect(),ratio=window.devicePixelRatio;host.resize(0,r.width,r.height,ratio);canvases[i].dataset.playerId=String(i);presentCanvas(canvases[i],r,ratio,host.surfaces[0]);});
    options.rows=Math.min(...hosts.map(host=>chooseBoardRows(host.surfaces[0].width,host.surfaces[0].height,true)));
   };
   const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();reset();canvases[0].focus();

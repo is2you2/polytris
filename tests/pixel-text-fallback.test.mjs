@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {pixelText} from '../src/lib/services/pixel-art.ts';
-test('blocked canvas readback falls back to native text without aborting page/game initialization',()=>{
+test('blocked canvas readback falls back to native text without aborting page/game initialization',async()=>{
+ const {pixelText}=await import('../src/lib/services/pixel-art.ts?blocked-readback');
  const previous=globalThis.OffscreenCanvas,draws=[];let reads=0;
  class RestrictedCanvas{width=1;height=1;getContext(){return {measureText:()=>({actualBoundingBoxLeft:0,actualBoundingBoxRight:60,actualBoundingBoxAscent:12,actualBoundingBoxDescent:3,width:60}),fillText(){},getImageData(){reads++;throw new DOMException('Readback blocked','SecurityError');}};}}
  try{globalThis.OffscreenCanvas=RestrictedCanvas;const ctx={font:'16px monospace',fillStyle:'#fff',textBaseline:'middle',fillText:(...args)=>draws.push(args)};

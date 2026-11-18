@@ -1,8 +1,8 @@
 export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[]};
 export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|null}[];joinUrls:string[]};
 export type Network={port:number;clientPort:number;addresses:{interface:string;address:string;family:string;origin:string;clientOrigin:string;wsUrl:string}[];local:{origin:string;clientOrigin:string;wsUrl:string}};
-export type RemoteControl={type:'viewer-ready'}|{type:'viewport';width:number;height:number}|{type:'pointer';x:number;y:number};
-export type RoomEvent={type:string;rtcConfiguration?:RTCConfiguration;room?:Room;playerId?:number;generation?:number;from?:number;signal?:RTCSessionDescriptionInit|{type:'ice';candidate:RTCIceCandidateInit|null};match?:RoomMatch;reason?:string;control?:RemoteControl;viewport?:{width:number;height:number}};
+export type RemoteControl={type:'viewer-ready'}|{type:'viewport';width:number;height:number;pixelRatio?:number}|{type:'pointer';x:number;y:number};
+export type RoomEvent={type:string;rtcConfiguration?:RTCConfiguration;room?:Room;playerId?:number;generation?:number;from?:number;signal?:RTCSessionDescriptionInit|{type:'ice';candidate:RTCIceCandidateInit|null};match?:RoomMatch;reason?:string;control?:RemoteControl;viewport?:{width:number;height:number;pixelRatio?:number}};
 export type LanRoom=ReturnType<typeof createLanRoom>;
 const messages:Record<string,string>={ROOM_NOT_FOUND:'방을 찾을 수 없습니다',HOST_NOT_READY:'호스트 연결을 기다려주세요',ROOM_FULL:'빈 컨트롤러가 없습니다',MATCH_NOT_READY:'모든 참여자의 연결을 기다려주세요',HOST_CONNECTED:'이미 연결된 호스트입니다',ROOM_LIMIT:'방을 더 만들 수 없습니다'};
 export function roomFromUrl(url:string){const value=new URL(url).searchParams.get('room');return value&&/^[a-f0-9]{12}$/.test(value)?value:null;}
@@ -21,7 +21,7 @@ export function createLanRoom(){
  const emit=(event:RoomEvent)=>listeners.forEach(fn=>fn(event));
  function send(value:unknown){if(socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>65536)return false;socket.send(JSON.stringify(value));return true;}
  function leave(){cancelRequests();epoch++;const previous=socket;socket=undefined;connected=false;room=null;peers={};chat=[];if(previous){if(previous.readyState===WebSocket.OPEN)previous.send(JSON.stringify({type:'leave'}));previous.close();}emit({type:'closed'});}
- async function connect(id:string,role:'host'|'participant',hostToken?:string,viewport?:{width:number;height:number}){
+ async function connect(id:string,role:'host'|'participant',hostToken?:string,viewport?:{width:number;height:number;pixelRatio?:number}){
   const version=epoch,url=new URL('/ws',location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';
   const ws=new WebSocket(url);socket=ws;
   await new Promise<void>((resolve,reject)=>{
@@ -56,7 +56,7 @@ export function createLanRoom(){
    const [info,created]=await Promise.all(results.map(r=>r.json()));if(version!==epoch)return;
    network=info;room=created;await connect(created.roomId,'host',created.hostToken);
   },
-  async join(id:string,viewport?:{width:number;height:number}){if(socket||room)leave();error='';await connect(id,'participant',undefined,viewport);},
+  async join(id:string,viewport?:{width:number;height:number;pixelRatio?:number}){if(socket||room)leave();error='';await connect(id,'participant',undefined,viewport);},
   claimLocal(playerId?:number){return request('claim-local',playerId===undefined?{}:{playerId});},
   releaseLocal(playerId:number,generation:number){return request('release-local',{playerId,generation});},
   start(){send({type:'start'});},

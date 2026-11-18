@@ -2,6 +2,7 @@
  import { onMount } from 'svelte';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLanRoom } from '#lib/services/lan-room.svelte.js';
+ import { presentCanvas } from '#lib/services/canvas-resolution.js';
  import { remoteResolution } from '#lib/services/remote-media.js';
  import { createRemoteDisplay } from '#lib/services/remote-display.js';
  import { createRemoteClient } from '#lib/services/remote-client.js';
@@ -17,7 +18,7 @@
  const playing=$derived(Boolean(room.room?.match&&status==='connected'&&frameReady));
  $effect(()=>{if(audio)audio.volume=settings.soundVolume;});
  async function enableAudio(){if(!audio)return;try{await audio.play();needsAudio=false;}catch{needsAudio=true;}}
- function viewport(){const r=root.getBoundingClientRect();return {width:Math.max(160,Math.min(7680,Math.round(r.width))),height:Math.max(160,Math.min(7680,Math.round(r.height)))};}
+ function viewport(){const r=root.getBoundingClientRect();return {pixelRatio:Math.max(.25,Math.min(8,window.devicePixelRatio||1)),width:Math.max(160,Math.min(7680,Math.round(r.width))),height:Math.max(160,Math.min(7680,Math.round(r.height)))};}
  async function join(){
   client?.dispose();display?.clear();audio.pause();audio.srcObject=null;audioTrack=undefined;room.leave();status='connecting';error='';frameReady=false;needsAudio=false;
   client=createRemoteClient(room,stream=>{
@@ -27,7 +28,7 @@
   const size=viewport();resize();
   try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:'방에 접속하지 못했습니다';status='disconnected';client?.dispose();}
  }
- function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;client?.viewport(size.width,size.height);}
+ function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height,size.pixelRatio);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;const ctx=canvas.getContext('2d');if(ctx)ctx.imageSmoothingEnabled=false;presentCanvas(canvas,root.getBoundingClientRect(),window.devicePixelRatio,raster);client?.viewport(size.width,size.height,size.pixelRatio);}
  function input(message:ControllerMessage){if(playing&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
  function release(){client?.send({type:'releaseAll'});}
  function pointer(event:PointerEvent){
@@ -58,5 +59,5 @@
  </section>{/if}
 </div>
 <style>
- .remote-player { width:100%;height:100%;position:relative;overflow:hidden;background:#100d1c; }canvas { width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;touch-action:none; }.connection-panel { position:absolute;inset:0;z-index:5;background:#21182fe8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;overflow:auto; }.connection-panel :global(.chat) { max-width:560px; }h1 { color:#ffe66d;font-size:clamp(32px,8vw,64px);margin:0; }p { font-size:20px;margin:0;text-align:center; }.start-button { width:min(320px,100%); }.actions { display:flex;gap:12px; }.chat-toggle,.audio-enable { position:absolute;z-index:4;right:12px;top:12px;background:#30213fcc;border:1px solid #93729d;color:#ffe2a4;padding:8px 16px;font-size:18px; }.audio-enable { left:12px;right:auto; }
+ .remote-player { width:100%;height:100%;position:relative;overflow:hidden;background:#100d1c; }canvas { position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;touch-action:none; }.connection-panel { position:absolute;inset:0;z-index:5;background:#21182fe8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;overflow:auto; }.connection-panel :global(.chat) { max-width:560px; }h1 { color:#ffe66d;font-size:clamp(32px,8vw,64px);margin:0; }p { font-size:20px;margin:0;text-align:center; }.start-button { width:min(320px,100%); }.actions { display:flex;gap:12px; }.chat-toggle,.audio-enable { position:absolute;z-index:4;right:12px;top:12px;background:#30213fcc;border:1px solid #93729d;color:#ffe2a4;padding:8px 16px;font-size:18px; }.audio-enable { left:12px;right:auto; }
 </style>

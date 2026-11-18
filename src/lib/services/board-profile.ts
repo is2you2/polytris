@@ -2,7 +2,7 @@ export const MIN_PLAY_ROWS=24;
 export const MAX_PLAY_ROWS=32;
 export const boardMargin=8;
 export function sidebarWidth(width:number){return Math.min(128,Math.max(76,Math.floor(width*.26)));}
-export function minimumGutter(width:number){return width<380?32:52;}
+export function minimumGutter(width:number){return width<180?16:width<220?20:width<380?32:52;}
 export function centredBoardSpace(width:number){return width-2*(boardMargin+6+minimumGutter(width));}
 /** Select once at match start. Resizing never removes occupied rows or changes a live match. */
 export function chooseBoardRows(width:number,height:number,_versus=false,columns=10){

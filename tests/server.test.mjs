@@ -194,3 +194,12 @@ test('ICE settings validate, persist across server restart, and reach both peers
  assert.deepEqual((await guest.next('joined')).rtcConfiguration,settings);assert.deepEqual((await h.next('peer-joined')).rtcConfiguration,settings);
  assert.equal((await second.request(`/api/rooms/${r.roomId}`)).data.rtcConfiguration,undefined);
 });
+
+
+test('participant pixel ratio is validated and relayed with both initial and resized viewport',async t=>{
+ const f=await fixture(t),r=await room(f,2),h=await host(t,f,r),p=await client(t,f.ws);
+ p.send({type:'join',roomId:r.roomId,role:'participant',viewport:{width:390,height:844,pixelRatio:0}});assert.equal((await p.next('error')).code,'INVALID_VIEWPORT');
+ p.send({type:'join',roomId:r.roomId,role:'participant',viewport:{width:390,height:844,pixelRatio:3}});await p.next('joined');assert.deepEqual((await h.next('peer-joined')).viewport,{width:390,height:844,pixelRatio:3});
+ p.send({type:'remote-control',control:{type:'viewport',width:844,height:390,pixelRatio:99}});assert.equal((await p.next('error')).code,'INVALID_CONTROL');
+ p.send({type:'remote-control',control:{type:'viewport',width:844,height:390,pixelRatio:3}});assert.deepEqual((await h.next('remote-control')).control,{type:'viewport',width:844,height:390,pixelRatio:3});
+});

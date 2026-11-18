@@ -53,7 +53,7 @@ test('held inputs are cleared on automatic game-over transitions',()=>{
 });
 test('host owns the selected number of surfaces and cleans up hidden canvases and streams',()=>{
  const removed=[];const stops=[];const children=[];
- function canvas(){return {width:0,height:0,style:{},dataset:{},className:'',setAttribute(){},captureStream(fps){return {fps,getTracks:()=>[{stop:()=>stops.push(true)}]};},remove(){removed.push(this);}};}
+ function canvas(){return {width:0,height:0,style:{},dataset:{},className:'',setAttribute(){},captureStream(fps){return {fps,getVideoTracks:()=>[],getTracks:()=>[{stop:()=>stops.push(true)}]};},remove(){removed.push(this);}};}
  const original=globalThis.document;globalThis.document={createElement:canvas};
  try{
   const local=canvas(),container={append:c=>children.push(c)};
@@ -94,4 +94,21 @@ test('menu opening rejects navigation, confirmation and pointer commands for 500
  input.dispatch({type:'release',source:'left'},620);
  input.dispatch({type:'releaseAll'},630);
  assert.equal(input.ready(1109),false);assert.equal(input.ready(1110),true);
+});
+
+test('automatic capture is capped at 30fps while only remote rendering is throttled before view creation',()=>{
+ const original=globalThis.document,stops=[];
+ const context=new Proxy({measureText:()=>({width:16})},{get(target,key){return target[key]??(()=>({addColorStop(){}}));}});
+ function canvas(){return {width:0,height:0,style:{},dataset:{},getContext:()=>context,setAttribute(){},remove(){},captureStream:fps=>({fps,getTracks:()=>[{stop:()=>stops.push(true)}]})};}
+ globalThis.document={createElement:canvas};let host;
+ try{
+  host=createCanvasHost(canvas(),{append(){}},4);const calls=[0,0,0,0],state=newGame(()=>.5),view=id=>{calls[id]++;return {state,mode:'versus',playerId:id,playerCount:4,menuIndex:0,bestScore:0,ghost:true};};
+  const stream=host.capture(2,60);assert.equal(stream.fps,30);assert.equal(host.capture(2),stream);
+  for(let i=0;i<60;i++)host.render(view,[0,1,2,3],[2,3],i*1000/60);
+  assert.deepEqual(calls,[60,60,30,30]);
+  host.resize(2,640,360);host.render(view,[2],[2],1000);assert.equal(calls[2],31);
+  // A remote controller becoming local must immediately regain local rendering cadence.
+  host.render(view,[2],[],1001);assert.equal(calls[2],32);
+ }finally{host?.dispose();globalThis.document=original;}
+ assert.equal(stops.length,1);
 });

@@ -7,7 +7,7 @@
  import { createGame } from '#lib/services/game.svelte.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
- import { canvasPresentation } from '#lib/services/canvas-resolution.js';
+ import { presentCanvas } from '#lib/services/canvas-resolution.js';
  import { canvasPoint, hitTest, type CanvasCommand } from '#lib/services/canvas-layout.js';
  import InputController from './InputController.svelte';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
@@ -48,11 +48,10 @@
   host=createCanvasHost(canvas,container,mode==='single'?1:app.playerCount);
   const resize=()=>{
    const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;
-   host?.resize(0,rect.width*Math.min(1,ratio),rect.height*Math.min(1,ratio));
+   host?.resize(0,rect.width,rect.height,ratio);
    const surface=host?.surfaces[0];if(!surface)return;
    options.rows=chooseBoardRows(surface.width,surface.height);
-   const display=canvasPresentation(rect.width,rect.height,ratio,surface);
-   Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
+   presentCanvas(canvas,rect,ratio,surface);
   };
   const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();game.restart();canvas.focus();
   let frame=0,last=performance.now(),previousStatus='',partyTime=0,endAge=0;

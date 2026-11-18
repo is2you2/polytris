@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canvasResolution, duelResolution, canvasPresentation } from '../src/lib/services/canvas-resolution.ts';
+import { renderArena } from '../src/lib/services/canvas-renderer.ts';
+import { newGame } from '../src/lib/services/game-rules.ts';
 import { arenaLayout, canvasPoint, hitTest } from '../src/lib/services/canvas-layout.ts';
 import { renderClearEffects } from '../src/lib/services/canvas-effects.ts';
 
@@ -52,8 +54,25 @@ test('versus fills ordinary and fractional-DPI displays while keeping integer pi
 test('ultrawide versus result menus remain inside the lower logical height',()=>{
  const size=duelResolution(3840,1080);
  for(const status of ['paused','over']){
-  const layout=arenaLayout(size.width/2,size.height,status,undefined,true);
+  const ctx=new Proxy({}, {get:(target,key)=>key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):target[key]??(()=>{}),set:(target,key,value)=>{target[key]=value;return true;}});
+  const layout=renderArena(ctx,size.width,size.height,{state:{...newGame({seed:42}),status},mode:'versus',localVersus:true,playerId:0,playerCount:2,menuIndex:0,bestScore:0,ghost:true});
   assert.ok(layout.menu.y>=0&&layout.menu.y+layout.menu.height<=size.height);
   for(const target of layout.targets)assert.ok(target.y>=0&&target.y+target.height<=size.height);
  }
+});
+
+
+test('canvas origins and scaled texels align to device pixels inside fractional panel offsets',()=>{
+ for(const ratio of [1,1.25,1.5,2,3])for(const origin of [{x:0,y:0},{x:687.5,y:8.25},{x:9.333,y:41.667}]){
+  const bitmap=duelResolution(679,720,ratio),display=canvasPresentation(679,720,ratio,bitmap,origin);
+  for(const value of [(origin.x+display.left)*ratio,(origin.y+display.top)*ratio,display.width*ratio,display.height*ratio])assert.ok(Math.abs(value-Math.round(value))<1e-8);
+  assert.ok(Number.isInteger(display.width*ratio/bitmap.width));assert.ok(Number.isInteger(display.height*ratio/bitmap.height));
+ }
+});
+
+test('presentation retains source-sized DOM dimensions while compositing at physical integer scale',async()=>{
+ const {presentCanvas}=await import('../src/lib/services/canvas-resolution.ts');
+ const canvas={style:{}},bitmap={width:426,height:240},rect={x:0,y:0,width:1366,height:768};
+ const display=presentCanvas(canvas,rect,1.25,bitmap);
+ assert.equal(canvas.style.width,'426px');assert.equal(canvas.style.height,'240px');assert.equal(canvas.style.transformOrigin,'0 0');assert.equal(canvas.style.transform,`translate(${display.left}px, ${display.top}px) scale(3.2)`);
 });

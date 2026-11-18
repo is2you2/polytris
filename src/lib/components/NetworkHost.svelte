@@ -11,7 +11,7 @@
  import { createVersusMatch } from '#lib/services/computer-match.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
- import { canvasPresentation } from '#lib/services/canvas-resolution.js';
+ import { presentCanvas, LANDSCAPE_RESOLUTION } from '#lib/services/canvas-resolution.js';
  import { chooseBoardRows } from '#lib/services/board-profile.js';
  import { hitTest } from '#lib/services/canvas-layout.js';
  import type { CanvasView } from '#lib/services/canvas-renderer.js';
@@ -40,12 +40,20 @@
  const occupiedIds=$derived(room.connected&&room.room?room.room.slots.filter(s=>s.connected).map(s=>s.playerId):localIds);
  const ready=$derived(!creating&&occupiedIds.length>=2&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||room.peers[s.playerId]==='ready')));
  const pending=()=>isCoop?coop.selectionPending:activeIds.some(id=>games[id].selectionPending);
+ // Selection belongs to the completed run, not a controller that may return later.
+ function discardDisconnectedRecord(id:number){
+  if(started&&!isCoop&&id!==0&&activeIds.includes(id)&&games[id].state.status==='over')games[id].discardRecord();
+ }
+ function discardAbsentRecords(){
+  if(!started||isCoop||!match.results)return;
+  for(const id of activeIds)if(!occupiedIds.includes(id))discardDisconnectedRecord(id);
+ }
  function releaseInputs(){inputs.forEach(input=>input.dispatch({type:'releaseAll'},performance.now()));}
  function releaseLocalInputs(){for(const seat of localSeats)if(seat!==null)inputs[seat].dispatch({type:'releaseAll'},performance.now());}
  function reset(seed?:number,roster=activeIds){
   if(started&&pending())return;
   options.seed=seed??Math.floor(Math.random()*4294967296)>>>0;activeIds=[...roster];
-  options.rows=chooseBoardRows(host?.surfaces[0].renderWidth??960,host?.surfaces[0].renderHeight??540,true,isCoop?activeIds.length*6:10);
+  options.rows=chooseBoardRows(host?.surfaces[0].renderWidth??LANDSCAPE_RESOLUTION.width,host?.surfaces[0].renderHeight??LANDSCAPE_RESOLUTION.height,true,isCoop?activeIds.length*6:10);
   if(isCoop){coop=createCoopGame(activeIds,options.seed,options.rows,cue=>sounds[0].play(cue));sounds[0].play({kind:'start'});}
   else{games.forEach((game,i)=>{game.restart();if(!activeIds.includes(i))game.end();});match=createVersusMatch(games,options.seed,activeIds);}
   paused=false;releaseInputs();
@@ -78,7 +86,7 @@
   const profile=localSeats.indexOf(seat);if(profile<=0)return;
   receivers[seat]({type:'releaseAll'});
   try{const slot=room.room?.slots[seat];if(room.connected&&slot)await room.releaseLocal(seat,localGenerations.get(seat)??slot.generation);
-   keyboardProfiles.delete(profile);localGenerations.delete(seat);localSeats=localSeats.map(value=>value===seat?null:value);await tick();resize();
+   keyboardProfiles.delete(profile);localGenerations.delete(seat);localSeats=localSeats.map(value=>value===seat?null:value);discardDisconnectedRecord(seat);await tick();resize();
   }catch(error){joinError=error instanceof Error?error.message:'연결을 해제하지 못했습니다';}
  }
  function joinPad(index:number){
@@ -113,11 +121,11 @@
  function pointerdown(player:number,event:PointerEvent){event.preventDefault();const element=event.currentTarget as HTMLCanvasElement;element.focus();const r=element.getBoundingClientRect();pointer(player,(event.clientX-r.x)/r.width,(event.clientY-r.y)/r.height);}
  function syncHiddenSurface(player:number){
   const surface=host?.surfaces[player],panel=panels[player];if(!surface||!panel)return;
-  Object.assign(surface.canvas.style,{width:`${surface.width}px`,height:`${surface.height}px`,left:'0px',top:'0px'});
+  Object.assign(surface.canvas.style,{width:`${surface.width}px`,height:`${surface.height}px`,left:'0px',top:'0px',transform:'none'});
   Object.assign(panel.style,{width:`${surface.width}px`,height:`${surface.height}px`});
  }
- function resizeRemote(player:number,width:number,height:number){
-  const size=remoteResolution(width,height);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
+ function resizeRemote(player:number,width:number,height:number,pixelRatio=1){
+  const size=remoteResolution(width,height,pixelRatio);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
  }
  onMount(()=>{
   host=createCanvasHost(canvas,root,count);
@@ -127,8 +135,7 @@
    host.surfaces.forEach((surface,i)=>{
     const visible=isCoop?i===0:localSeats.includes(i);surface.canvas.className=visible?'local-surface':'participant-surface';surface.canvas.setAttribute('aria-hidden',String(!visible));
     if(!visible){syncHiddenSurface(i);return;}Object.assign(panels[i].style,{width:'',height:''});const r=panels[i].getBoundingClientRect();if(!r.width||!r.height)return;
-    host!.resize(i,r.width,r.height);const display=canvasPresentation(r.width,r.height,window.devicePixelRatio,surface);
-    Object.assign(surface.canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
+    host!.resize(i,r.width,r.height,window.devicePixelRatio);presentCanvas(surface.canvas,r,window.devicePixelRatio,surface);
    });
    sounds.forEach((sound,i)=>sound.monitor(isCoop?i===0:localSeats.includes(i)));
   };
@@ -137,20 +144,26 @@
   remote=createRemoteHost(room,player=>{
    const video=host!.capture(player,STREAM_FPS),sound=sounds[isCoop?0:player].capture();return new MediaStream([...video.getVideoTracks(),...(sound?.getAudioTracks()??[])]);
   },receive,pointer,resizeRemote);
-  const unsubscribe=room.onEvent(event=>{if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
+  const unsubscribe=room.onEvent(event=>{if(event.type==='peer-left'&&event.playerId!==undefined)discardDisconnectedRecord(event.playerId);if(event.type==='room-state')discardAbsentRecords();if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
   void createRoom();
   let frame=0,last=performance.now(),clock=0,endAge=0;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
    const elapsed=Math.min(100,now-last);last=now;if(started)inputs.forEach(input=>input.tick(now));
    if(started){clock+=elapsed;if(isCoop)coop.tick(elapsed);else if(!paused&&!match.results){activeIds.forEach(i=>games[i].tick(elapsed));match.tick(elapsed);if(match.results)activeIds.forEach(i=>sounds[i].play({kind:match.results![i]==='WIN'?'win':match.results![i]==='LOSE'?'lose':'draw'}));}}
-   const finished=isCoop?coop.state.status==='over':Boolean(match.results);endAge=finished?endAge+elapsed:0;
-   const texts:string[]=[];
+   discardAbsentRecords();
+   const coopPlayers=isCoop?coop.players:undefined,coopDrops=isCoop?coop.drops:undefined;
+   const coopCounts=coopPlayers?.map(p=>`P${p.playerId+1} ${p.state.pieces}개 배치`).join(' · ');
+   const pressures=isCoop?undefined:match.pressures;
+   const chatMessages=room.chats.slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)}));
+   const finished=isCoop?coopPlayers![0].state.status==='over':Boolean(match.results);endAge=finished?endAge+elapsed:0;
+   const texts:string[]=[...status];
+   const remoteIds=room.room?.slots.filter(slot=>slot.owner==='remote').map(slot=>slot.playerId)??[];
    host?.render(i=>{
-    const game=games[i],state=visibleState(i),selection=isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending),eliminated=!isCoop&&!match.results&&!paused&&game.state.status==='over',input=inputs[isCoop?0:i];
-    const view:CanvasView={state,coopPlayers:isCoop?coop.players:undefined,opponents:isCoop?[]:activeIds.flatMap(id=>id===i?[]:[{playerId:id,state:games[id].state,result:match.results?.[id]??null}]),chat:room.chats.slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)})),bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:isCoop?coop.selectedBlockIndex:game.selectedBlockIndex,result:isCoop?null:match.results?.[i]??null,effects:isCoop?coop.effects:game.effects,attack:isCoop?null:game.attack,pressure:isCoop?undefined:match.pressures[i],rotation:isCoop?null:game.rotation,drops:isCoop?coop.drops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
-    const text=isCoop?`CO-OP · ${coop.players.length}인 · ${state.board.length}행 · ${state.board[0].length}열 · ${coop.players.map(p=>`P${p.playerId+1} ${p.state.pieces}개 배치`).join(' · ')} · ${state.status}`:`P${i+1} · ${state.board.length}행 · ${state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`;
+    const game=games[i],state=coopPlayers?.find(p=>p.playerId===i)?.state??visibleState(i),selection=isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending),eliminated=!isCoop&&!match.results&&!paused&&game.state.status==='over',input=inputs[isCoop?0:i];
+    const view:CanvasView={state,coopPlayers,opponents:isCoop?[]:activeIds.flatMap(id=>id===i?[]:[{playerId:id,state:games[id].state,result:match.results?.[id]??null}]),chat:chatMessages,bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:isCoop?coop.selectedBlockIndex:game.selectedBlockIndex,result:isCoop?null:match.results?.[i]??null,effects:isCoop?coop.effects:game.effects,attack:isCoop?null:game.attack,pressure:pressures?.[i],rotation:isCoop?null:game.rotation,drops:isCoop?coopDrops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
+    const text=isCoop?`CO-OP · ${coopPlayers!.length}인 · ${state.board.length}행 · ${state.board[0].length}열 · ${coopCounts} · ${state.status}`:`P${i+1} · ${state.board.length}행 · ${state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`;
     texts[i]=text;host!.surfaces[i].canvas.setAttribute('aria-label',text);return view;
-   },[...new Set([0,...(isCoop?[]:localIds),...(room.room?.slots.filter(slot=>slot.owner==='remote').map(slot=>slot.playerId)??[])])]);
+   },[...new Set([0,...(isCoop?[]:localIds),...remoteIds])],remoteIds,now);
    if(texts.some((text,i)=>text!==status[i]))status=texts;frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);

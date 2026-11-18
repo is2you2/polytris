@@ -1,14 +1,15 @@
 <script lang="ts">
  import { onMount } from 'svelte';
  import PixelText from './PixelText.svelte';
- type IceServer={urls:string;username:string;credential:string};
+ type IceServer={stun:string;turn:string;username:string;credential:string};
  let servers=$state<IceServer[]>([]),status=$state(''),busy=$state(false),loaded=$state(false);
  async function load(){
-  try { const response=await fetch('/api/rtc-settings');if(!response.ok)throw Error('서버 PC에서 설정해주세요');const value=await response.json();servers=value.iceServers.map((server:RTCIceServer)=>({urls:Array.isArray(server.urls)?server.urls.join('\n'):server.urls,username:server.username??'',credential:typeof server.credential==='string'?server.credential:''}));loaded=true; }
+  try { const response=await fetch('/api/rtc-settings');if(!response.ok)throw Error('서버 PC에서 설정해주세요');const value=await response.json();servers=value.iceServers.map((server:RTCIceServer)=>{const urls=Array.isArray(server.urls)?server.urls:[server.urls];return {stun:urls.filter(url=>/^stuns?:/i.test(url)).join('\n'),turn:urls.filter(url=>/^turns?:/i.test(url)).join('\n'),username:server.username??'',credential:typeof server.credential==='string'?server.credential:''};});if(!servers.length)servers=[{stun:'',turn:'',username:'',credential:''}];loaded=true; }
   catch(error){status=error instanceof Error?error.message:'서버에 연결하지 못했습니다';}
  }
  async function save(){busy=true;status='';try{
-  const response=await fetch('/api/rtc-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({iceServers:servers.map(server=>({urls:server.urls.split(/\s+/).filter(Boolean),username:server.username,credential:server.credential}))})});
+  for(const server of servers){if(server.stun.split(/\s+/).filter(Boolean).some(url=>!/^stuns?:/i.test(url))||server.turn.split(/\s+/).filter(Boolean).some(url=>!/^turns?:/i.test(url)))throw Error('STUN에는 stun:, TURN에는 turn: 주소를 입력해주세요');}
+  const response=await fetch('/api/rtc-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({iceServers:servers.map(server=>({urls:[...server.stun.split(/\s+/),...server.turn.split(/\s+/)].filter(Boolean),username:server.username,credential:server.credential})).filter(server=>server.urls.length)})});
   if(!response.ok){const value=await response.json();throw Error(value.message??'저장하지 못했습니다');}status='저장됨 · 다음 연결부터 적용';
  }catch(error){status=error instanceof Error?error.message:'저장하지 못했습니다';}finally{busy=false;}}
  onMount(()=>{void load();});
@@ -17,13 +18,14 @@
  <h2><PixelText text="WebRTC" /></h2>
  {#each servers as server,i}
  <fieldset><legend>ICE {i+1}</legend>
- <label>STUN / TURN URL<textarea rows="2" placeholder="turn:example.com:3478?transport=udp" bind:value={server.urls}></textarea></label>
+ <label>STUN<textarea rows="2" placeholder="stun:example.com:3478" bind:value={server.stun}></textarea></label>
+ <label>TURN<textarea rows="2" placeholder="turn:example.com:3478?transport=udp" bind:value={server.turn}></textarea></label>
  <label>사용자 이름<input autocomplete="off" bind:value={server.username} /></label>
  <label>Credential<input type="password" autocomplete="new-password" bind:value={server.credential} /></label>
  <button class="secondary" onclick={()=>servers.splice(i,1)}>삭제</button>
  </fieldset>
  {/each}
- <div class="actions"><button class="secondary" disabled={!loaded||servers.length>=16||busy} onclick={()=>servers.push({urls:'',username:'',credential:''})}>서버 추가</button><button disabled={!loaded||busy} onclick={save}>저장</button></div>
+ <div class="actions"><button class="secondary" disabled={!loaded||servers.length>=8||busy} onclick={()=>servers.push({stun:'',turn:'',username:'',credential:''})}>서버 추가</button><button disabled={!loaded||busy} onclick={save}>저장</button></div>
  <p role="status">{status}</p>
 </div>
 <style>

@@ -32,7 +32,7 @@ export function audioPeakCurve(){
 /** One shared context; each player has a separate mix and optional WebRTC output. */
 export function createGameAudio(){
  let context:AudioContext|undefined,master:GainNode|undefined,volume=1,disposed=false;
- const channels=new Map<number,{gain:GainNode;output:WaveShaperNode;monitored:boolean;stream?:MediaStreamAudioDestinationNode;voices:Set<AudioScheduledSourceNode>;lastMove:number}>();
+ const channels=new Map<number,{gain:GainNode;output:WaveShaperNode;monitored:boolean;stream?:MediaStreamAudioDestinationNode;clock?:ConstantSourceNode;voices:Set<AudioScheduledSourceNode>;lastMove:number}>();
  function ensure(){
   if(disposed||typeof window==='undefined'||!window.AudioContext)return;
   if(!context){context=new AudioContext();master=context.createGain();master.gain.value=volume;const output=context.createWaveShaper();output.curve=audioPeakCurve();master.connect(output);output.connect(context.destination);}
@@ -76,9 +76,19 @@ export function createGameAudio(){
     }
    },
    monitor(enabled:boolean){const channel=mix(player);if(!channel||channel.monitored===enabled)return;if(enabled)channel.output.connect(master!);else channel.output.disconnect(master!);channel.monitored=enabled;},
-   capture(){const channel=mix(player);if(!channel||!context)return null;if(!channel.stream){channel.stream=context.createMediaStreamDestination();channel.output.connect(channel.stream);}return channel.stream.stream;},
+   capture(){
+    const channel=mix(player);if(!channel||!context)return null;
+    if(!channel.stream){
+     channel.stream=context.createMediaStreamDestination();channel.output.connect(channel.stream);
+     // Keep the capture clock alive between sparse effects. Without an active
+     // source, a silent graph can stop feeding RTP and grow receive-side delay.
+     channel.clock=context.createConstantSource();channel.clock.offset.value=0;
+     channel.clock.connect(channel.stream);channel.clock.start();
+    }
+    return channel.stream.stream;
+   },
    stop(){stop(player);}
   };},
-  dispose(){disposed=true;for(const [id,channel] of channels){stop(id);channel.gain.disconnect();channel.output.disconnect();channel.stream?.stream.getTracks().forEach(track=>track.stop());}channels.clear();if(context)void context.close().catch(()=>{});}
+  dispose(){disposed=true;for(const [id,channel] of channels){stop(id);channel.clock?.stop();channel.clock?.disconnect();channel.gain.disconnect();channel.output.disconnect();channel.stream?.stream.getTracks().forEach(track=>track.stop());}channels.clear();if(context)void context.close().catch(()=>{});}
  };
 }

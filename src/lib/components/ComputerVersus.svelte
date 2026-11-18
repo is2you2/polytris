@@ -10,7 +10,7 @@
  import { botProfiles } from '#lib/services/bot-planner.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
- import { canvasPresentation, duelResolution } from '#lib/services/canvas-resolution.js';
+ import { presentCanvas, duelResolution } from '#lib/services/canvas-resolution.js';
  import { canvasPoint, hitTest } from '#lib/services/canvas-layout.js';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Action, GameState } from '#lib/services/game-rules.js';
@@ -50,7 +50,7 @@
  }
  onMount(()=>{
   client=createBotClient();host=createCanvasHost(canvas,container,1,duelResolution);
-  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width,rect.height,ratio);options.rows=chooseBoardRows(host!.surfaces[0].width,host!.surfaces[0].height,true);const display=canvasPresentation(rect.width,rect.height,ratio,host!.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});};
+  const resize=()=>{const rect=container.getBoundingClientRect(),ratio=window.devicePixelRatio;host!.resize(0,rect.width,rect.height,ratio);options.rows=chooseBoardRows(host!.surfaces[0].width,host!.surfaces[0].height,true);presentCanvas(canvas,rect,ratio,host!.surfaces[0]);};
   const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();reset();canvas.focus();
   let last=performance.now(),frame=0;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
