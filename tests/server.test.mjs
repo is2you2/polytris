@@ -11,10 +11,10 @@ const lan=[{interface:'wifi',address:'192.168.10.3',family:'IPv4'}];
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fixture(t,options={}){
  const server=createPolytrisServer({addresses:lan,...options});
- const info=await server.start({host:'127.0.0.1',port:0});
+ const info=await server.start({host:options.bindHost ?? '127.0.0.1',port:0});
  t.after(()=>server.stop());
- const base=`http://127.0.0.1:${info.port}`;
- return {server,info,base,ws:`ws://127.0.0.1:${info.port}/ws`,request:async(path,init)=>{const response=await fetch(base+path,init);return {status:response.status,data:await response.json()};}};
+ const base=`http://${options.bindHost ?? '127.0.0.1'}:${info.port}`;
+ return {server,info,base,ws:`ws://${options.bindHost ?? '127.0.0.1'}:${info.port}/ws`,request:async(path,init)=>{const response=await fetch(base+path,init);return {status:response.status,data:await response.json()};}};
 }
 function post(data){return {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};}
 async function room(f,playerCount=3){const r=await f.request('/api/rooms',post({mode:'coop',playerCount}));assert.equal(r.status,201);return r.data;}
@@ -52,7 +52,7 @@ test('HTTP APIs expose LAN invitations with room ID and keep the host token priv
  assert.equal((await f.request('/api/rooms',post([]))).status,400);
  assert.equal((await f.request('/api/rooms',{...post({}),body:'{'})).data.error,'INVALID_JSON');
  assert.equal((await f.request('/api/rooms',post({padding:'x'.repeat(5000)}))).status,413);
- assert.equal((await f.request('/api/rooms',{...post({mode:'coop',playerCount:2}),headers:{'Content-Type':'application/json',Origin:'https://unrelated.example'}})).status,403);
+ assert.equal((await f.request('/api/rooms',{...post({mode:'coop',playerCount:2}),headers:{'Content-Type':'application/json',Origin:'https://unrelated.example'}})).status,201);
 });
 test('signaling forms a host-only star, isolates rooms and rejects spoofing/malformed messages',async t=>{
  const f=await fixture(t),r=await room(f),h=await host(t,f,r),p1=await participant(t,f,r),p2=await participant(t,f,r);
@@ -95,6 +95,7 @@ test('server/build hosting supports invitations and immutable assets without exp
  const f=await fixture(t,{staticDir:build});
  const root=await fetch(`${f.base}/?room=abcdef123456`);assert.equal(await root.text(),'<h1>Polytris</h1>');
  const head=await fetch(`${f.base}/`,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+ const crossOriginAsset=await fetch(`${f.base}/_app/immutable/entry.js`,{headers:{Origin:'http://192.168.0.36:8100'}});assert.equal(crossOriginAsset.status,200);assert.equal(await crossOriginAsset.text(),'export {};');assert.equal(crossOriginAsset.headers.get('access-control-allow-origin'),'*');
  const asset=await fetch(`${f.base}/_app/immutable/entry.js`);assert.match(asset.headers.get('cache-control'),/immutable/);assert.match(asset.headers.get('content-type'),/javascript/);
  assert.equal((await f.request('/escape.txt')).status,404);assert.equal((await f.request('/%2e%2e/private.txt')).status,404);assert.equal((await f.request('/api/unknown')).status,404);
 });
@@ -139,4 +140,57 @@ test('initial participant viewport is validated and delivered before host create
  const f=await fixture(t),r=await room(f,2),h=await host(t,f,r),p=await client(t,f.ws);
  p.send({type:'join',roomId:r.roomId,role:'participant',viewport:{width:390,height:844}});await p.next('joined');const joined=await h.next('peer-joined');assert.deepEqual(joined.viewport,{width:390,height:844});
  const other=await room(f,2),otherHost=await host(t,f,other),bad=await client(t,f.ws);bad.send({type:'join',roomId:other.roomId,role:'participant',viewport:{width:0,height:Infinity}});assert.equal((await bad.next('error')).code,'INVALID_VIEWPORT');assert.equal((await f.request(`/api/rooms/${other.roomId}`)).data.slots[1].connected,false);
+});
+
+test('viewer metadata uses participant-only WS relay with server-owned slot identity',async t=>{
+ const f=await fixture(t),r=await room(f,3),h=await host(t,f,r),p=await participant(t,f,r),other=await participant(t,f,r);
+ p.send({type:'remote-control',from:99,generation:999,control:{type:'viewport',width:390,height:844}});const event=await h.next('remote-control');assert.equal(event.from,1);assert.equal(event.generation,1);assert.deepEqual(event.control,{type:'viewport',width:390,height:844});assert.equal(other.queue.filter(m=>m.type==='remote-control').length,0);
+ p.send({type:'remote-control',control:{type:'viewer-ready'}});assert.equal((await h.next('remote-control')).control.type,'viewer-ready');
+ p.send({type:'remote-control',control:{type:'pointer',x:.5,y:.25}});assert.deepEqual((await h.next('remote-control')).control,{type:'pointer',x:.5,y:.25});
+ p.send({type:'remote-control',control:{type:'pointer',x:2,y:0}});assert.equal((await p.next('error')).code,'INVALID_CONTROL');
+ h.send({type:'remote-control',control:{type:'viewer-ready'}});assert.equal((await h.next('error')).code,'PARTICIPANT_ONLY');
+});
+
+// A newly connected interface need not exist in the startup discovery snapshot.
+test('receiving interface origins can load APIs and join WebSocket rooms even with an empty address snapshot', async t=>{
+ const f=await fixture(t,{addresses:[],bindHost:'127.0.0.2'});
+ const response=await fetch(`${f.base}/api/rooms`,{...post({mode:'coop',playerCount:2}),headers:{'Content-Type':'application/json',Origin:f.base}});
+ assert.equal(response.status,201);const r=await response.json();await host(t,f,r);
+ const guest=await client(t,f.ws,{origin:f.base});guest.send({type:'join',roomId:r.roomId,role:'participant'});assert.equal((await guest.next('joined')).playerId,1);
+ const rejected=await fetch(`${f.base}/api/network`,{headers:{Origin:'http://unrelated.example'}});assert.equal(rejected.status,200);
+});
+
+test('loopback proxy accepts a current LAN origin missing from the startup snapshot', async t=>{
+ const address=discoverAddresses().find(entry=>entry.family==='IPv4');
+ if(!address){t.skip('No LAN interface available');return;}
+ const f=await fixture(t,{addresses:[],clientPort:8100}),r=await room(f,2);
+ await host(t,f,r);
+ const guest=await client(t,f.ws,{origin:originFor(address.address,8100)});
+ guest.send({type:'join',roomId:r.roomId,role:'participant'});
+ assert.equal((await guest.next('joined')).playerId,1);
+});
+
+test('arbitrary browser origins can connect and exchange room signaling', async t=>{
+ const f=await fixture(t),r=await room(f,2),h=await host(t,f,r);
+ const guest=await client(t,f.ws,{origin:'https://remote.example:9443'});
+ guest.send({type:'join',roomId:r.roomId,role:'participant'});
+ assert.equal((await guest.next('joined')).playerId,1);
+ h.send({type:'signal',to:1,generation:1,signal:{type:'offer',sdp:'v=0\r\n'}});
+ assert.equal((await guest.next('signal')).signal.type,'offer');
+});
+
+test('ICE settings validate, persist across server restart, and reach both peers at join',async t=>{
+ const temp=await mkdtemp(join(tmpdir(),'polytris-rtc-'));t.after(()=>rm(temp,{recursive:true,force:true}));
+ const path=join(temp,'rtc.json'),f=await fixture(t,{rtcSettingsPath:path});
+ const settings={iceServers:[{urls:['stun:example.com:3478']},{urls:['turn:example.com:3478?transport=udp','turns:example.com:5349'],username:'test-user',credential:'test-password'}]};
+ const put=value=>({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+ const saved=await f.request('/api/rtc-settings',put(settings));assert.equal(saved.status,200);assert.deepEqual(saved.data,settings);
+ assert.equal((await f.request('/api/rtc-settings',put({iceServers:[{urls:'https://example.com'}]}))).status,400);
+ const denied=await f.request('/api/rtc-settings',{...put({iceServers:[]}),headers:{'Content-Type':'application/json',Origin:'https://foreign.example'}});assert.equal(denied.status,403);
+ const second=await fixture(t,{rtcSettingsPath:path});assert.deepEqual((await second.request('/api/rtc-settings')).data,settings);
+ const r=await room(second,2),h=await client(t,second.ws,{origin:'https://host.example'});
+ h.send({type:'join',roomId:r.roomId,role:'host',hostToken:r.hostToken});assert.deepEqual((await h.next('joined')).rtcConfiguration,settings);
+ const guest=await client(t,second.ws,{origin:'https://guest.example'});guest.send({type:'join',roomId:r.roomId,role:'participant'});
+ assert.deepEqual((await guest.next('joined')).rtcConfiguration,settings);assert.deepEqual((await h.next('peer-joined')).rtcConfiguration,settings);
+ assert.equal((await second.request(`/api/rooms/${r.roomId}`)).data.rtcConfiguration,undefined);
 });

@@ -27,9 +27,9 @@ test('a replacement controller has a new receiver and can act without inheriting
  const f=fixture();f.sender.consume(press('a'));f.receiver.consume(f.sender.snapshot(),0);f.receiver.release();
  const replacement=fixture();replacement.sender.consume(press('a'));assert.equal(replacement.receiver.consume(replacement.sender.snapshot(),1),true);assert.equal(replacement.messages.length,1);
 });
-test('original stream dimensions preserve viewports within a 1080p allocation budget',()=>{
- assert.equal(STREAM_FPS,30);assert.deepEqual(remoteResolution(1280,720),{width:1280,height:720});assert.deepEqual(remoteResolution(390,844),{width:390,height:844});
- for(const [w,h] of [[1920,1080],[390,844],[844,390],[7680,160],[160,7680],[320,480],[7680,7680]]){const r=remoteResolution(w,h);assert.ok(r.width%2===0&&r.height%2===0);assert.ok(r.width*r.height<=1920*1080);assert.ok(r.width>=160&&r.height>=160);}
+test('remote stream fits participant aspect within its orientation budget',()=>{
+ assert.equal(STREAM_FPS,30);assert.deepEqual(remoteResolution(1280,720),{width:640,height:360});assert.deepEqual(remoteResolution(390,844),{width:294,height:640});
+ for(const [w,h] of [[1920,1080],[390,844],[844,390],[7680,160],[160,7680],[320,480],[7680,7680]]){const r=remoteResolution(w,h);assert.ok(r.width*r.height<=640*360);assert.ok(r.width%2===0&&r.height%2===0);assert.ok(Math.max(r.width,r.height)<=640);}
 });
 
 test('a later heartbeat never replays a tap that is already too old',()=>{

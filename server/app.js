@@ -1,3 +1,4 @@
+import { createRtcSettings } from './rtc-settings.js';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -5,7 +6,7 @@ import { realpath, stat } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { discoverAddresses, networkInfo, invitationUrls } from './network.js';
+import { discoverAddresses, networkInfo, invitationUrls, originFor } from './network.js';
 import { createRooms, roomSnapshot, tokenMatches, validateSignal, ProtocolError, requireValue } from './rooms.js';
 
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.map': 'application/json' };
@@ -14,14 +15,14 @@ function json(res, status, data) {
  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
  res.end(JSON.stringify(data));
 }
-async function body(req) {
+async function body(req, maxBytes = 4096) {
  requireValue(req.headers['content-type']?.split(';')[0].trim() === 'application/json', 'INVALID_CONTENT_TYPE', 'Use application/json.', 415);
  const chunks = await new Promise((resolve, reject) => {
   let size = 0;
   const chunks = [];
   req.on('data', chunk => {
    size += chunk.length;
-   if (size > 4096) { reject(new ProtocolError('BODY_TOO_LARGE', 'Request body is too large.', 413)); return; }
+   if (size > maxBytes) { reject(new ProtocolError('BODY_TOO_LARGE', 'Request body is too large.', 413)); return; }
    chunks.push(chunk);
   });
   req.on('end', () => resolve(chunks));
@@ -35,17 +36,13 @@ async function body(req) {
  } catch (error) { if (error instanceof ProtocolError) throw error; throw new ProtocolError('INVALID_JSON', 'Invalid JSON.'); }
 }
 
-export function createPolytrisServer({ addresses = discoverAddresses(), clientPort, staticDir = fileURLToPath(new URL('./build', import.meta.url)), heartbeatMs = 15_000, joinTimeoutMs = 5_000, pendingRoomMs = 60_000, maxRooms = 64 } = {}) {
+export function createPolytrisServer({ addresses = discoverAddresses(), clientPort, staticDir = fileURLToPath(new URL('./build', import.meta.url)), heartbeatMs = 15_000, joinTimeoutMs = 5_000, pendingRoomMs = 60_000, maxRooms = 64, rtcSettingsPath } = {}) {
+ const rtcSettings = createRtcSettings(rtcSettingsPath);
  const rooms = createRooms({ maxRooms, pendingRoomMs });
  const peers = new Set();
  let port = 0, timer, stopping = false;
  const network = () => networkInfo(addresses, port, clientPort ?? port);
  const publicRoom = room => ({ ...roomSnapshot(room), joinUrls: invitationUrls(network(), room.id) });
- function originAllowed(origin) {
-  if (!origin) return true; // Native clients and same-process Electron integrations.
-  const info = network();
-  return [info.local.origin, info.local.clientOrigin, ...info.addresses.flatMap(a => [a.origin, a.clientOrigin]), ...['127.0.0.1', '[::1]'].flatMap(host => [`http://${host}:${port}`, `http://${host}:${clientPort ?? port}`])].includes(origin);
- }
  function send(peer, message) {
   if (!peer || peer.ws.readyState !== WebSocket.OPEN) return;
   if (peer.ws.bufferedAmount > 1_048_576) { peer.ws.terminate(); return; }
@@ -98,8 +95,8 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    }
    peer.room = room; peer.role = message.role;
    clearTimeout(peer.joinTimer);
-   send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room) });
-   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', roomId: room.id, playerId: peer.playerId, generation: peer.generation, ...(message.viewport?{viewport:{width:Math.round(message.viewport.width),height:Math.round(message.viewport.height)}}:{}) });
+   send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room), rtcConfiguration: rtcSettings.get() });
+   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', rtcConfiguration: rtcSettings.get(), roomId: room.id, playerId: peer.playerId, generation: peer.generation, ...(message.viewport?{viewport:{width:Math.round(message.viewport.width),height:Math.round(message.viewport.height)}}:{}) });
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
   }
@@ -151,6 +148,15 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    send(destination, { type: 'signal', roomId: room.id, from: peer.playerId, to: destination.playerId, generation: peer.role === 'host' ? destination.generation : peer.generation, signal });
    return;
   }
+  if (message.type === 'remote-control') {
+   requireValue(peer.role === 'participant', 'PARTICIPANT_ONLY', 'Only a participant can send viewer metadata.', 403);
+   const c=message.control;let control;
+   if(c?.type==='viewer-ready')control={type:'viewer-ready'};
+   else if(c?.type==='viewport'&&Number.isFinite(c.width)&&Number.isFinite(c.height)&&c.width>=160&&c.width<=7680&&c.height>=160&&c.height<=7680)control={type:'viewport',width:c.width,height:c.height};
+   else if(c?.type==='pointer'&&Number.isFinite(c.x)&&Number.isFinite(c.y)&&c.x>=0&&c.x<=1&&c.y>=0&&c.y<=1)control={type:'pointer',x:c.x,y:c.y};
+   requireValue(control,'INVALID_CONTROL','Invalid viewer metadata.');
+   send(room.host,{type:'remote-control',from:peer.playerId,generation:peer.generation,control});return;
+  }
   if (message.type === 'chat') {
    requireValue(typeof message.text === 'string' && message.text.trim().length > 0 && message.text.length <= 1000, 'INVALID_CHAT', 'Chat must contain 1–1000 characters.');
    const now = Date.now();
@@ -165,10 +171,23 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
  }
  const http = createServer(async (req, res) => {
   try {
-   requireValue(originAllowed(req.headers.origin), 'ORIGIN_NOT_ALLOWED', 'Origin is not allowed.', 403);
-   if (req.headers.origin) { res.setHeader('Access-Control-Allow-Origin', req.headers.origin); res.setHeader('Vary', 'Origin'); }
-   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); res.end(); return; }
    const url = new URL(req.url, 'http://localhost');
+   res.setHeader('Access-Control-Allow-Origin', '*');
+   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); res.end(); return; }
+   if (url.pathname === '/api/rtc-settings') {
+    // Settings administration belongs to the server's own machine, not guests.
+    const remote = req.socket.remoteAddress?.replace(/^::ffff:/, '');
+    const local = remote === '127.0.0.1' || remote === '::1' || discoverAddresses().some(entry=>entry.address===remote);
+    requireValue(local, 'HOST_ONLY', '서버 PC에서 설정해주세요.', 403);
+    // Prevent a foreign website from changing local server settings.
+    if(req.headers.origin) {
+     let origin;try { origin = new URL(req.headers.origin); } catch {}
+     requireValue(origin && origin.protocol === 'http:' && [req.headers.host, `localhost:${clientPort ?? port}`, `127.0.0.1:${clientPort ?? port}`, ...discoverAddresses().map(entry=>new URL(originFor(entry.address,clientPort ?? port)).host)].includes(origin.host), 'HOST_ONLY', '서버 PC에서 설정해주세요.', 403);
+    }
+    if(req.method === 'GET') { json(res,200,rtcSettings.get());return; }
+    if(req.method === 'PUT') { json(res,200,await rtcSettings.set(await body(req, 65536)));return; }
+    throw new ProtocolError('METHOD_NOT_ALLOWED','Method not allowed.',405);
+   }
    if (req.method === 'GET' && url.pathname === '/api/health') { json(res, 200, { ok: true }); return; }
    if (req.method === 'GET' && url.pathname === '/api/network') { json(res, 200, network()); return; }
    if (req.method === 'POST' && url.pathname === '/api/rooms') {
@@ -200,7 +219,13 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
  http.on('upgrade', (req, socket, head) => {
   let path;
   try { path = new URL(req.url, 'http://localhost').pathname; } catch { socket.destroy(); return; }
-  if (stopping || path !== '/ws' || !originAllowed(req.headers.origin) || peers.size >= 256) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+  const rejection = stopping ? 'SERVER_STOPPING' : path !== '/ws' ? 'INVALID_WS_PATH'  : peers.size >= 256 ? 'SERVER_FULL' : null;
+  if (rejection) {
+   console.warn(`[Polytris WS] ${rejection}; origin=${req.headers.origin ?? '(none)'}; host=${req.headers.host ?? '(none)'}; local=${req.socket.localAddress}:${req.socket.localPort}`);
+   const message = JSON.stringify({ error: rejection });
+   socket.end(`HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(message)}\r\n\r\n${message}`);
+   return;
+  }
   ws.handleUpgrade(req, socket, head, client => ws.emit('connection', client));
  });
  ws.on('connection', socket => {

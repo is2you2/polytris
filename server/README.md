@@ -88,7 +88,7 @@ QR에는 `joinUrls` 중 선택한 URL만 넣습니다. 호스트 권한 값은 �
 { "type": "join", "roomId": "abcdef123456", "role": "participant", "viewport": { "width": 390, "height": 844 } }
 ```
 
-서버는 빈 슬롯 중 가장 낮은 번호를 배정하고 `joined`에 `playerId`, `generation`, `role`, `room`을 보냅니다. 호스트에는 `peer-joined` 이벤트도 전달됩니다. 방 전체에는 `room-state`가 전송됩니다. `peer-joined.viewport`는 호스트가 첫 영상 트랙을 만들기 전에 참가자 화면 비율을 반영하는 데 사용합니다. 이후 크기 변경은 WebRTC 제어 채널을 사용합니다. viewport는 각 축 160~7680 범위로 검증하며 접속 기록에 저장하지 않습니다.
+서버는 빈 슬롯 중 가장 낮은 번호를 배정하고 `joined`에 `playerId`, `generation`, `role`, `room`을 보냅니다. 호스트에는 `peer-joined` 이벤트도 전달됩니다. 방 전체에는 `room-state`가 전송됩니다. `peer-joined.viewport`는 호스트가 첫 영상 트랙을 만들기 전에 참가자 화면 비율을 반영하는 데 사용합니다. 이후 크기 변경과 viewer-ready, 메뉴 포인터는 WS remote-control을 사용합니다. WebRTC는 참조 구성과 같은 입력 채널 하나만 사용합니다. viewport는 각 축 160~7680 범위로 검증하며 접속 기록에 저장하지 않습니다.
 
 호스트 → 특정 참가자:
 
@@ -141,7 +141,7 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 - 호스트의 WS 종료: 방을 제거하고 참가자에게 `room-closed`를 보낸 뒤 연결을 종료합니다. 호스트 복구/마이그레이션은 현재 범위에 포함하지 않습니다.
 - 생성만 하고 호스트가 연결하지 않은 방은 60초 후 제거합니다. 서버 종료 시 모든 방과 소켓을 정리합니다.
 
-참가자의 IP·이름·계정·기기 ID·채팅·SDP를 파일/DB/접속 로그에 저장하지 않습니다. 연결 중 소켓, 슬롯 점유, generation 및 짧은 메시지 제한 카운터만 메모리에 둡니다. 네트워크 전송 자체는 OS와 소켓 라이브러리가 처리합니다. HTTP/WS Origin은 서버가 알고 있는 서버/개발 클라이언트 주소에 한해 허용합니다.
+참가자의 IP·이름·계정·기기 ID·채팅·SDP를 파일/DB/접속 로그에 저장하지 않습니다. 연결 중 소켓, 슬롯 점유, generation 및 짧은 메시지 제한 카운터만 메모리에 둡니다. 네트워크 전송 자체는 OS와 소켓 라이브러리가 처리합니다. HTTP/WS 접속은 모든 Origin에서 허용합니다. ICE 설정 관리는 서버 PC로 제한합니다.
 
 ## 구현 구분과 검증
 
@@ -152,3 +152,11 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 - `tests/server.test.mjs`: 실제 HTTP/WS 연결, 방 분리, 슬롯 교체, heartbeat, 정적 경로 검증
 
 `npm test`로 기존 게임 테스트와 통합 테스트를 함께 실행합니다. 로컬 서버 포트를 열 수 있는 환경이 필요합니다. 실제 RTCPeerConnection, 참가자 페이지, 채팅 UI, QR UI와 VS 규칙은 연결되어 있습니다. [리모트 플레이 문서](../docs/remote-play.md)의 실행·전송 설정과 제한을 참고합니다. CO-OP는 한 공유 보드에서 2~4개 블록의 실시간 충돌을 호스트가 계산하고 공유 게임판을 참가자별 화면 비율의 영상으로 그려 전송하고 팀 오디오 소스는 공유합니다. Electron 패키징은 별도 단계입니다.
+
+## 원격 화면 메타데이터
+
+참가자는 `{type:"remote-control",control:{type:"viewer-ready"}}`, `{type:"remote-control",control:{type:"viewport",width:390,height:844}}`, `{type:"remote-control",control:{type:"pointer",x:0.5,y:0.25}}`를 보냅니다. 서버는 값과 참가자 역할을 검사하고 실제 소켓의 from/generation을 붙여 호스트에만 전달합니다. 호스트의 해당 메시지 발송은 거부합니다. 게임 버튼은 WebRTC input 채널로 즉시 발송하며 이 WS 경로에 포함되지 않습니다.
+
+## WebRTC ICE 설정
+
+게임 옵션 → 네트워크에서 STUN/TURN URL, username, credential을 저장합니다. `server/data/rtc-settings.json`에 영구 저장하며 다음 연결부터 호스트와 참가자에게 전달합니다. 일반 API 및 WebSocket은 모든 Origin을 허용하지만 설정 조회·변경은 서버 PC에서만 가능합니다. 별도의 TURN 서버는 HTTP/WS 공개를 대신하지 않으므로 외부 참가 시 Node 포트도 접근할 수 있어야 합니다.

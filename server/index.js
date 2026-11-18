@@ -12,7 +12,7 @@ const port = portValue(process.env.POLYTRIS_PORT ?? (development ? 8101 : 8100),
 const clientPort = process.env.POLYTRIS_CLIENT_PORT !== undefined
  ? portValue(process.env.POLYTRIS_CLIENT_PORT, 'POLYTRIS_CLIENT_PORT')
  : development ? 8100 : undefined;
-const server = createPolytrisServer({ staticDir, clientPort });
+const server = createPolytrisServer({ staticDir, clientPort, rtcSettingsPath: fileURLToPath(new URL('./data/rtc-settings.json', import.meta.url)) });
 try {
  const info = await server.start({ port, host: process.env.POLYTRIS_HOST ?? '0.0.0.0' });
  console.log(`Polytris server: ${info.local.origin}`);

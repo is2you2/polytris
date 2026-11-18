@@ -111,6 +111,14 @@
   else if(target)input.dispatch({type:'command',command:target.command},performance.now());
  }
  function pointerdown(player:number,event:PointerEvent){event.preventDefault();const element=event.currentTarget as HTMLCanvasElement;element.focus();const r=element.getBoundingClientRect();pointer(player,(event.clientX-r.x)/r.width,(event.clientY-r.y)/r.height);}
+ function syncHiddenSurface(player:number){
+  const surface=host?.surfaces[player],panel=panels[player];if(!surface||!panel)return;
+  Object.assign(surface.canvas.style,{width:`${surface.width}px`,height:`${surface.height}px`,left:'0px',top:'0px'});
+  Object.assign(panel.style,{width:`${surface.width}px`,height:`${surface.height}px`});
+ }
+ function resizeRemote(player:number,width:number,height:number){
+  const size=remoteResolution(width,height);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
+ }
  onMount(()=>{
   host=createCanvasHost(canvas,root,count);
   host.surfaces.forEach((surface,i)=>{if(i)panels[i].append(surface.canvas);surface.canvas.tabIndex=0;if(i)surface.canvas.addEventListener('pointerdown',event=>pointerdown(i,event));});
@@ -118,17 +126,17 @@
    if(!host)return;
    host.surfaces.forEach((surface,i)=>{
     const visible=isCoop?i===0:localSeats.includes(i);surface.canvas.className=visible?'local-surface':'participant-surface';surface.canvas.setAttribute('aria-hidden',String(!visible));
-    if(!visible)return;const r=panels[i].getBoundingClientRect();if(!r.width||!r.height)return;
+    if(!visible){syncHiddenSurface(i);return;}Object.assign(panels[i].style,{width:'',height:''});const r=panels[i].getBoundingClientRect();if(!r.width||!r.height)return;
     host!.resize(i,r.width,r.height);const display=canvasPresentation(r.width,r.height,window.devicePixelRatio,surface);
     Object.assign(surface.canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
    });
    sounds.forEach((sound,i)=>sound.monitor(isCoop?i===0:localSeats.includes(i)));
   };
   const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();
-  for(let i=1;i<count;i++){const size=remoteResolution(root.clientWidth,root.clientHeight);host.resizeOriginal(i,size.width,size.height);}
+  for(let i=1;i<count;i++)resizeRemote(i,root.clientWidth,root.clientHeight);
   remote=createRemoteHost(room,player=>{
    const video=host!.capture(player,STREAM_FPS),sound=sounds[isCoop?0:player].capture();return new MediaStream([...video.getVideoTracks(),...(sound?.getAudioTracks()??[])]);
-  },receive,pointer,(player,width,height)=>{const size=remoteResolution(width,height);host?.resizeOriginal(player,size.width,size.height);});
+  },receive,pointer,resizeRemote);
   const unsubscribe=room.onEvent(event=>{if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
   void createRoom();
   let frame=0,last=performance.now(),clock=0,endAge=0;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,14 +178,13 @@
    {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?'준비 완료':'연결 중'}</span>{/if}</div>
   </article>{/each}</div>
   {#if joinError}<p role="alert">{joinError}</p>{/if}
-  {#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text="시작" /></button>{/if}
   </div><div class="invitation">{#if creating}<p role="status">서버 연결 중</p>{:else if failure}<p class="offline">로컬 플레이</p><button class="small" onclick={createRoom}>QR 초대 연결</button>{:else}<LanInvitation {room} />{/if}</div></div>
   <LanChat {room} onfocus={releaseLocalInputs} />
-  {#if room.error&&room.connected}<p role="alert">{room.error}</p>{/if}<div class="room-actions">{#if started}<button class="secondary" onclick={()=>showRoom=false}>게임으로</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>방 나가기</button></div>
+  {#if room.error&&room.connected}<p role="alert">{room.error}</p>{/if}<div class="room-actions">{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text="시작" /></button>{:else}<button class="secondary" onclick={()=>showRoom=false}>게임으로</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>방 나가기</button></div>
  </section>{/if}
 </div>
 <style>
- .local-screens{position:absolute;inset:0;display:grid;gap:8px}.local-screens.split{grid-template-columns:repeat(2,minmax(0,1fr))}.local-screens.four{grid-template-rows:repeat(2,minmax(0,1fr))}.local-panel{position:relative;min-width:0;min-height:0;overflow:hidden}.local-panel.offstage{position:absolute;left:-10000px;top:0;width:960px;height:540px;visibility:hidden;pointer-events:none}.local-panel :global(canvas){position:absolute;display:block;touch-action:none;outline:none;image-rendering:pixelated}.room-panel{position:absolute;inset:0;z-index:5;background:#21182ff5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;overflow:auto}.room-panel>header{display:flex;align-items:center;justify-content:space-between;width:min(920px,100%);color:#a88dad;font-size:24px}h1{margin:0;font-size:40px;color:#ffe66d}.lobby-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:24px;width:min(920px,100%)}.controllers{display:flex;flex-direction:column;gap:16px}.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.slot{padding:12px;border:2px dashed #594361;background:#191329;height:clamp(110px,18vh,140px);box-sizing:border-box;display:flex;flex-direction:column;min-width:0}.slot-actions{flex:1;min-height:0;overflow:auto}.slot-actions>.small{width:100%}.slot.ready{border-style:solid;border-color:var(--player);background:#30213f}.slot-title{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-height:36px;flex-shrink:0}.slot b{font-size:28px;color:var(--player)}.slot-title>span{font-size:18px;overflow-wrap:anywhere;color:#cfb4d4}.join-options{display:flex;flex-direction:column;gap:8px}.join-options>span,.connection{font-size:15px;color:#a88dad}.small{font-size:16px;border:1px solid #775c80;background:#49334f;padding:7px 10px}.room-panel :global(.chat){max-width:920px}.room-panel :global(.messages){height:100px}.room-panel .start-button{width:100%;font-size:28px}.room-actions{display:flex;gap:12px}button:disabled{opacity:.4}.room-toggle{position:absolute;right:12px;top:12px;z-index:4;background:#30213fcc;border:1px solid #93729d;padding:8px 16px;font-size:18px;color:#ffe2a4}.invitation{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}.offline{color:#a0f5bc;font-size:24px}
+ .local-screens{position:absolute;inset:0;display:grid;gap:8px}.local-screens.split{grid-template-columns:repeat(2,minmax(0,1fr))}.local-screens.four{grid-template-rows:repeat(2,minmax(0,1fr))}.local-panel{position:relative;min-width:0;min-height:0;overflow:hidden}.local-panel.offstage{position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none}.local-panel :global(canvas){position:absolute;display:block;touch-action:none;outline:none;image-rendering:pixelated}.room-panel{position:absolute;inset:0;z-index:5;background:#21182ff5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;overflow:auto}.room-panel>header{display:flex;align-items:center;justify-content:space-between;width:min(920px,100%);color:#a88dad;font-size:24px}h1{margin:0;font-size:40px;color:#ffe66d}.lobby-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:24px;width:min(920px,100%)}.controllers{display:flex;flex-direction:column;gap:16px}.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.slot{padding:12px;border:2px dashed #594361;background:#191329;height:clamp(110px,18vh,140px);box-sizing:border-box;display:flex;flex-direction:column;min-width:0}.slot-actions{flex:1;min-height:0;overflow:auto}.slot-actions>.small{width:100%}.slot.ready{border-style:solid;border-color:var(--player);background:#30213f}.slot-title{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-height:36px;flex-shrink:0}.slot b{font-size:28px;color:var(--player)}.slot-title>span{font-size:18px;overflow-wrap:anywhere;color:#cfb4d4}.join-options{display:flex;flex-direction:column;gap:8px}.join-options>span,.connection{font-size:15px;color:#a88dad}.small{font-size:16px;border:1px solid #775c80;background:#49334f;padding:7px 10px}.room-panel :global(.chat){max-width:920px}.room-panel :global(.messages){height:100px}.room-panel .start-button{width:100%;font-size:28px;margin:0;padding:12px 20px}.room-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;width:min(920px,100%);flex-shrink:0;align-items:stretch}.room-actions>.secondary{margin:0;padding:12px 20px;font-size:22px;white-space:nowrap}button:disabled{opacity:.4}.room-toggle{position:absolute;right:12px;top:12px;z-index:4;background:#30213fcc;border:1px solid #93729d;padding:8px 16px;font-size:18px;color:#ffe2a4}.invitation{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}.offline{color:#a0f5bc;font-size:24px}
  @media(max-width:650px){.lobby-columns{grid-template-columns:1fr}.room-panel{padding:16px}.slot{padding:10px}.invitation :global(.invitation){flex-direction:row;gap:12px;width:100%}.invitation :global(.qr svg){width:120px}.room-panel :global(.messages){height:90px}.local-screens.split:not(.four){grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}}
  @media(max-height:650px){.room-panel{gap:12px;padding:16px}h1{font-size:30px}.slot{height:110px;padding:10px}.slot-title{margin-bottom:6px}.room-panel :global(.messages){height:70px}.room-panel .start-button{padding:10px}.lobby-columns{gap:16px}}
 </style>

@@ -2,6 +2,7 @@
  import { onMount } from 'svelte';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLanRoom } from '#lib/services/lan-room.svelte.js';
+ import { remoteResolution } from '#lib/services/remote-media.js';
  import { createRemoteDisplay } from '#lib/services/remote-display.js';
  import { createRemoteClient } from '#lib/services/remote-client.js';
  import type { ControllerMessage } from '#lib/services/controller-input.js';
@@ -23,10 +24,10 @@
    const videoTrack=stream.getVideoTracks()[0];if(videoTrack)display?.attach(videoTrack);
    const sound=stream.getAudioTracks()[0];if(sound&&sound!==audioTrack){audioTrack=sound;audio.srcObject=new MediaStream([sound]);void enableAudio();}
   },state=>{status=state;});
-  const size=viewport();client.viewport(size.width,size.height);
+  const size=viewport();resize();
   try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:'방에 접속하지 못했습니다';status='disconnected';client?.dispose();}
  }
- function resize(){if(!root)return;const size=viewport();client?.viewport(size.width,size.height);}
+ function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;client?.viewport(size.width,size.height);}
  function input(message:ControllerMessage){if(playing&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
  function release(){client?.send({type:'releaseAll'});}
  function pointer(event:PointerEvent){
@@ -39,11 +40,11 @@
  function leave(){release();client?.dispose();room.leave();onleave();}
  onMount(()=>{display=createRemoteDisplay(canvas,loaded,message=>{error=message;status='disconnected';});const observer=new ResizeObserver(resize);observer.observe(root);window.addEventListener('resize',resize);return ()=>{observer.disconnect();window.removeEventListener('resize',resize);display?.dispose();client?.dispose();room.leave();audio.pause();audio.srcObject=null;};});
 </script>
-<svelte:window onblur={release} onpointerdown={()=>{if(needsAudio)void enableAudio();}} onkeydown={()=>{if(needsAudio)void enableAudio();}} />
+<svelte:window onblur={release} onclick={()=>{if(needsAudio)void enableAudio();}} onkeydown={()=>{if(needsAudio)void enableAudio();}} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)release();}} />
 <div class="remote-player" bind:this={root}>
  <canvas bind:this={canvas} onpointerdown={pointer} aria-label={`P${room.playerId+1} 리모트 게임 화면`}></canvas>
- <audio bind:this={audio} autoplay aria-hidden="true"></audio>
+ <audio bind:this={audio} aria-hidden="true"></audio>
  {#if playing&&!showChat}<InputController {settings} send={input} onchat={()=>chat?.open()} />{/if}
  <GameChat {room} bind:this={chat} active={playing&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
  {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>방</button>{/if}

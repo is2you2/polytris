@@ -60,7 +60,17 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
- try{return renderArenaContent(ctx,width,height,view);}finally{ctx.restore();}
+ try{
+  // Low-resolution stream tests still need complete, reachable result/hold-selection menus.
+  const scale=view.state.status==='running'?1:Math.min(1,width/280,height/300);
+  if(scale===1)return renderArenaContent(ctx,width,height,view);
+  ctx.imageSmoothingEnabled=false;ctx.scale(scale,scale);
+  const layout=renderArenaContent(ctx,width/scale,height/scale,view);
+  const rects=new Set([layout.board,...layout.stats,layout.hold,layout.next,layout.menu,layout.sidebar,layout.heading,layout.notifications,...layout.targets,...layout.opponents,...(layout.opponent?[layout.opponent]:[])]);
+  for(const rect of rects){rect.x*=scale;rect.y*=scale;rect.width*=scale;rect.height*=scale;}
+  layout.width=width;layout.height=height;layout.footerY*=scale;
+  return layout;
+ }finally{ctx.restore();}
 }
 function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  if(view.opponent)return renderDuel(ctx,width,height,view);

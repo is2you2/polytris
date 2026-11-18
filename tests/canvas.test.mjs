@@ -53,13 +53,14 @@ test('held inputs are cleared on automatic game-over transitions',()=>{
 });
 test('host owns the selected number of surfaces and cleans up hidden canvases and streams',()=>{
  const removed=[];const stops=[];const children=[];
- function canvas(){return {width:0,height:0,dataset:{},className:'',setAttribute(){},captureStream(fps){return {fps,getTracks:()=>[{stop:()=>stops.push(true)}]};},remove(){removed.push(this);}};}
+ function canvas(){return {width:0,height:0,style:{},dataset:{},className:'',setAttribute(){},captureStream(fps){return {fps,getTracks:()=>[{stop:()=>stops.push(true)}]};},remove(){removed.push(this);}};}
  const original=globalThis.document;globalThis.document={createElement:canvas};
  try{
   const local=canvas(),container={append:c=>children.push(c)};
   const host=createCanvasHost(local,container,4);assert.equal(host.surfaces.length,4);assert.equal(children.length,3);
   assert.equal(host.surfaces[0].canvas,local);assert.equal(children[0].dataset.playerId,'1');
-  host.resize(1,390,844,2);assert.equal(children[0].width,390);assert.equal(children[0].height,844);
+  host.resize(1,390,844,2);assert.equal(children[0].width,390);assert.equal(children[0].height,844);assert.equal(children[0].style.width,'390px');assert.equal(children[0].style.height,'844px');
+  host.resize(1,640,360);assert.equal(children[0].width,640);assert.equal(children[0].height,360);assert.equal(children[0].style.width,'640px');assert.equal(children[0].style.height,'360px');
   const stream=host.capture(1);assert.equal(stream.fps,30);assert.equal(host.capture(1),stream);
   assert.throws(()=>host.capture(4),RangeError);host.dispose();host.dispose();assert.equal(stops.length,1);assert.equal(removed.length,3);assert.throws(()=>host.capture(0));
   assert.throws(()=>createCanvasHost(local,container,0),RangeError);
