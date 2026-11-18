@@ -12,6 +12,7 @@ import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
+ coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
  opponents?:{playerId:number;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
@@ -63,7 +64,7 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
 }
 function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  if(view.opponent)return renderDuel(ctx,width,height,view);
- const s=view.state;const opponents=view.opponents?.slice(0,3)??[];const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent)||opponents.length>0,s.board.length,view.miniOpponent?.board.length??opponents[0]?.state.board.length);
+ const s=view.state;const opponents=view.opponents?.slice(0,3)??[];const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent)||opponents.length>0,s.board.length,view.miniOpponent?.board.length??opponents[0]?.state.board.length,s.board[0].length);
  if(opponents.length){l.opponents=opponentPreviewRects(l,opponents.length,s.board.length);l.opponent=l.opponents[0]??null;}
  partyBackdrop(ctx,width,height,view.time??0,Boolean(view.reducedMotion));
  const sender=s.active.attackFrom===undefined?'상대':view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
@@ -81,31 +82,33 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(!inline||!thin)label(ctx,inline||thin?'C':'COMBO',combo.x+6,combo.y+labelY);
  text(ctx,s.combo?`${s.combo}`:'—',combo.x+valueX,combo.y+valueY,valueSize,s.combo?'#ffa9c9':'#725d84','left',800);
  // Everything inside this bitmap is present in captureStream, including HUD and game menus. The DOM controller is intentionally excluded.
- const b=l.board,cell=b.width/10;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(Math.round(shake.x),Math.round(shake.y));ctx.shadowColor='#f8a4d333';ctx.shadowBlur=0;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320',s.active.garbage?'#ff5378':'#b390b1',2);ctx.shadowBlur=0;
+ const b=l.board,cell=b.width/s.board[0].length;const shake=effectShake(view.effects??[],Boolean(view.reducedMotion));ctx.save();ctx.translate(Math.round(shake.x),Math.round(shake.y));ctx.shadowColor='#f8a4d333';ctx.shadowBlur=0;box(ctx,{x:b.x-2,y:b.y-2,width:b.width+4,height:b.height+4},'#141320',s.active.garbage?'#ff5378':'#b390b1',2);ctx.shadowBlur=0;
  ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.width,b.height);ctx.clip();
  const clearing=view.effects?.at(-1);
- const collapse=clearing&&clearing.event.id===s.pieces&&clearing.age<380&&!view.reducedMotion?clearing:undefined;
+ const collapse=clearing&&(view.coopPlayers||clearing.event.id===s.pieces)&&clearing.age<380&&!view.reducedMotion?clearing:undefined;
  const surviving=collapse?Array.from({length:s.board.length},(_,y)=>y).filter(y=>!collapse.event.rows.some(row=>row.y===y)):[];
- for(let y=0;y<s.board.length;y++)for(let x=0;x<10;x++){
+ for(let y=0;y<s.board.length;y++)for(let x=0;x<s.board[0].length;x++){
   const r={x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)};
   ctx.fillStyle='#242136';ctx.fillRect(r.x,r.y,r.width,r.height);
  }
- for(let y=0;y<s.board.length;y++)for(let x=0;x<10;x++)if(s.board[y][x]){
+ for(let y=0;y<s.board.length;y++)for(let x=0;x<s.board[0].length;x++)if(s.board[y][x]){
   const oldY=collapse?surviving[y-collapse.event.count]:undefined;
   const progress=collapse?1-(1-Math.max(0,Math.min(1,(collapse.age-150)/230)))**3:1;
   const drawY=oldY===undefined?y:oldY+(y-oldY)*progress;
   block(ctx,{x:b.x+x*cell+1,y:Math.round(b.y+drawY*cell)+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.board[y][x]);
  }
- const gy=ghostY(s);
- for(const c of s.active.cells){
-  const x=s.active.x+c.x;
-  if(view.ghost&&gy+c.y>=0&&!s.board[gy+c.y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+(gy+c.y)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},'',true);
+ const live=view.coopPlayers??[{playerId:view.playerId,state:s,waiting:false,ghostY:ghostY(s),rotation:view.rotation}];
+ for(const player of live){
+  if(player.waiting)continue;
+  const active=player.state.active,gy=player.ghostY;
+  for(const c of active.cells){const x=active.x+c.x,y=gy+c.y;if(view.ghost&&y>=0&&y<s.board.length&&!s.board[y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},'',true);}
+  const rotation=!view.reducedMotion&&player.rotation?.piece===player.state.pieces?player.rotation:null;
+  const size=dimensions(active.cells),cx=active.x+size.width/2,cy=active.y+size.height/2,ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
+  const center={x:b.x+(cx+(rotation?.offsetX??0)*ease)*cell,y:b.y+(cy+(rotation?.offsetY??0)*ease)*cell,angle:(rotation?.angle??0)*ease};
+  for(const c of active.cells)block(ctx,{x:center.x+(c.x-size.width/2)*cell+1,y:center.y+(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},active.color,false,center);
+
  }
- const rotation=!view.reducedMotion&&view.rotation?.piece===s.pieces?view.rotation:null;
- const size=dimensions(s.active.cells),cx=s.active.x+size.width/2,cy=s.active.y+size.height/2;
- const ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
- const center={x:b.x+(cx+(rotation?.offsetX??0)*ease)*cell,y:b.y+(cy+(rotation?.offsetY??0)*ease)*cell,angle:(rotation?.angle??0)*ease};
- for(const c of s.active.cells)block(ctx,{x:center.x+(c.x-size.width/2)*cell+1,y:center.y+(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},s.active.color,false,center);
+ if(view.coopPlayers)for(const player of live){if(player.waiting)continue;const a=player.state.active,d=dimensions(a.cells),x=b.x+(a.x+d.width/2)*cell,y=b.y+Math.min(b.height-16,a.y>=1?Math.max(0,a.y*cell-16):(a.y+d.height)*cell+2);text(ctx,`P${player.playerId+1}`,x+1,y+1,14,'#100d1c','center',800);text(ctx,`P${player.playerId+1}`,x,y,14,palette[a.color],'center',800);}
  for(const drop of view.drops??[]){
   const fade=Math.max(0,1-drop.age/460),impact=1-(1-Math.min(1,drop.age/380))**3;
   ctx.save();ctx.globalAlpha=fade;
@@ -125,7 +128,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   if(!view.reducedMotion){pixelEllipse(ctx,x,y,cell*(d.width/2+impact*2),cell*(.15+impact*.55));}
   ctx.restore();
  }
- renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion),null);ctx.restore();ctx.restore();
+ renderClearEffects(ctx,b,view.effects??[],Boolean(view.reducedMotion),null,s.board[0].length);ctx.restore();ctx.restore();
  const latest=view.effects?.at(-1);
  const slots=notificationSlots(l.notifications,{pressure:view.pressure?.remainingMs!==undefined&&view.pressure.remainingMs!==null,attack:Boolean(view.attack&&view.attack.age<view.attack.duration),combo:Boolean(latest&&latest.age<(latest.event.chain>1?1000:700))},{board:b,state:s});
  if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
@@ -142,12 +145,16 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   if(showCount)text(ctx,`${shape.garbage?'! ':''}${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,14,shape.garbage?'#ff92a6':'#c0a5ca','center');
  });ctx.globalAlpha=1;
  if(s.incoming.length)text(ctx,l.next.width<76?'!':`!${s.incoming.length}`,l.next.x+l.next.width-5,l.next.y+9,14,'#ff92a6','right');
+ if(view.coopPlayers){
+  const others=view.coopPlayers.filter(p=>p.playerId!==view.playerId),x=b.x+b.width+8,w=Math.max(24,width-x-8),h=Math.min(130,(height-16)/Math.max(1,others.length));
+  others.forEach((p,i)=>{const y=8+i*(h+4);label(ctx,`P${p.playerId+1}`,x,y);label(ctx,'NEXT',x,y+20);preview(ctx,p.state.next[0],{x,y:y+38,width:w,height:Math.max(8,h*.42)});label(ctx,'HOLD',x,y+h-26);if(p.state.held)preview(ctx,p.state.held,{x:x+Math.min(44,w/2),y:y+h-32,width:Math.max(8,w-44),height:30});});
+ }
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
  opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],`P${other.playerId+1}`,true));
  if(view.chat?.length)renderChatOverlay(ctx,b,view.chat);
  if(view.eliminated){text(ctx,'OUT',b.x+b.width/2,b.y+b.height*.4,28,'#ffa9c9','center',900);l.targets=[];return l;}
  if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}
- const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',undefined,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length);
+ const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',undefined,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length,s.board[0].length);
  if(!view.spectator)for(const t of runningLayout.targets)button(ctx,t);
  if(s.status!=='running'){
   ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);

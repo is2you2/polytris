@@ -8,11 +8,11 @@ export type ArenaLayout = {
  board: Rect; stats: Rect[]; hold: Rect; next: Rect;
  targets: HitTarget[]; menu: Rect; footerY: number; opponent:Rect|null; opponents:Rect[]; sidebar:Rect; heading:Rect; dense:boolean; rows:number; notifications:Rect;
 };
-export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false,opponentPreview=false,rows=20,opponentRows=rows): ArenaLayout {
+export function arenaLayout(width: number, height: number, status: string, selection?:{count:number;selected:number},duelPanel=false,opponentPreview=false,rows=20,opponentRows=rows,columns=10): ArenaLayout {
  const compact=!duelPanel&&(height>=width||opponentPreview),landscape=duelPanel||width>height&&height<470;
  const margin=boardMargin,available=height-margin*2;
- const cell=Math.max(1,Math.floor(Math.min(available/rows,centredBoardSpace(width)/10)));
- const board={x:(width-cell*10)/2,y:margin+(available-cell*rows)/2,width:cell*10,height:cell*rows};
+ const cell=Math.max(1,Math.floor(Math.min(available/rows,centredBoardSpace(width)/columns)));
+ const board={x:(width-cell*columns)/2,y:margin+(available-cell*rows)/2,width:cell*columns,height:cell*rows};
  const side=Math.max(minimumGutter(width),Math.min(sidebarWidth(width),Math.floor(board.x-margin-6)));
  const left=board.x-6-side,right=board.x+board.width+6;
  const short=height<420,micro=height<280,gap=micro?2:short?4:6;

@@ -91,24 +91,40 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
     room.host = peer; peer.playerId = 0; peer.generation = 0;
    } else {
     requireValue(room.host, 'HOST_NOT_READY', 'The host must join first.', 409);
-    const slot = room.slots.find(s => !s.peer);
+    if(message.viewport!==undefined)requireValue(message.viewport&&Number.isFinite(message.viewport.width)&&Number.isFinite(message.viewport.height)&&message.viewport.width>=160&&message.viewport.width<=7680&&message.viewport.height>=160&&message.viewport.height<=7680,'INVALID_VIEWPORT','Invalid viewport.');
+    const slot = room.slots.find(s => !s.peer && !s.local && (!room.match || room.match.playerIds.includes(s.playerId)));
     requireValue(slot, 'ROOM_FULL', 'No controller slot is available.', 409);
     slot.peer = peer; slot.generation++; peer.playerId = slot.playerId; peer.generation = slot.generation;
    }
    peer.room = room; peer.role = message.role;
    clearTimeout(peer.joinTimer);
    send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room) });
-   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', roomId: room.id, playerId: peer.playerId, generation: peer.generation });
+   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', roomId: room.id, playerId: peer.playerId, generation: peer.generation, ...(message.viewport?{viewport:{width:Math.round(message.viewport.width),height:Math.round(message.viewport.height)}}:{}) });
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
   }
   requireValue(peer.room, 'NOT_JOINED', 'Join a room first.');
   const room = peer.room;
+  if (message.type === 'claim-local' || message.type === 'release-local') {
+   requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can assign local controllers.', 403);
+   requireValue(typeof message.requestId === 'string' && message.requestId.length <= 64, 'INVALID_REQUEST', 'A request id is required.');
+   const claiming = message.type === 'claim-local';
+   const slot = claiming
+    ? room.slots.find(s => !s.peer && !s.local && (message.playerId === undefined || s.playerId === message.playerId) && (!room.match || room.match.playerIds.includes(s.playerId)))
+    : room.slots.find(s => s.playerId === message.playerId && s.local);
+   requireValue(slot, 'ROOM_FULL', 'No controller slot is available.', 409);
+   if (!claiming) requireValue(slot.generation === message.generation, 'STALE_GENERATION', 'The controller has been replaced.', 409);
+   slot.local = claiming;
+   if (claiming) slot.generation++;
+   send(peer, {type: claiming ? 'local-claimed' : 'local-released', requestId: message.requestId, playerId:slot.playerId, generation:slot.generation});
+   broadcast(room, {type:'room-state',room:publicRoom(room)});
+   return;
+  }
   if (message.type === 'start') {
    requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can start a match.', 403);
    requireValue(!room.match, 'MATCH_ALREADY_STARTED', 'This match has already started.', 409);
-   requireValue(room.slots.every(slot => slot.peer), 'MATCH_NOT_READY', 'All controller slots must be connected.', 409);
-   room.match = { id: randomBytes(8).toString('hex'), seed: randomBytes(4).readUInt32LE(), sequenceVersion: 1, startedAt: new Date().toISOString() };
+   requireValue(room.slots.some(slot => slot.peer || slot.local), 'MATCH_NOT_READY', 'At least two controllers must be connected.', 409);
+   room.match = { id: randomBytes(8).toString('hex'), seed: randomBytes(4).readUInt32LE(), playerIds: [0,...room.slots.filter(slot=>slot.peer || slot.local).map(slot=>slot.playerId)], sequenceVersion: 1, startedAt: new Date().toISOString() };
    broadcast(room, { type: 'match-start', roomId: room.id, match: room.match });
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
@@ -196,16 +212,16 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
   socket.on('close', () => detach(peer));
   socket.on('error', () => { detach(peer); socket.terminate(); });
   socket.on('message', (raw, binary) => {
+   let message;
    try {
     requireValue(!binary, 'INVALID_MESSAGE', 'Use JSON text messages.');
     const now = Date.now();
     if (now - peer.windowAt >= 1000) { peer.windowAt = now; peer.messages = 0; }
     requireValue(++peer.messages <= 240, 'RATE_LIMIT', 'Too many messages.', 429);
-    let message;
     try { message = JSON.parse(raw.toString()); } catch { throw new ProtocolError('INVALID_JSON', 'Invalid JSON.'); }
     handle(peer, message);
    } catch (error) {
-    send(peer, { type: 'error', code: error instanceof ProtocolError ? error.code : 'INTERNAL_ERROR', message: error instanceof ProtocolError ? error.message : 'Internal server error.' });
+    send(peer, { type: 'error', requestId: typeof message?.requestId === 'string' ? message.requestId : undefined, code: error instanceof ProtocolError ? error.code : 'INTERNAL_ERROR', message: error instanceof ProtocolError ? error.message : 'Internal server error.' });
     if (!(error instanceof ProtocolError) || error.code === 'RATE_LIMIT') socket.close(1008, 'protocol-error');
    }
   });

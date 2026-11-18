@@ -5,9 +5,9 @@ import { attackExperience, attackSize, type GameState } from './game-rules.ts';
 export type MatchResult='WIN'|'LOSE'|'DRAW';
 export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number,experience?:number):void;adjustExperience(delta:number):void;end():void;act(action:Action):void};
 /** One host owns both boards; gifts preserve base indices while transferring difficulty XP. */
-export function createVersusMatch(players:MatchPlayer[],seed:number){
+export function createVersusMatch(players:MatchPlayer[],seed:number,activeIds=players.map((_,i)=>i)){
  if(players.length<2||players.length>4)throw new RangeError('Versus requires 2–4 players');
- const pressure=players.map(()=>createAttackPressure(players.length));
+ const pressure=players.map(()=>createAttackPressure(activeIds.length));
  const seen=players.map(()=>0);let serial=0,result:MatchResult|null=null,results:MatchResult[]|null=null;
  return {
   get result(){return result;},
@@ -25,13 +25,13 @@ export function createVersusMatch(players:MatchPlayer[],seed:number){
    const before=players.map(player=>player.state),gifts:{from:number;to:number;cells:number;experience:number}[]=[];
    for(let from=0;from<players.length;from++){
     const event=before[from].lastEvent;
-    if(!event||seen[from]===event.id||before[from].status==='over')continue;seen[from]=event.id;
+    if(!activeIds.includes(from)||!event||seen[from]===event.id||before[from].status==='over')continue;seen[from]=event.id;
     const cells=attackSize(event.count,event.combo);
-    let to=-1;for(let step=1;step<players.length;step++){const candidate=(from+step)%players.length;if(before[candidate].status!=='over'){to=candidate;break;}}
+    let to=-1;for(let step=1;step<players.length;step++){const candidate=(from+step)%players.length;if(activeIds.includes(candidate)&&before[candidate].status!=='over'){to=candidate;break;}}
     if(cells&&to>=0)gifts.push({from,to,cells,experience:attackExperience(before[from],before[to],cells)});
    }
    for(const {from,to,cells,experience} of gifts){players[from].adjustExperience(-experience);players[to].receive(cells,mixSeed(seed,++serial+0xa770),from,experience);}
-   const over=players.map(player=>player.state.status==='over');
+   const over=players.map((player,i)=>!activeIds.includes(i)||player.state.status==='over');
    if(over.filter(v=>!v).length<=1){results=over.map(v=>over.every(Boolean)?'DRAW':v?'LOSE':'WIN');result=results[0];players.forEach(player=>player.end());}
    return result;
   }

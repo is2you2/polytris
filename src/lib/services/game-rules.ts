@@ -96,7 +96,7 @@ export function complexShape(size: number, random: Random): Shape {
  }
  return { cells: normalize(cells), color: colors[(size - 2) % colors.length] };
 }
-function draw(lines: number, bag: number[], random: Random,mode:'single'|'versus'|'coop'='single'): { shape: Shape; bag: number[] } {
+export function draw(lines: number, bag: number[], random: Random,mode:'single'|'versus'|'coop'='single'): { shape: Shape; bag: number[] } {
  const { maxCells, complexChance } = difficulty(lines,mode);
  if (maxCells > 4 && random() < complexChance) {
   // Smaller additions are more common; 4-cell pieces always remain the majority.
@@ -168,7 +168,7 @@ export function receiveAttack(state:GameState,cells:number,seed:number,from?:num
 export function fits(board: string[][], piece: Piece): boolean {
  return piece.cells.every(c => {
   const x = piece.x + c.x, y = piece.y + c.y;
-  return x >= 0 && x < WIDTH && y < board.length && y >= -4 && (y < 0 || !board[y][x]);
+  return x >= 0 && x < board[0].length && y < board.length && y >= -4 && (y < 0 || !board[y][x]);
  });
 }
 export function ghostY(state: GameState): number {
@@ -179,7 +179,7 @@ export function ghostY(state: GameState): number {
 export function clearRows(board: string[][]): { board: string[][]; count: number; rows:{y:number;colors:string[]}[] } {
  const remaining = board.filter(row => row.some(cell => !cell));
  const count = board.length - remaining.length;
- return { board: [...Array.from({ length: count }, () => Array<string>(WIDTH).fill('')), ...remaining], count, rows:board.flatMap((colors,y)=>colors.every(Boolean)?[{y,colors:[...colors]}]:[]) };
+ return { board: [...Array.from({ length: count }, () => Array<string>(board[0].length).fill('')), ...remaining], count, rows:board.flatMap((colors,y)=>colors.every(Boolean)?[{y,colors:[...colors]}]:[]) };
 }
 function lock(state: GameState, random: Random): GameState {
  const used=collectBlock(state.collection,state.active);

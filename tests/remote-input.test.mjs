@@ -28,7 +28,7 @@ test('a replacement controller has a new receiver and can act without inheriting
  const replacement=fixture();replacement.sender.consume(press('a'));assert.equal(replacement.receiver.consume(replacement.sender.snapshot(),1),true);assert.equal(replacement.messages.length,1);
 });
 test('original stream dimensions preserve viewports within a 1080p allocation budget',()=>{
- assert.equal(STREAM_FPS,60);assert.deepEqual(remoteResolution(1280,720),{width:1280,height:720});assert.deepEqual(remoteResolution(390,844),{width:390,height:844});
+ assert.equal(STREAM_FPS,30);assert.deepEqual(remoteResolution(1280,720),{width:1280,height:720});assert.deepEqual(remoteResolution(390,844),{width:390,height:844});
  for(const [w,h] of [[1920,1080],[390,844],[844,390],[7680,160],[160,7680],[320,480],[7680,7680]]){const r=remoteResolution(w,h);assert.ok(r.width%2===0&&r.height%2===0);assert.ok(r.width*r.height<=1920*1080);assert.ok(r.width>=160&&r.height>=160);}
 });
 

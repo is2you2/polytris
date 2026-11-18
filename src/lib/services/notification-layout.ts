@@ -18,7 +18,7 @@ export function notificationSlots(rail:Rect,active:{pressure:boolean;attack:bool
  if(!list.length)return result;
  const gap=4,space=Math.max(1,rail.height-gap*(list.length-1)),scale=Math.min(1,space/list.reduce((sum,item)=>sum+item.height,0));let y=rail.y;
  if(stack){
-  const {board,state}=stack,cell=board.width/10;
+  const {board,state}=stack,cell=board.width/state.board[0].length;
   const height=list.reduce((sum,item)=>sum+Math.max(1,Math.floor(item.height*scale)),0)+gap*(list.length-1);
   const surface=board.y+averageStackRow(state)*cell;
   y=Math.round(Math.max(board.y+8,Math.min(board.y+board.height-height-8,surface-cell*2-height)));
@@ -28,7 +28,7 @@ export function notificationSlots(rail:Rect,active:{pressure:boolean;attack:bool
 }
 /** Check the actual landing cells, including holes in irregular polyominoes. */
 export function notificationOpacity(rect:Rect,board:Rect,state:GameState){
- const cell=board.width/10,y=ghostY(state);
+ const cell=board.width/state.board[0].length,y=ghostY(state);
  return state.active.cells.some(c=>{
   const left=board.x+(state.active.x+c.x)*cell,top=board.y+(y+c.y)*cell;
   return left<rect.x+rect.width&&left+cell>rect.x&&top<rect.y+rect.height&&top+cell>rect.y;

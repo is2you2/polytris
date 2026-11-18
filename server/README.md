@@ -2,7 +2,7 @@
 
 Node.js HTTP 서버와 `ws` 서버를 한 포트에 제공합니다. 게임 로직·영상·컨트롤러 입력은 이 서버에서 릴레이하지 않습니다. WebRTC 연결을 위한 시그널링과 방 상태, 채팅만 처리합니다.
 
-VS 메뉴의 **컴퓨터 대전**은 Node 서버 없이 클라이언트만 실행해도 사용할 수 있습니다. 아래 서버 구성은 사람 사이의 LAN 연결을 위한 것입니다.
+컴퓨터 대전과 같은 기기의 로컬 멀티플레이는 Node 서버 없이도 동작합니다. VS / CO-OP의 방 만들기는 로컬 입력기와 QR 참가자를 같은 P1~P4 슬롯에 배정하며, Node 연결이 있으면 QR 초대를 함께 제공합니다.
 
 ## 빌드 후 단일 서버 실행
 
@@ -52,7 +52,7 @@ npm run dev
 | `POST /api/rooms` | JSON `{ "mode": "coop" 또는 "versus", "playerCount": 2~4 }`; 방 생성 및 초대 URL 반환 |
 | `GET /api/rooms/:roomId` | 공개 방 상태와 초대 URL; hostToken은 제외 |
 
-`playerCount`는 호스트를 포함합니다. 0번 슬롯은 호스트이며 참가자는 1번부터 사용합니다. 방 생성 응답 예:
+`playerCount`는 호스트를 포함한 최대 수용 인원입니다. 클라이언트 로비는 4석을 준비하고 2~4명이 연결되면 시작합니다. 0번 슬롯은 호스트이며 참가자는 1번부터 사용합니다. 방 생성 응답 예:
 
 ```json
 {
@@ -82,13 +82,13 @@ QR에는 `joinUrls` 중 선택한 URL만 넣습니다. 호스트 권한 값은 �
 { "type": "join", "roomId": "abcdef123456", "role": "host", "hostToken": "생성 응답의 값" }
 ```
 
-참가자는 방 ID만 보냅니다:
+참가자는 방 ID와 최초 화면 크기를 보냅니다 (이전 클라이언트의 viewport 생략도 허용):
 
 ```json
-{ "type": "join", "roomId": "abcdef123456", "role": "participant" }
+{ "type": "join", "roomId": "abcdef123456", "role": "participant", "viewport": { "width": 390, "height": 844 } }
 ```
 
-서버는 빈 슬롯 중 가장 낮은 번호를 배정하고 `joined`에 `playerId`, `generation`, `role`, `room`을 보냅니다. 호스트에는 `peer-joined` 이벤트도 전달됩니다. 방 전체에는 `room-state`가 전송됩니다.
+서버는 빈 슬롯 중 가장 낮은 번호를 배정하고 `joined`에 `playerId`, `generation`, `role`, `room`을 보냅니다. 호스트에는 `peer-joined` 이벤트도 전달됩니다. 방 전체에는 `room-state`가 전송됩니다. `peer-joined.viewport`는 호스트가 첫 영상 트랙을 만들기 전에 참가자 화면 비율을 반영하는 데 사용합니다. 이후 크기 변경은 WebRTC 제어 채널을 사용합니다. viewport는 각 축 160~7680 범위로 검증하며 접속 기록에 저장하지 않습니다.
 
 호스트 → 특정 참가자:
 
@@ -104,13 +104,22 @@ QR에는 `joinUrls` 중 선택한 URL만 넣습니다. 호스트 권한 값은 �
 
 ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJSON() }` 형식으로 보냅니다. ICE 수집 종료는 `candidate: null`입니다. 호스트가 ICE를 보낼 때도 대상 슬롯과 generation을 지정합니다. 서버는 실제 WS에 배정된 `from`과 generation을 붙여 수신자에게 전달합니다. 참가자는 다른 참가자에게 시그널을 보낼 수 없습니다. 호스트가 offer를 만들고 참가자가 answer를 반환하는 순서입니다.
 
-호스트가 모든 컨트롤러 연결 및 WebRTC 준비를 확인한 다음 `{ "type": "start" }`를 보내면 서버가 공통 시드를 한 번 발급하고 방 전체에 다음을 보냅니다. 호스트 외의 요청과 중복 시작, 빈 슬롯이 있는 시작은 거부합니다.
+호스트가 현재 연결된 컨트롤러와 원격 참가자의 WebRTC 준비를 확인한 다음 `{ "type": "start" }`를 보내면 서버가 공통 시드를 한 번 발급하고 방 전체에 다음을 보냅니다. 호스트 외의 요청과 중복 시작, 호스트 혼자만 연결된 시작은 거부합니다. 비어 있는 나머지 슬롯은 경기 인원에서 제외합니다.
 
 ```json
-{ "type": "match-start", "roomId": "abcdef123456", "match": { "id": "경기 ID", "seed": 123456789, "sequenceVersion": 1, "startedAt": "ISO 시각" } }
+{ "type": "match-start", "roomId": "abcdef123456", "match": { "id": "경기 ID", "seed": 123456789, "playerIds": [0, 1], "sequenceVersion": 1, "startedAt": "ISO 시각" } }
 ```
 
-공개 방 상태와 `joined.room`에도 `match`가 포함됩니다 (시작 전에는 null). 참가자가 교체되어도 같은 시드와 경기 ID를 유지합니다. 클라이언트는 영상·데이터 채널이 준비된 슬롯만 시작 버튼에 반영하고, match-start의 공통 시드로 호스트 게임을 시작합니다. 실제 연결은 VS에 적용되어 있습니다. 대전의 기본 순서는 [게임 진행 규칙](../docs/gameplay.md)을 따릅니다.
+공개 방 상태와 `joined.room`에도 `match`가 포함됩니다 (시작 전에는 null). 참가자가 교체되어도 같은 시드와 경기 ID를 유지합니다. 클라이언트는 영상·데이터 채널이 준비된 슬롯만 시작 버튼에 반영하고, match-start의 공통 시드로 호스트 게임을 시작합니다. VS와 CO-OP 모두 이 연결을 사용합니다. 대전의 기본 순서는 [게임 진행 규칙](../docs/gameplay.md)을 따릅니다.
+
+로컬 컨트롤러도 서버 슬롯을 먼저 점유합니다. 호스트만 다음 요청을 보낼 수 있으며 `requestId`로 응답/오류를 대응합니다. `playerId` 생략 시 가장 낮은 빈 자리를 선택합니다.
+
+```json
+{ "type": "claim-local", "requestId": "1", "playerId": 1 }
+{ "type": "release-local", "requestId": "2", "playerId": 1, "generation": 1 }
+```
+
+응답은 `local-claimed` / `local-released`와 `requestId`, `playerId`, `generation`입니다. 공개 슬롯의 `owner`는 `local` / `remote` / null이며 로컬 점유도 `connected: true`입니다. 원격 참가자는 로컬 점유 자리에 들어갈 수 없습니다. 경기 시작 후에는 `match.playerIds`에 포함된 자리가 비었을 때만 로컬/원격 입력기로 교체할 수 있습니다. 실제 기기 이름과 키 배정은 호스트 클라이언트 안에서만 관리합니다.
 
 시그널링 후에도 WS는 유지합니다:
 
@@ -142,4 +151,4 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 - `app.js`: HTTP API, 선택적 정적 호스팅, WS 라우팅 및 heartbeat
 - `tests/server.test.mjs`: 실제 HTTP/WS 연결, 방 분리, 슬롯 교체, heartbeat, 정적 경로 검증
 
-`npm test`로 기존 게임 테스트와 통합 테스트를 함께 실행합니다. 로컬 서버 포트를 열 수 있는 환경이 필요합니다. 실제 RTCPeerConnection, 참가자 페이지, 채팅 UI, QR UI와 VS 규칙은 연결되어 있습니다. [리모트 플레이 문서](../docs/remote-play.md)의 실행·전송 설정과 제한을 참고합니다. CO-OP 공유 보드 규칙과 Electron 패키징은 별도 단계입니다.
+`npm test`로 기존 게임 테스트와 통합 테스트를 함께 실행합니다. 로컬 서버 포트를 열 수 있는 환경이 필요합니다. 실제 RTCPeerConnection, 참가자 페이지, 채팅 UI, QR UI와 VS 규칙은 연결되어 있습니다. [리모트 플레이 문서](../docs/remote-play.md)의 실행·전송 설정과 제한을 참고합니다. CO-OP는 한 공유 보드에서 2~4개 블록의 실시간 충돌을 호스트가 계산하고 공유 게임판을 참가자별 화면 비율의 영상으로 그려 전송하고 팀 오디오 소스는 공유합니다. Electron 패키징은 별도 단계입니다.

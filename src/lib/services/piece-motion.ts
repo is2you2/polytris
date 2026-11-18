@@ -14,7 +14,7 @@ export function createPieceMotion(){
  return {
   get rotation(){return rotation;},
   get drops(){return drops;},
-  consume(before:GameState,after:GameState,action:Action){
+  consume(before:GameState,after:GameState,action:Action,landingY?:number){
    if(before===after||before.status!=='running')return;
    if(action==='rotate'||action==='rotateBack'){
     const old=dimensions(before.active.cells),next=dimensions(after.active.cells);
@@ -23,7 +23,7 @@ export function createPieceMotion(){
      offsetX:before.active.x+old.width/2-after.active.x-next.width/2+(rotation?.offsetX??0)*residual,
      offsetY:before.active.y+old.height/2-after.active.y-next.height/2+(rotation?.offsetY??0)*residual};
    }else if(action==='drop'){
-    const y=ghostY(before);
+    const y=landingY??ghostY(before);
     drops=[...drops.slice(-3),{age:0,piece:{...before.active,y},fromY:before.active.y,distance:y-before.active.y}];rotation=null;
    }else if(action==='hold')rotation=null;
   },

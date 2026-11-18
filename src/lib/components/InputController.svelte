@@ -3,7 +3,7 @@
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLocalInput } from '#lib/services/local-input.js';
- let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0, onchat }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number;onchat?:()=>void } = $props();
+ let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0, onchat, onpadjoin, onpaddisconnect }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number;onchat?:()=>void;onpadjoin?:(index:number)=>void;onpaddisconnect?:(index:number)=>void } = $props();
  let touch=$state(false),pressed=$state(new Set<ControllerButton>());
  let root:HTMLDivElement;
  const captures=new Map<number,HTMLElement>();
@@ -38,8 +38,10 @@
   const media=window.matchMedia('(pointer: coarse)');
   const update=()=>{releaseAll();touch=media.matches||navigator.maxTouchPoints>0;};
   update();media.addEventListener('change',update);window.addEventListener('resize',update);
-  let frame=0;
-  function poll(){let pads:readonly (Gamepad|null)[]=[];try{pads=navigator.getGamepads?.()??[];}catch{/* Other inputs remain available. */}input.poll(pads);frame=requestAnimationFrame(poll);}
+  let frame=0;const connectedPads=new Set<number>(),joiningPads=new Set<number>();
+  function poll(){let pads:readonly (Gamepad|null)[]=[];try{pads=navigator.getGamepads?.()??[];}catch{/* Other inputs remain available. */}for(const pad of pads)if(pad?.connected){connectedPads.add(pad.index);if(pad.buttons[9]?.pressed&&!joiningPads.has(pad.index)){joiningPads.add(pad.index);onpadjoin?.(pad.index);}if(!pad.buttons[9]?.pressed)joiningPads.delete(pad.index);}
+   for(const index of [...connectedPads])if(!pads.some(p=>p?.connected&&p.index===index)){connectedPads.delete(index);joiningPads.delete(index);onpaddisconnect?.(index);}
+   input.poll(pads);frame=requestAnimationFrame(poll);}
   frame=requestAnimationFrame(poll);
   return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('resize',update);releaseAll();};
  });

@@ -31,9 +31,9 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
    s.scale=Math.max(1,Math.floor(Math.min(s.width/s.renderWidth,s.height/s.renderHeight)));s.offsetX=Math.round((s.width-s.renderWidth*s.scale)/2);s.offsetY=Math.round((s.height-s.renderHeight*s.scale)/2);
    if(s.canvas.width!==s.width)s.canvas.width=s.width;if(s.canvas.height!==s.height)s.canvas.height=s.height;
   },
-  render(view:(playerId:number)=>CanvasView){
+  render(view:(playerId:number)=>CanvasView,players?:readonly number[]){
    if(disposed)return;
-   for(const s of surfaces){const ctx=s.canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is unavailable');ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#100d1c';ctx.fillRect(0,0,s.width,s.height);ctx.imageSmoothingEnabled=false;ctx.setTransform(s.scale,0,0,s.scale,s.offsetX,s.offsetY);s.layout=renderArena(ctx,s.renderWidth,s.renderHeight,view(s.playerId));}
+   for(const s of surfaces){if(players&&!players.includes(s.playerId))continue;const ctx=s.canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is unavailable');ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#100d1c';ctx.fillRect(0,0,s.width,s.height);ctx.imageSmoothingEnabled=false;ctx.setTransform(s.scale,0,0,s.scale,s.offsetX,s.offsetY);s.layout=renderArena(ctx,s.renderWidth,s.renderHeight,view(s.playerId));}
   },
   capture(playerId:number,fps=CAPTURE_FPS){
    const s=get(playerId);if(!streams.has(playerId)){if(typeof s.canvas.captureStream!=='function')throw new Error('Canvas streaming is unavailable');streams.set(playerId,s.canvas.captureStream(fps));}return streams.get(playerId)!;

@@ -1,17 +1,20 @@
 <script lang="ts">
- import { onMount, untrack } from 'svelte';
+ import { onMount, tick, untrack } from 'svelte';
+ import { SvelteSet } from 'svelte/reactivity';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import type { GameAudio } from '#lib/services/game-audio.js';
  import type { ControllerMessage } from '#lib/services/controller-input.js';
  import { createControllerInput } from '#lib/services/controller-input.js';
  import { createGame } from '#lib/services/game.svelte.js';
+ import { createCoopGame } from '#lib/services/coop-game.svelte.js';
  import { createVersusMatch } from '#lib/services/computer-match.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
  import { createCanvasHost } from '#lib/services/canvas-host.js';
- import { canvasPresentation, duelResolution } from '#lib/services/canvas-resolution.js';
+ import { canvasPresentation } from '#lib/services/canvas-resolution.js';
  import { chooseBoardRows } from '#lib/services/board-profile.js';
- import { canvasPoint, hitTest } from '#lib/services/canvas-layout.js';
+ import { hitTest } from '#lib/services/canvas-layout.js';
+ import type { CanvasView } from '#lib/services/canvas-renderer.js';
  import PixelText from './PixelText.svelte';
  import LanInvitation from './LanInvitation.svelte';
  import GameChat from './GameChat.svelte';
@@ -21,85 +24,160 @@
  import { remoteResolution, STREAM_FPS } from '#lib/services/remote-media.js';
  import InputController from './InputController.svelte';
  let {app,settings,audio,room}:{app:App;settings:Settings;audio:GameAudio;room:LanRoom}=$props();
- const count=untrack(()=>app.playerCount),options={mode:'versus' as const,seed:1,rows:24};
+ const mode=untrack(()=>app.mode==='coop'?'coop':'versus'),isCoop=mode==='coop',count=4;
+ const options={mode:'versus' as const,seed:1,rows:24};
  const sounds=Array.from({length:count},(_,i)=>untrack(()=>audio.player(i)));
  const games=sounds.map(sound=>createGame(options,true,cue=>sound.play(cue)));
- let match=createVersusMatch(games,options.seed),paused=false;
- let root:HTMLDivElement,canvas:HTMLCanvasElement;
+ let match=createVersusMatch(games,1),coop=createCoopGame([0,1],1,24,cue=>sounds[0].play(cue)),paused=false;
+ let activeIds=$state<number[]>([0]),localSeats=$state<(number|null)[]>([0,null,null,null]);
+ let root:HTMLDivElement,panels:HTMLDivElement[]=[];let canvas=$state<HTMLCanvasElement>(null!);
  let host:ReturnType<typeof createCanvasHost>|undefined,remote:ReturnType<typeof createRemoteHost>|undefined;
  let chatOpen=$state(false),chat:GameChat;
- let started=$state(false),creating=$state(true),showRoom=$state(false),failure=$state('');
- const ready=$derived(Boolean(room.connected&&room.room&&room.room.slots.every(slot=>slot.playerId===0||room.peers[slot.playerId]==='ready')));
- let status=$state<string[]>(games.map((_,i)=>`P${i+1} 로컬 대전`));
- const pending=()=>games.some(game=>game.selectionPending);
- function reset(seed?:number){
-  if(match.results&&pending())return;
-  options.seed=seed??Math.floor(Math.random()*4294967296)>>>0;
-  games.forEach(game=>game.restart());match=createVersusMatch(games,options.seed);paused=false;
+ let started=$state(false),creating=$state(true),showRoom=$state(false),failure=$state(''),joinError=$state('');
+ let status=$state<string[]>(games.map((_,i)=>`P${i+1} 참가 대기`));
+ let resize=()=>{},disposed=false,claims=Promise.resolve();const pendingProfiles=new SvelteSet<number>(),keyboardProfiles=new Set([0]),knownPads=new Set<number>(),localGenerations=new Map<number,number>();
+ const localIds=$derived(localSeats.filter((seat):seat is number=>seat!==null));
+ const occupiedIds=$derived(room.connected&&room.room?room.room.slots.filter(s=>s.connected).map(s=>s.playerId):localIds);
+ const ready=$derived(!creating&&occupiedIds.length>=2&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||room.peers[s.playerId]==='ready')));
+ const pending=()=>isCoop?coop.selectionPending:activeIds.some(id=>games[id].selectionPending);
+ function releaseInputs(){inputs.forEach(input=>input.dispatch({type:'releaseAll'},performance.now()));}
+ function releaseLocalInputs(){for(const seat of localSeats)if(seat!==null)inputs[seat].dispatch({type:'releaseAll'},performance.now());}
+ function reset(seed?:number,roster=activeIds){
+  if(started&&pending())return;
+  options.seed=seed??Math.floor(Math.random()*4294967296)>>>0;activeIds=[...roster];
+  options.rows=chooseBoardRows(host?.surfaces[0].renderWidth??960,host?.surfaces[0].renderHeight??540,true,isCoop?activeIds.length*6:10);
+  if(isCoop){coop=createCoopGame(activeIds,options.seed,options.rows,cue=>sounds[0].play(cue));sounds[0].play({kind:'start'});}
+  else{games.forEach((game,i)=>{game.restart();if(!activeIds.includes(i))game.end();});match=createVersusMatch(games,options.seed,activeIds);}
+  paused=false;releaseInputs();
  }
- function togglePause(){if(match.results)return;paused=!paused;games.forEach(game=>{if(paused)game.pause();else if(game.state.status==='paused')game.togglePause();});}
- function pause(){if(started&&!paused&&!match.results)togglePause();}
- function visibleState(i:number){const state=games[i].state;if(!match.results&&paused)return {...state,status:'paused' as const};if(!match.results&&state.status==='over')return {...state,status:'running' as const};return state;}
- function exit(){if(!match.results||!pending())app.open('home');}
- function leave(){app.open('home');}
- function requestStart(){if(ready)room.start();}
- async function createRoom(){creating=true;failure='';try{await room.host('versus',count);}catch(error){failure=error instanceof Error?error.message:'서버에 연결할 수 없습니다';}finally{creating=false;}}
+ function togglePause(){if(isCoop){coop.togglePause();return;}if(match.results)return;paused=!paused;activeIds.forEach(i=>{const game=games[i];if(paused)game.pause();else if(game.state.status==='paused')game.togglePause();});}
+ function pause(){if(isCoop)coop.pause();else if(started&&!paused&&!match.results)togglePause();}
+ function visibleState(i:number){if(isCoop)return coop.playerState(i);const state=games[i].state;if(!match.results&&paused)return {...state,status:'paused' as const};if(!match.results&&state.status==='over')return {...state,status:'running' as const};return state;}
+ function exit(){if(!pending())app.open('home');}
+ function requestStart(){if(!ready)return;audio.unlock();if(room.connected)room.start();else{reset(undefined,occupiedIds);started=true;showRoom=false;resize();}}
+ async function createRoom(){
+  if(started)return;creating=true;failure='';
+  try{await room.host(mode,count);if(disposed)return;for(const seat of localSeats)if(seat!==null&&seat!==0){const result=await room.claimLocal(seat);localGenerations.set(seat,result.generation);}}
+  catch(error){failure=error instanceof Error?error.message:'서버에 연결할 수 없습니다';room.leave();}
+  finally{creating=false;}
+ }
+ function claim(profile:number,preferred?:number,keyboard=true){
+  if(localSeats[profile]!==null||pendingProfiles.has(profile)||creating||disposed)return;
+  if(keyboard)keyboardProfiles.add(profile);pendingProfiles.add(profile);joinError='';
+  claims=claims.then(async()=>{
+   if(disposed||localSeats[profile]!==null)return;
+   const owned=room.connected?await room.claimLocal(preferred):null;
+   const seat=owned?.playerId??(preferred??[1,2,3].find(id=>!localSeats.includes(id)&&(!started||activeIds.includes(id))));
+   if(!keyboard&&!knownPads.has(settings.players[profile].gamepad!)){if(owned)await room.releaseLocal(owned.playerId,owned.generation);return;}
+   if(seat===undefined||localSeats.includes(seat))throw new Error('빈 컨트롤러가 없습니다');
+   if(owned)localGenerations.set(seat,owned.generation);
+   localSeats=localSeats.map((value,i)=>i===profile?seat:value);await tick();resize();
+  }).catch(error=>joinError=error.message).finally(()=>pendingProfiles.delete(profile));
+ }
+ async function disconnect(seat:number){
+  const profile=localSeats.indexOf(seat);if(profile<=0)return;
+  receivers[seat]({type:'releaseAll'});
+  try{const slot=room.room?.slots[seat];if(room.connected&&slot)await room.releaseLocal(seat,localGenerations.get(seat)??slot.generation);
+   keyboardProfiles.delete(profile);localGenerations.delete(seat);localSeats=localSeats.map(value=>value===seat?null:value);await tick();resize();
+  }catch(error){joinError=error instanceof Error?error.message:'연결을 해제하지 못했습니다';}
+ }
+ function joinPad(index:number){
+  knownPads.add(index);
+  let profile=settings.players.findIndex(p=>p.gamepad===index);
+  if(profile<0){profile=settings.players.findIndex((p,i)=>i>0&&localSeats[i]===null&&p.gamepad===null);if(profile<0)return;settings.assignGamepad(profile,index);settings.save();}
+  if(localSeats[profile]===null)claim(profile,undefined,false);
+ }
+ function padDisconnected(index:number){knownPads.delete(index);const profile=settings.players.findIndex(p=>p.gamepad===index);if(profile>0&&!keyboardProfiles.has(profile)){const seat=localSeats[profile];if(seat!==null)void disconnect(seat);}}
  const inputs=games.map((game,i)=>createCanvasInput({
-  get state(){return visibleState(i);},get selectionPending(){return Boolean(match.results&&game.selectionPending);},get selectedBlockIndex(){return game.selectedBlockIndex;},
-  act:a=>game.act(a),moveSelection:n=>game.moveSelection(n),selectBlock:n=>game.selectBlock(n),confirmSelection:()=>game.confirmSelection(),togglePause,pause,restart:reset
- },()=>{if(i===0)exit();else{const generation=room.room?.slots[i]?.generation;if(generation!==undefined)room.send({type:'drop-peer',to:i,generation});}}));
- const receivers=inputs.map((input,i)=>createControllerInput(message=>input.dispatch(message,performance.now()),()=>visibleState(i).status));
- function receive(player:number,message:ControllerMessage){if(started&&(player!==0||!chatOpen||message.type!=='press'))receivers[player]?.(message);}
- function chatChanged(open:boolean){chatOpen=open;inputs[0].dispatch({type:'releaseAll'},performance.now());}
- function backgroundPause(){inputs[0].dispatch({type:'releaseAll'},performance.now());}
- function pointer(player:number,x:number,y:number){
-  const surface=host?.surfaces[player];if(!started||player===0&&chatOpen||!surface?.layout||!inputs[player].ready(performance.now()))return;
-  const target=hitTest(surface.layout.targets,(x*surface.width-surface.offsetX)/surface.scale,(y*surface.height-surface.offsetY)/surface.scale);
-  if(target?.command==='pick-shape'&&target.selectionIndex!==undefined)games[player].selectBlock(target.selectionIndex);
-  else if(target)inputs[player].dispatch({type:'command',command:target.command},performance.now());
+  get state(){return visibleState(i);},get selectionPending(){return isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending);},get selectedBlockIndex(){return isCoop?coop.selectedBlockIndex:game.selectedBlockIndex;},
+  act:a=>isCoop?coop.act(i,a):game.act(a),moveSelection:n=>isCoop?coop.moveSelection(n):game.moveSelection(n),selectBlock:n=>isCoop?coop.selectBlock(n):game.selectBlock(n),confirmSelection:()=>isCoop?coop.confirmSelection():game.confirmSelection(),togglePause,pause,restart:()=>reset()
+ },()=>{if(i===0||isCoop)exit();else if(localIds.includes(i))void disconnect(i);else{const generation=room.room?.slots[i]?.generation;if(generation!==undefined)room.send({type:'drop-peer',to:i,generation});}}));
+ const receivers=inputs.map((input,i)=>createControllerInput(message=>{
+  const menu=isCoop&&coop.state.status!=='running'?inputs[0]:input;menu.dispatch(message,performance.now());
+ },()=>visibleState(i).status));
+ function receive(player:number,message:ControllerMessage){if(started&&activeIds.includes(player))receivers[player]?.(message);}
+ function localReceive(profile:number,message:ControllerMessage){
+  if(message.type==='press'){if(message.source.startsWith('key-'))keyboardProfiles.add(profile);const pad=message.source.match(/^pad-(\d+)-/);if(pad)knownPads.add(Number(pad[1]));}
+  const seat=localSeats[profile];if(seat===null){if(message.type==='press')claim(profile,undefined,message.source.startsWith('key-'));return;}
+  if(!started){if(profile===0&&message.type==='press'&&message.button==='start')requestStart();return;}
+  if((showRoom||chatOpen)&&message.type==='press')return;receive(seat,message);
  }
- function pointerdown(event:PointerEvent){event.preventDefault();canvas.focus();const r=canvas.getBoundingClientRect();pointer(0,(event.clientX-r.x)/r.width,(event.clientY-r.y)/r.height);}
+ function chatChanged(open:boolean){chatOpen=open;releaseLocalInputs();}
+ function pointer(player:number,x:number,y:number){
+  const index=player,surface=host?.surfaces[index],input=inputs[isCoop?0:player];
+  if(!started||(showRoom||chatOpen)&&localIds.includes(player)||!surface?.layout||!input.ready(performance.now()))return;
+  const target=hitTest(surface.layout.targets,(x*surface.width-surface.offsetX)/surface.scale,(y*surface.height-surface.offsetY)/surface.scale);
+  if(target?.command==='pick-shape'&&target.selectionIndex!==undefined){if(isCoop)coop.selectBlock(target.selectionIndex);else games[player].selectBlock(target.selectionIndex);}
+  else if(target)input.dispatch({type:'command',command:target.command},performance.now());
+ }
+ function pointerdown(player:number,event:PointerEvent){event.preventDefault();const element=event.currentTarget as HTMLCanvasElement;element.focus();const r=element.getBoundingClientRect();pointer(player,(event.clientX-r.x)/r.width,(event.clientY-r.y)/r.height);}
  onMount(()=>{
   host=createCanvasHost(canvas,root,count);
-  const resize=()=>{if(!host)return;const r=root.getBoundingClientRect(),ratio=window.devicePixelRatio;host.resize(0,r.width,r.height);const display=canvasPresentation(r.width,r.height,ratio,host.surfaces[0]);Object.assign(canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});options.rows=chooseBoardRows(host.surfaces[0].width,host.surfaces[0].height,true);};
-  const observer=new ResizeObserver(resize);observer.observe(root);resize();for(let i=1;i<count;i++){const size=remoteResolution(root.clientWidth,root.clientHeight);host.resizeOriginal(i,size.width,size.height);}canvas.focus();
+  host.surfaces.forEach((surface,i)=>{if(i)panels[i].append(surface.canvas);surface.canvas.tabIndex=0;if(i)surface.canvas.addEventListener('pointerdown',event=>pointerdown(i,event));});
+  resize=()=>{
+   if(!host)return;
+   host.surfaces.forEach((surface,i)=>{
+    const visible=isCoop?i===0:localSeats.includes(i);surface.canvas.className=visible?'local-surface':'participant-surface';surface.canvas.setAttribute('aria-hidden',String(!visible));
+    if(!visible)return;const r=panels[i].getBoundingClientRect();if(!r.width||!r.height)return;
+    host!.resize(i,r.width,r.height);const display=canvasPresentation(r.width,r.height,window.devicePixelRatio,surface);
+    Object.assign(surface.canvas.style,{width:`${display.width}px`,height:`${display.height}px`,left:`${display.left}px`,top:`${display.top}px`});
+   });
+   sounds.forEach((sound,i)=>sound.monitor(isCoop?i===0:localSeats.includes(i)));
+  };
+  const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();
+  for(let i=1;i<count;i++){const size=remoteResolution(root.clientWidth,root.clientHeight);host.resizeOriginal(i,size.width,size.height);}
   remote=createRemoteHost(room,player=>{
-   const video=host!.capture(player,STREAM_FPS),sound=sounds[player].capture();return new MediaStream([...video.getVideoTracks(),...(sound?.getAudioTracks()??[])]);
+   const video=host!.capture(player,STREAM_FPS),sound=sounds[isCoop?0:player].capture();return new MediaStream([...video.getVideoTracks(),...(sound?.getAudioTracks()??[])]);
   },receive,pointer,(player,width,height)=>{const size=remoteResolution(width,height);host?.resizeOriginal(player,size.width,size.height);});
-  const unsubscribe=room.onEvent(event=>{if(event.type==='match-start'&&event.match){reset(event.match.seed);started=true;showRoom=false;}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
+  const unsubscribe=room.onEvent(event=>{if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
   void createRoom();
-  let frame=0,last=performance.now(),clock=0,endAge=0;
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let frame=0,last=performance.now(),clock=0,endAge=0;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
    const elapsed=Math.min(100,now-last);last=now;if(started)inputs.forEach(input=>input.tick(now));
-   if(started&&!paused&&!match.results){clock+=elapsed;games.forEach(game=>game.tick(elapsed));match.tick(elapsed);if(match.results)sounds.forEach((sound,i)=>sound.play({kind:match.results![i]==='WIN'?'win':match.results![i]==='LOSE'?'lose':'draw'}));}
-   endAge=match.results?endAge+elapsed:0;
+   if(started){clock+=elapsed;if(isCoop)coop.tick(elapsed);else if(!paused&&!match.results){activeIds.forEach(i=>games[i].tick(elapsed));match.tick(elapsed);if(match.results)activeIds.forEach(i=>sounds[i].play({kind:match.results![i]==='WIN'?'win':match.results![i]==='LOSE'?'lose':'draw'}));}}
+   const finished=isCoop?coop.state.status==='over':Boolean(match.results);endAge=finished?endAge+elapsed:0;
    const texts:string[]=[];
-   host?.render(i=>{const game=games[i];
-    const state=visibleState(i),selection=Boolean(match.results&&game.selectionPending),eliminated=!match.results&&!paused&&game.state.status==='over';
-    const view=({state,opponents:games.flatMap((other,id)=>id===i?[]:[{playerId:id,state:other.state,result:match.results?.[id]??null}]),chat:room.chats.slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)})),bestScore:0,ghost:settings.ghost,mode:'versus' as const,localVersus:true,humanPlayers:true,playerId:i,playerCount:count,heading:`P${i+1}`,menuIndex:inputs[i].menuIndex,menuProgress:inputs[i].menuProgress(now),menuBlocked:Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:game.selectedBlockIndex,result:match.results?.[i]??null,effects:game.effects,attack:game.attack,pressure:match.pressures[i],rotation:game.rotation,drops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge});
-    texts.push(`P${i+1} · ${game.state.board.length}행 · ${game.state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`);
-    return view;
-   });
-   if(texts.some((text,i)=>text!==status[i]))status=texts;
-   frame=requestAnimationFrame(loop);
+   host?.render(i=>{
+    const game=games[i],state=visibleState(i),selection=isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending),eliminated=!isCoop&&!match.results&&!paused&&game.state.status==='over',input=inputs[isCoop?0:i];
+    const view:CanvasView={state,coopPlayers:isCoop?coop.players:undefined,opponents:isCoop?[]:activeIds.flatMap(id=>id===i?[]:[{playerId:id,state:games[id].state,result:match.results?.[id]??null}]),chat:room.chats.slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)})),bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:isCoop?coop.selectedBlockIndex:game.selectedBlockIndex,result:isCoop?null:match.results?.[i]??null,effects:isCoop?coop.effects:game.effects,attack:isCoop?null:game.attack,pressure:isCoop?undefined:match.pressures[i],rotation:isCoop?null:game.rotation,drops:isCoop?coop.drops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
+    const text=isCoop?`CO-OP · ${coop.players.length}인 · ${state.board.length}행 · ${state.board[0].length}열 · ${coop.players.map(p=>`P${p.playerId+1} ${p.state.pieces}개 배치`).join(' · ')} · ${state.status}`:`P${i+1} · ${state.board.length}행 · ${state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`;
+    texts[i]=text;host!.surfaces[i].canvas.setAttribute('aria-label',text);return view;
+   },[...new Set([0,...(isCoop?[]:localIds),...(room.room?.slots.filter(slot=>slot.owner==='remote').map(slot=>slot.playerId)??[])])]);
+   if(texts.some((text,i)=>text!==status[i]))status=texts;frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
-  return ()=>{cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
+  return ()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
  });
+ function profileName(profile:number){const p=settings.players[profile];return [p.keyboard===null?'':`키보드 ${p.keyboard+1}`,p.gamepad===null?'':`패드 ${p.gamepad+1}`].filter(Boolean).join(' + ');}
+ function slotOwner(id:number){if(id===0)return profileName(0)||'호스트';const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?'리모트 컨트롤러':'참가 대기';}
 </script>
-<svelte:window onblur={backgroundPause} />
-<svelte:document onvisibilitychange={()=>{if(document.hidden)backgroundPause();}} />
+<svelte:window onblur={releaseLocalInputs} />
+<svelte:document onvisibilitychange={()=>{if(document.hidden)releaseLocalInputs();}} />
 <div class="canvas-game network-host" bind:this={root}>
- <canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={pointerdown}>Canvas가 필요합니다.</canvas>
- {#if started&&!showRoom}<InputController {settings} send={message=>receive(0,message)} onchat={()=>chat?.open()} />{/if}
+ <div class="local-screens" class:split={!isCoop&&localIds.length>1} class:four={!isCoop&&localIds.length>2}>
+ {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop?i!==0:!localIds.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>Canvas가 필요합니다.</canvas>{/if}</div>{/each}
+ </div>
+ <InputController {settings} playerCount={4} sendPlayer={localReceive} onpadjoin={joinPad} onpaddisconnect={padDisconnected} onchat={()=>chat?.open()} />
  <GameChat {room} bind:this={chat} active={started&&!showRoom} onchange={chatChanged} />
- {#if started}<button class="room-toggle" onclick={()=>{inputs[0].dispatch({type:'releaseAll'},performance.now());showRoom=!showRoom;}}>방</button>{/if}
- {#if !started||showRoom}<section class="room-panel" aria-label="LAN 대전 방"><h1><PixelText text="VS · 친구 초대" /></h1>
- {#if creating}<p role="status">서버 연결 중</p>{:else if failure}<p role="alert">{failure}</p><button class="secondary" onclick={createRoom}><PixelText text="다시 연결" /></button>{:else}<LanInvitation {room} /><div class="slots">{#each Array.from({length:count},(_,i)=>i) as i}<span class:ready={i===0||room.peers[i]==='ready'}>P{i+1} · {i===0?'호스트':room.peers[i]==='ready'?'준비 완료':room.room?.slots[i]?.connected?'연결 중':'참가 대기'}</span>{/each}</div>{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text="시작" /></button>{/if}<LanChat {room} onfocus={()=>inputs[0].dispatch({type:'releaseAll'},performance.now())} />{/if}
- {#if room.error}<p role="alert">{room.error}</p>{/if}<div class="room-actions">{#if started}<button class="secondary" onclick={()=>showRoom=false}>게임으로</button>{/if}<button class="secondary" onclick={leave}>방 나가기</button></div></section>{/if}
+ {#if started}<button class="room-toggle" onclick={()=>{releaseLocalInputs();showRoom=!showRoom;}}>방</button>{/if}
+ {#if !started||showRoom}<section class="room-panel" aria-label={isCoop?'CO-OP 방':'VS 방'}>
+  <header><h1><PixelText text={isCoop?'CO-OP':'VS'} /></h1><span>{occupiedIds.length} / 4</span></header>
+  <div class="lobby-columns"><div class="controllers"><div class="slots">
+  {#each [0,1,2,3] as id}<article class="slot" class:ready={occupiedIds.includes(id)} style:--player={['#7ce4f4','#ff9dc9','#ffe66d','#a0f5bc'][id]}>
+   <div class="slot-title"><b>P{id+1}</b><span>{slotOwner(id)}</span></div>
+   <div class="slot-actions">{#if id>0&&localIds.includes(id)}<button class="small" onclick={()=>disconnect(id)}>연결 해제</button>
+   {:else if id>0&&!occupiedIds.includes(id)}<div class="join-options">{#each settings.players as p,profile}{#if profile>0&&localSeats[profile]===null&&profileName(profile)}<button class="small" disabled={creating||pendingProfiles.has(profile)} onclick={()=>claim(profile,id)}>{profileName(profile)}</button>{/if}{/each}<span>패드 START / QR</span></div>
+   {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?'준비 완료':'연결 중'}</span>{/if}</div>
+  </article>{/each}</div>
+  {#if joinError}<p role="alert">{joinError}</p>{/if}
+  {#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text="시작" /></button>{/if}
+  </div><div class="invitation">{#if creating}<p role="status">서버 연결 중</p>{:else if failure}<p class="offline">로컬 플레이</p><button class="small" onclick={createRoom}>QR 초대 연결</button>{:else}<LanInvitation {room} />{/if}</div></div>
+  <LanChat {room} onfocus={releaseLocalInputs} />
+  {#if room.error&&room.connected}<p role="alert">{room.error}</p>{/if}<div class="room-actions">{#if started}<button class="secondary" onclick={()=>showRoom=false}>게임으로</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>방 나가기</button></div>
+ </section>{/if}
 </div>
 <style>
- .room-panel { position:absolute;inset:0;z-index:5;background:#21182ff5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;overflow:auto; }h1 { margin:0;font-size:32px;color:#ffe66d; }.slots { display:flex;gap:12px 24px;flex-wrap:wrap;font-size:18px;color:#bca6c7; }.slots .ready { color:#a0f5bc; }.room-panel :global(.chat) { max-width:660px; }.room-panel .start-button { max-width:320px;width:100%; }.room-actions { display:flex;gap:12px; }button:disabled { opacity:.4; }.room-toggle { position:absolute;right:12px;top:12px;z-index:4;background:#30213fcc;border:1px solid #93729d;padding:8px 16px;font-size:18px;color:#ffe2a4; }
- @media(max-height:650px) { .room-panel { gap:12px;justify-content:flex-start; }h1 { font-size:26px; }.room-panel .start-button { padding:8px; }.room-panel :global(.messages) { max-height:60px; } }
+ .local-screens{position:absolute;inset:0;display:grid;gap:8px}.local-screens.split{grid-template-columns:repeat(2,minmax(0,1fr))}.local-screens.four{grid-template-rows:repeat(2,minmax(0,1fr))}.local-panel{position:relative;min-width:0;min-height:0;overflow:hidden}.local-panel.offstage{position:absolute;left:-10000px;top:0;width:960px;height:540px;visibility:hidden;pointer-events:none}.local-panel :global(canvas){position:absolute;display:block;touch-action:none;outline:none;image-rendering:pixelated}.room-panel{position:absolute;inset:0;z-index:5;background:#21182ff5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;overflow:auto}.room-panel>header{display:flex;align-items:center;justify-content:space-between;width:min(920px,100%);color:#a88dad;font-size:24px}h1{margin:0;font-size:40px;color:#ffe66d}.lobby-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:24px;width:min(920px,100%)}.controllers{display:flex;flex-direction:column;gap:16px}.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.slot{padding:12px;border:2px dashed #594361;background:#191329;height:clamp(110px,18vh,140px);box-sizing:border-box;display:flex;flex-direction:column;min-width:0}.slot-actions{flex:1;min-height:0;overflow:auto}.slot-actions>.small{width:100%}.slot.ready{border-style:solid;border-color:var(--player);background:#30213f}.slot-title{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-height:36px;flex-shrink:0}.slot b{font-size:28px;color:var(--player)}.slot-title>span{font-size:18px;overflow-wrap:anywhere;color:#cfb4d4}.join-options{display:flex;flex-direction:column;gap:8px}.join-options>span,.connection{font-size:15px;color:#a88dad}.small{font-size:16px;border:1px solid #775c80;background:#49334f;padding:7px 10px}.room-panel :global(.chat){max-width:920px}.room-panel :global(.messages){height:100px}.room-panel .start-button{width:100%;font-size:28px}.room-actions{display:flex;gap:12px}button:disabled{opacity:.4}.room-toggle{position:absolute;right:12px;top:12px;z-index:4;background:#30213fcc;border:1px solid #93729d;padding:8px 16px;font-size:18px;color:#ffe2a4}.invitation{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}.offline{color:#a0f5bc;font-size:24px}
+ @media(max-width:650px){.lobby-columns{grid-template-columns:1fr}.room-panel{padding:16px}.slot{padding:10px}.invitation :global(.invitation){flex-direction:row;gap:12px;width:100%}.invitation :global(.qr svg){width:120px}.room-panel :global(.messages){height:90px}.local-screens.split:not(.four){grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}}
+ @media(max-height:650px){.room-panel{gap:12px;padding:16px}h1{font-size:30px}.slot{height:110px;padding:10px}.slot-title{margin-bottom:6px}.room-panel :global(.messages){height:70px}.room-panel .start-button{padding:10px}.lobby-columns{gap:16px}}
 </style>

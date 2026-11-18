@@ -1,0 +1,102 @@
+import { collectBlock } from './block-collection.ts';
+import { seededRandom, mixSeed } from './game-random.ts';
+import { newGame, draw, dimensions, rotate, fits, clearRows, difficulty, FALL_MS, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
+export type CoopPlayer={id:number;game:GameState;waiting:boolean};
+export type CoopState={team:GameState;players:CoopPlayer[]};
+const playerColors=['cyan','pink','yellow','mint'];
+function randomFor(game:GameState){return seededRandom(mixSeed(game.seed,game.nextBaseIndex));}
+function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop');return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
+export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
+ if(!fits(state.team.board,piece))return false;
+ return boardOnly||state.players.every(player=>player.id===id||player.waiting||!player.game.active.cells.some(a=>piece.cells.some(b=>player.game.active.x+a.x===piece.x+b.x&&player.game.active.y+a.y===piece.y+b.y)));
+}
+export function coopGhostY(state:CoopState,id:number){const player=state.players.find(p=>p.id===id);if(!player||player.waiting)return -8;let piece=player.game.active;while(coopFits(state,id,{...piece,y:piece.y+1}))piece={...piece,y:piece.y+1};return piece.y;}
+function clone(state:CoopState):CoopState{return {team:{...state.team},players:state.players.map(player=>({...player,game:{...player.game}}))};}
+function placeSpawn(state:CoopState,player:CoopPlayer){
+ state.team.collection=collectBlock(state.team.collection,player.game.active);
+ const ordinal=state.players.indexOf(player),width=state.team.board[0].length,shape=player.game.active;
+ const ideal=Math.round((ordinal+.5)*width/state.players.length-dimensions(shape.cells).width/2);
+ const positions=Array.from({length:width},(_,x)=>x).sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal));
+ const available=positions.filter(x=>coopFits(state,player.id,{...shape,x,y:0},true));
+ if(!available.length){state.team.status='over';return;}
+ const x=available.find(x=>coopFits(state,player.id,{...shape,x,y:0}));
+ player.waiting=x===undefined;player.game.active={...shape,x:x??ideal,y:x===undefined?-4:0};
+}
+function refresh(state:CoopState){
+ for(const player of state.players){player.game.board=state.team.board;player.game.status=state.team.status;player.game.lines=state.team.lines;}
+ for(const player of state.players)if(player.waiting&&state.team.status==='running')placeSpawn(state,player);
+ return state;
+}
+export function newCoop(playerIds:number[],seed:number,rows=24):CoopState{
+ if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>3)||playerIds.length<2||playerIds.length>4||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–4 distinct players');
+ const team=newGame({mode:'coop',seed,rows});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(playerIds.length*6).fill(''));
+ const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows});game.active.color=playerColors[id];game.next=game.next.map(shape=>({...shape,color:playerColors[id]}));return {id,game,waiting:true};});
+ const state={team,players};players.forEach(player=>placeSpawn(state,player));return refresh(state);
+}
+export function coopProjection(state:CoopState,id:number):GameState{
+ const own=state.players.find(player=>player.id===id)?.game??state.players[0].game;
+ return {...own,...state.team,active:own.active,next:own.next,held:own.held,holdUsed:own.holdUsed,pieces:own.pieces};
+}
+function settle(state:CoopState,player:CoopPlayer){
+ const active=player.game.active;
+ if(active.cells.some(c=>active.y+c.y<0)){state.team.status='over';return refresh(state);}
+ const board=state.team.board.map(row=>[...row]);
+ for(const c of active.cells)board[active.y+c.y][active.x+c.x]=active.color;
+ const cleared=clearRows(board),team=state.team;
+ const combo=cleared.count?team.combo+cleared.count:0,chain=cleared.count?team.chain+1:0,lines=team.lines+cleared.count;
+ const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
+ state.team={...team,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,levelBefore:difficulty(team.lines,'coop').level,levelAfter:difficulty(lines,'coop').level,attackCells:0}:team.lastEvent};
+ player.game=next({...player.game,pieces:player.game.pieces+1,holdUsed:false},lines);
+ player.game.active.color=playerColors[player.id];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id]}));player.waiting=true;
+ // Collapsed settled rows can meet a live piece. Lift the live piece without changing its shape.
+ for(const other of state.players)if(!other.waiting){
+  while(!coopFits(state,other.id,other.game.active)&&other.game.active.y>-4)other.game.active={...other.game.active,y:other.game.active.y-1};
+  if(!coopFits(state,other.id,other.game.active))state.team.status='over';
+ }
+ placeSpawn(state,player);return refresh(state);
+}
+export function coopAct(before:CoopState,id:number,action:Action):CoopState{
+ if(before.team.status!=='running')return before;
+ const original=before.players.find(player=>player.id===id);if(!original||original.waiting)return before;
+ const state=clone(before),player=state.players.find(p=>p.id===id)!,game=player.game,active=game.active;
+ if(action==='hold'){
+  if(game.holdUsed)return before;
+  const held={cells:active.spawnCells??active.cells,color:active.color};
+  player.game=game.held?{...game,active:spawn(game.held,0),fallMs:0,lockMs:0,lockResets:0}:next(game,state.team.lines);
+  player.game.held=held;player.game.holdUsed=true;player.waiting=true;placeSpawn(state,player);return refresh(state);
+ }
+ if(action==='drop'){
+  const y=coopGhostY(state,id);game.active={...active,y};state.team.score+=(y-active.y)*2;
+  // A live controller is an obstacle, not settled ground. A player underneath can still move away.
+  if(!coopFits(state,id,{...game.active,y:y+1},true))return settle(state,player);
+  game.fallMs=0;return refresh(state);
+ }
+ let candidate:Piece|undefined;
+ if(action==='rotate'||action==='rotateBack'){
+  const cells=rotate(active.cells,action==='rotate');
+  candidate=[[0,0],[-1,0],[1,0],[-2,0],[2,0],[-3,0],[3,0],[0,-1],[0,-2]].map(([dx,dy])=>({...active,cells,x:active.x+dx,y:active.y+dy})).find(piece=>coopFits(state,id,piece));
+ }else {const piece={...active,x:active.x+(action==='left'?-1:action==='right'?1:0),y:active.y+(action==='down'?1:0)};if(coopFits(state,id,piece))candidate=piece;}
+ if(!candidate)return before;
+ const grounded=!coopFits(state,id,{...active,y:active.y+1},true);
+ game.active=candidate;if(grounded&&game.lockResets<12){game.lockMs=0;game.lockResets++;}
+ if(action==='down'){game.fallMs=0;state.team.score++;}
+ return refresh(state);
+}
+export function coopAdvance(before:CoopState,elapsed:number):CoopState{
+ if(before.team.status!=='running'||!Number.isFinite(elapsed)||elapsed<=0)return before;
+ let state=clone(before);
+ for(let remaining=Math.min(elapsed,1000);remaining>0&&state.team.status==='running';remaining-=16){
+  const step=Math.min(16,remaining);
+  // Resolve the lowest live pieces first; every mutation is still in this one host simulation.
+  const ids=[...state.players].sort((a,b)=>b.game.active.y-a.game.active.y).map(p=>p.id);
+  for(const id of ids){const player=state.players.find(p=>p.id===id)!;if(player.waiting)continue;
+   const game=player.game;game.fallMs+=step;
+   if(game.fallMs>=FALL_MS){game.fallMs-=FALL_MS;const piece={...game.active,y:game.active.y+1};if(coopFits(state,id,piece))game.active=piece;}
+   if(!coopFits(state,id,{...game.active,y:game.active.y+1},true)){game.lockMs+=step;if(game.lockMs>=LOCK_MS)state=settle(state,player);}else game.lockMs=0;
+   if(state.team.status==='over')break;
+  }
+  refresh(state);
+ }
+ return state;
+}

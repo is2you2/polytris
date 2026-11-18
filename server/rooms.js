@@ -29,7 +29,7 @@ export function createRooms({ maxRooms = 64, pendingRoomMs = 60_000 } = {}) {
    const room = {
     id, mode, playerCount, hostToken: randomBytes(24).toString('base64url'), host: null,
     expiresAt: Date.now() + pendingRoomMs, match: null,
-    slots: Array.from({ length: playerCount - 1 }, (_, i) => ({ playerId: i + 1, generation: 0, peer: null }))
+    slots: Array.from({ length: playerCount - 1 }, (_, i) => ({ playerId: i + 1, generation: 0, peer: null, local: false }))
    };
    rooms.set(id, room);
    return room;
@@ -41,7 +41,7 @@ export function createRooms({ maxRooms = 64, pendingRoomMs = 60_000 } = {}) {
 export function roomSnapshot(room) {
  return {
   roomId: room.id, mode: room.mode, playerCount: room.playerCount, hostConnected: Boolean(room.host), match: room.match,
-  slots: [{ playerId: 0, connected: Boolean(room.host), generation: 0 }, ...room.slots.map(slot => ({ playerId: slot.playerId, connected: Boolean(slot.peer), generation: slot.generation }))]
+  slots: [{ playerId: 0, connected: Boolean(room.host), generation: 0, owner: 'local' }, ...room.slots.map(slot => ({ playerId: slot.playerId, connected: Boolean(slot.peer || slot.local), generation: slot.generation, owner: slot.local ? 'local' : slot.peer ? 'remote' : null }))]
  };
 }
 export function validateSignal(signal, role) {

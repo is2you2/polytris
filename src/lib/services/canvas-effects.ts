@@ -9,8 +9,8 @@ export function effectShake(effects:ClearEffect[],reduced:boolean){
  const strength=Math.min(3,effect.event.count*.7+effect.event.chain*.3)*(1-effect.age/250);
  return {x:Math.sin(effect.age*.11)*strength,y:Math.cos(effect.age*.08)*strength*.6};
 }
-export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effects:ClearEffect[],reduced:boolean,notice?:Rect|null){
- const cell=board.width/10;
+export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effects:ClearEffect[],reduced:boolean,notice?:Rect|null,columns=10){
+ const cell=board.width/columns;
  ctx.save();
  for(const effect of effects){
   const {event,age}=effect;
@@ -20,7 +20,7 @@ export function renderClearEffects(ctx:CanvasRenderingContext2D,board:Rect,effec
    for(const row of event.rows){
     const y=board.y+row.y*cell;
     const remaining=reduced?1:Math.max(0,1-Math.max(0,age-100)/200);
-    for(let x=0;x<10;x++){
+    for(let x=0;x<columns;x++){
      ctx.globalAlpha=Math.max(0,1-age/300);
      ctx.fillStyle=age<100?'#fff4dc':x%2?'#ffa4c5':'#ffe2a4';
      const inset=Math.round((1-remaining)*cell/2);

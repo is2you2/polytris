@@ -21,7 +21,7 @@
  });
 </script>
 {#if active}<div class="game-chat" class:opened style:bottom={opened?`${keyboardInset+12}px`:undefined}>
- {#if opened}<form onsubmit={send} aria-label="게임 채팅 입력"><input bind:this={field} bind:value={text} maxlength="1000" aria-label="게임 채팅 메시지" placeholder="채팅" onkeydown={event=>event.stopPropagation()} /><button type="submit" disabled={!room.connected}><PixelText text="보내기" /></button><button type="button" aria-label="채팅 닫기" onclick={close}>×</button></form>
+ {#if opened}<form onsubmit={send} aria-label="게임 채팅 입력"><input bind:this={field} bind:value={text} maxlength="1000" aria-label="게임 채팅 메시지" placeholder="채팅" onkeydown={event=>event.stopPropagation()} /><button type="submit" disabled={!text.trim()}><PixelText text="보내기" /></button><button type="button" aria-label="채팅 닫기" onclick={close}>×</button></form>
  {:else}<button class="chat-open" onclick={open}><PixelText text="채팅 · Enter" /></button>{/if}
 </div>{/if}
 <style>

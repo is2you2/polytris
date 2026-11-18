@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createComputerMatch } from '../src/lib/services/computer-match.ts';
+import { createComputerMatch, createVersusMatch } from '../src/lib/services/computer-match.ts';
 import { newGame, act, receiveAttack, adjustExperience, advance } from '../src/lib/services/game-rules.ts';
 import { planBot } from '../src/lib/services/bot-planner.ts';
 import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
@@ -47,4 +47,13 @@ test('duel renderer supports both complete boards and the portrait opponent prev
   const layout=renderArena(ctx,w,h,{...other,state:{...state,status},playerId:0,opponent:other,result:status==='over'?'WIN':null});
   for(const target of layout.targets)assert.ok(target.x>=0&&target.y>=0&&target.x+target.width<=w&&target.y+target.height<=h);
  }
+});
+
+
+test('mixed seats keep their player IDs, ignore unused seats and use the actual participant count for pressure',()=>{
+ const players=Array.from({length:4},()=>player(19));const match=createVersusMatch(players,19,[0,2]);
+ players[0].set({...players[0].state,lines:10,lastEvent:{id:1,count:2,combo:2}});match.resolve();
+ assert.equal(players[2].state.incoming.length,1);assert.equal(players[2].state.incoming[0].attackFrom,0);assert.equal(players[1].state.incoming.length,0);assert.equal(players[3].state.incoming.length,0);
+ players[2].receive(5,1,0,0);assert.notEqual(match.pressures[2].remainingMs,null);
+ players[2].end();assert.equal(match.resolve(),'WIN');assert.equal(match.results[0],'WIN');assert.equal(match.results[2],'LOSE');
 });

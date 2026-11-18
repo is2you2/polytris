@@ -118,3 +118,25 @@ test('only the host can release a failed RTC slot and stale releases cannot evic
  h.send({type:'drop-peer',to:1,generation:1});assert.equal((await h.next('error')).code,'STALE_GENERATION');
  assert.equal((await f.request(`/api/rooms/${r.roomId}`)).data.slots[1].connected,true);
 });
+
+test('local controllers and QR peers atomically share slots, with partial room rosters and safe replacement',async t=>{
+ const f=await fixture(t),r=await room(f,4),h=await host(t,f,r);
+ h.send({type:'claim-local',requestId:'keyboard'});const local=await h.next('local-claimed');assert.equal(local.playerId,1);assert.equal(local.generation,1);
+ const p=await participant(t,f,r);assert.equal(p.joined.playerId,2);assert.equal(p.joined.room.slots[1].owner,'local');assert.equal(p.joined.room.slots[2].owner,'remote');
+ p.send({type:'claim-local',requestId:'spoof'});assert.equal((await p.next('error')).code,'HOST_ONLY');
+ h.send({type:'claim-local',requestId:'occupied',playerId:2});const rejected=await h.next('error');assert.equal(rejected.requestId,'occupied');assert.equal(rejected.code,'ROOM_FULL');
+ h.send({type:'start'});const match=(await h.next('match-start')).match;assert.deepEqual(match.playerIds,[0,1,2]);
+ const late=await client(t,f.ws);late.send({type:'join',roomId:r.roomId,role:'participant'});assert.equal((await late.next('error')).code,'ROOM_FULL');
+ h.send({type:'release-local',requestId:'release',playerId:1,generation:1});await h.next('local-released');const replacement=await participant(t,f,r);assert.equal(replacement.joined.playerId,1);assert.equal(replacement.joined.generation,2);
+ h.send({type:'release-local',requestId:'stale',playerId:1,generation:1});assert.equal((await h.next('error')).code,'ROOM_FULL');assert.equal((await f.request(`/api/rooms/${r.roomId}`)).data.slots[1].owner,'remote');
+});
+test('a local-only pair starts a network-capable room without filling four seats',async t=>{
+ const f=await fixture(t),r=await room(f,4),h=await host(t,f,r);
+ h.send({type:'claim-local',requestId:'local'});await h.next('local-claimed');h.send({type:'start'});assert.deepEqual((await h.next('match-start')).match.playerIds,[0,1]);
+});
+
+test('initial participant viewport is validated and delivered before host creates its stream',async t=>{
+ const f=await fixture(t),r=await room(f,2),h=await host(t,f,r),p=await client(t,f.ws);
+ p.send({type:'join',roomId:r.roomId,role:'participant',viewport:{width:390,height:844}});await p.next('joined');const joined=await h.next('peer-joined');assert.deepEqual(joined.viewport,{width:390,height:844});
+ const other=await room(f,2),otherHost=await host(t,f,other),bad=await client(t,f.ws);bad.send({type:'join',roomId:other.roomId,role:'participant',viewport:{width:0,height:Infinity}});assert.equal((await bad.next('error')).code,'INVALID_VIEWPORT');assert.equal((await f.request(`/api/rooms/${other.roomId}`)).data.slots[1].connected,false);
+});
