@@ -80,7 +80,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(!arenaRasterCache.draw(ctx,'backdrop',width,height,c=>partyBackdrop(c,width,height)))partyBackdrop(ctx,width,height);
  const sender=s.active.attackFrom===undefined?'상대':view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
  text(ctx,s.active.garbage?(l.sidebar.width<64?`${sender}!`:`${sender} 공격`):view.heading?(l.sidebar.width<104?view.heading.split(' · ')[0]:view.heading):(view.mode==='single'?(l.sidebar.width<40?'1P':l.sidebar.width<76?'SOLO':'싱글플레이'):view.mode==='coop'?'CO-OP':'VS'),l.heading.x,l.heading.y,14,s.active.garbage?'#ff92a6':'#c5a9c9','left',600);
- if(view.mode!=='single'&&!view.localVersus)return renderWaiting(ctx,l,view);
+ if(view.mode!=='single'&&!view.localVersus&&!view.spectator)return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
  const [score,level,combo]=l.stats, tight=score.height<32,thin=score.width<58,inline=score.height<26;
  const diff=gameDifficulty(s),labelY=tight?0:l.dense?2:8,valueY=inline?0:tight?12:l.dense?16:26,valueSize=tight?16:l.dense?20:28,valueX=inline&&!thin?22:4;
@@ -167,6 +167,11 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}
  const runningLayout=s.status==='running'?l:arenaLayout(width,height,'running',undefined,view.duelPanel,Boolean(view.miniOpponent),s.board.length,view.miniOpponent?.board.length,s.board[0].length);
  if(!view.spectator)for(const t of runningLayout.targets)button(ctx,t);
+ if(view.spectator){
+  l.targets=[];
+  if(s.status==='over')text(ctx,view.result??'OUT',b.x+b.width/2,b.y+b.height*.4,24,'#ffe66d','center',900);
+  return l;
+ }
  if(s.status!=='running'){
   ctx.fillStyle='#1c1329ce';ctx.fillRect(0,0,width,height);
   if(s.status==='over'&&!view.reducedMotion)partyBurst(ctx,{x:width*.15,y:height*.04,width:width*.7,height:height*.9},s.pieces+2026,view.endAge??0,4,true);

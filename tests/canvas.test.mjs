@@ -112,3 +112,12 @@ test('automatic capture is capped at 30fps while only remote rendering is thrott
  }finally{host?.dispose();globalThis.document=original;}
  assert.equal(stops.length,1);
 });
+
+test('spectator game over keeps the board visible without result panels or menu hit regions',async()=>{
+ const {renderArena}=await import('../src/lib/services/canvas-renderer.ts');
+ const fills=[];const ctx=new Proxy({fillStyle:'',measureText:()=>({width:16}),fillRect(){fills.push(this.fillStyle);}},{get(target,key){return target[key]??(()=>({addColorStop(){}}));}});
+ const state={...newGame({mode:'versus',seed:42}),status:'over'};
+ const view={state,bestScore:0,ghost:true,mode:'versus',playerId:0,playerCount:4,menuIndex:0,localVersus:true,spectator:true,result:'LOSE',reducedMotion:true};
+ const layout=renderArena(ctx,640,360,view);assert.deepEqual(layout.targets,[]);assert.ok(!fills.includes('#34233f'));
+ fills.length=0;const normal=renderArena(ctx,640,360,{...view,spectator:false});assert.ok(normal.targets.length>0);assert.ok(fills.includes('#34233f'));
+});
