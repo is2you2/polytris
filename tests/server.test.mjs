@@ -203,3 +203,36 @@ test('participant pixel ratio is validated and relayed with both initial and res
  p.send({type:'remote-control',control:{type:'viewport',width:844,height:390,pixelRatio:99}});assert.equal((await p.next('error')).code,'INVALID_CONTROL');
  p.send({type:'remote-control',control:{type:'viewport',width:844,height:390,pixelRatio:3}});assert.deepEqual((await h.next('remote-control')).control,{type:'viewport',width:844,height:390,pixelRatio:3});
 });
+
+test('versus computer slots reserve controllers, share the match seed, and reject stale ownership',async t=>{
+ const f=await fixture(t),r=(await f.request('/api/rooms',post({mode:'versus',playerCount:4}))).data;
+ const h=await host(t,f,r);
+ const configure=async(playerId,level,generation)=>{const requestId=`cpu-${playerId}-${level}-${generation}`;h.send({type:'configure-computer',requestId,playerId,level,generation});return h.next(m=>m.requestId===requestId);};
+ const first=await configure(1,'easy');assert.equal(first.type,'computer-configured');
+ assert.equal((await configure(1,'hard',first.generation+1)).code,'STALE_GENERATION');
+ assert.equal((await configure(1,'hard',first.generation)).type,'computer-configured');
+ const p=await participant(t,f,r);assert.equal(p.joined.playerId,2);
+ assert.equal(p.joined.room.slots[1].owner,'computer');assert.equal(p.joined.room.slots[1].botLevel,'hard');
+ assert.equal((await configure(2,'easy')).code,'ROOM_FULL');
+ const third=await configure(3,'normal');assert.equal(third.type,'computer-configured');
+ p.send({type:'configure-computer',requestId:'unauthorized',playerId:1,level:null,generation:first.generation});
+ assert.equal((await p.next(m=>m.requestId==='unauthorized')).code,'HOST_ONLY');
+ h.send({type:'start'});const started=await h.next('match-start'),joined=await p.next('match-start');
+ assert.deepEqual(started.match.playerIds,[0,1,2,3]);assert.equal(joined.match.seed,started.match.seed);
+ assert.equal((await configure(1,null,first.generation)).code,'INVALID_REQUEST');
+});
+
+test('computer removal frees a slot and replacement generations protect the new controller',async t=>{
+ const f=await fixture(t),r=(await f.request('/api/rooms',post({mode:'versus',playerCount:2}))).data,h=await host(t,f,r);
+ h.send({type:'configure-computer',requestId:'add',playerId:1,level:'normal'});const added=await h.next('computer-configured');
+ h.send({type:'configure-computer',requestId:'remove',playerId:1,level:null,generation:added.generation});await h.next('computer-configured');
+ const p=await participant(t,f,r);assert.equal(p.joined.playerId,1);assert.ok(p.joined.generation>added.generation);
+ h.send({type:'configure-computer',requestId:'stale',playerId:1,level:'hard',generation:added.generation});assert.equal((await h.next(m=>m.requestId==='stale')).code,'ROOM_FULL');
+});
+
+test('cooperative rooms keep human controllers and reject computer assignment',async t=>{
+ const f=await fixture(t),r=await room(f),h=await host(t,f,r);
+ h.send({type:'configure-computer',requestId:'coop-cpu',playerId:1,level:'normal'});
+ assert.equal((await h.next(m=>m.requestId==='coop-cpu')).code,'INVALID_REQUEST');
+ const p=await participant(t,f,r);assert.equal(p.joined.playerId,1);
+});

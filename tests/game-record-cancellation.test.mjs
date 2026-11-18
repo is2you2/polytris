@@ -22,3 +22,11 @@ test('discarding an abandoned run permits a fresh round to save its own record',
 test('disconnecting after a confirmed selection preserves the saved record',t=>{
  const records=storage(t),game=played();game.confirmSelection();assert.equal(records().length,1);game.discardRecord();game.confirmSelection();assert.equal(records().length,1);
 });
+
+test('computer runs marked before play never open a trophy picker or save a leaderboard entry',t=>{
+ const records=storage(t),game=createGame({mode:'versus',seed:42,rows:24});
+ for(let round=0;round<2;round++){
+  if(round)game.restart();game.discardRecord();game.act('drop');game.end();
+  assert.equal(game.selectionPending,false);game.confirmSelection();assert.equal(records().length,0);
+ }
+});

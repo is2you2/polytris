@@ -1,5 +1,5 @@
 export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[]};
-export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|null}[];joinUrls:string[]};
+export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|'computer'|null;botLevel?:import('./bot-planner.ts').BotLevel}[];joinUrls:string[]};
 export type Network={port:number;clientPort:number;addresses:{interface:string;address:string;family:string;origin:string;clientOrigin:string;wsUrl:string}[];local:{origin:string;clientOrigin:string;wsUrl:string}};
 export type RemoteControl={type:'viewer-ready'}|{type:'viewport';width:number;height:number;pixelRatio?:number}|{type:'pointer';x:number;y:number};
 export type RoomEvent={type:string;rtcConfiguration?:RTCConfiguration;room?:Room;playerId?:number;generation?:number;from?:number;signal?:RTCSessionDescriptionInit|{type:'ice';candidate:RTCIceCandidateInit|null};match?:RoomMatch;reason?:string;control?:RemoteControl;viewport?:{width:number;height:number;pixelRatio?:number}};
@@ -13,7 +13,7 @@ export function createLanRoom(){
  let socket:WebSocket|undefined,epoch=0,serial=0;
  const requests=new Map<string,{resolve:(value:{playerId:number;generation:number})=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
  function cancelRequests(){for(const request of requests.values()){clearTimeout(request.timer);request.reject(new Error('서버 연결이 종료되었습니다'));}requests.clear();}
- function request(type:string,values:Record<string,number>={}){return new Promise<{playerId:number;generation:number}>((resolve,reject)=>{
+ function request(type:string,values:Record<string,unknown>={}){return new Promise<{playerId:number;generation:number}>((resolve,reject)=>{
   const requestId=String(++serial),timer=setTimeout(()=>{requests.delete(requestId);reject(new Error('입력기 연결 시간이 초과되었습니다'));},5000);
   requests.set(requestId,{resolve,reject,timer});if(!send({type,requestId,...values})){clearTimeout(timer);requests.delete(requestId);reject(new Error('서버에 연결되지 않았습니다'));}
  });}
@@ -59,6 +59,7 @@ export function createLanRoom(){
   async join(id:string,viewport?:{width:number;height:number;pixelRatio?:number}){if(socket||room)leave();error='';await connect(id,'participant',undefined,viewport);},
   claimLocal(playerId?:number){return request('claim-local',playerId===undefined?{}:{playerId});},
   releaseLocal(playerId:number,generation:number){return request('release-local',{playerId,generation});},
+  configureComputer(playerId:number,level:import('./bot-planner.ts').BotLevel|null,generation?:number){return request('configure-computer',{playerId,level,generation});},
   start(){send({type:'start'});},
   sendChat(text:string){if(text.trim()){if(connected)send({type:'chat',text:text.trim()});else chat=[...chat.slice(-49),{from:0,text:text.trim(),timestamp:new Date().toISOString()}];}},
   fail(message:string){error=message;}

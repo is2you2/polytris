@@ -15,7 +15,7 @@ import { dropFootprint, type RotationMotion, type DropMotion } from './piece-mot
 export type CanvasView = {
  coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
- opponents?:{playerId:number;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
+ opponents?:{playerId:number;name?:string;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
  spectator?:boolean;duelPanel?:boolean;heading?:string;localVersus?:boolean;result?:'WIN'|'LOSE'|'DRAW'|null;opponent?:CanvasView;miniOpponent?:GameState;
  pressure?:AttackPressure;attack?:AttackEffect|null;playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
@@ -161,7 +161,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   others.forEach((p,i)=>{const y=8+i*(h+4);label(ctx,`P${p.playerId+1}`,x,y);label(ctx,'NEXT',x,y+20);preview(ctx,p.state.next[0],{x,y:y+38,width:w,height:Math.max(8,h*.42)});label(ctx,'HOLD',x,y+h-26);if(p.state.held)preview(ctx,p.state.held,{x:x+Math.min(44,w/2),y:y+h-32,width:Math.max(8,w-44),height:30});});
  }
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
- opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],`P${other.playerId+1}`,true));
+ opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true));
  if(view.chat?.length)renderChatOverlay(ctx,b,view.chat);
  if(view.eliminated){text(ctx,'OUT',b.x+b.width/2,b.y+b.height*.4,28,'#ffa9c9','center',900);l.targets=[];return l;}
  if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}

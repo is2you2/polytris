@@ -102,13 +102,27 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
   }
   requireValue(peer.room, 'NOT_JOINED', 'Join a room first.');
   const room = peer.room;
+  if (message.type === 'configure-computer') {
+   requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can assign computers.', 403);
+   requireValue(room.mode === 'versus' && !room.match, 'INVALID_REQUEST', 'Computers can be configured before a versus match.');
+   requireValue(typeof message.requestId === 'string' && message.requestId.length <= 64, 'INVALID_REQUEST', 'A request id is required.');
+   requireValue(message.level === null || ['easy','normal','hard'].includes(message.level), 'INVALID_REQUEST', 'Invalid computer difficulty.');
+   const slot=room.slots.find(s=>s.playerId===message.playerId);
+   requireValue(slot && !slot.peer && (!slot.local || slot.computer), 'ROOM_FULL', 'The controller is occupied.',409);
+   if(slot.computer)requireValue(slot.generation===message.generation,'STALE_GENERATION','The controller has been replaced.',409);
+   else requireValue(message.level!==null,'ROOM_FULL','No computer is connected.',409);
+   if(!slot.computer)slot.generation++;
+   slot.computer=message.level;slot.local=message.level!==null;
+   send(peer,{type:'computer-configured',requestId:message.requestId,playerId:slot.playerId,generation:slot.generation});
+   broadcast(room,{type:'room-state',room:publicRoom(room)});return;
+  }
   if (message.type === 'claim-local' || message.type === 'release-local') {
    requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can assign local controllers.', 403);
    requireValue(typeof message.requestId === 'string' && message.requestId.length <= 64, 'INVALID_REQUEST', 'A request id is required.');
    const claiming = message.type === 'claim-local';
    const slot = claiming
     ? room.slots.find(s => !s.peer && !s.local && (message.playerId === undefined || s.playerId === message.playerId) && (!room.match || room.match.playerIds.includes(s.playerId)))
-    : room.slots.find(s => s.playerId === message.playerId && s.local);
+    : room.slots.find(s => s.playerId === message.playerId && s.local && !s.computer);
    requireValue(slot, 'ROOM_FULL', 'No controller slot is available.', 409);
    if (!claiming) requireValue(slot.generation === message.generation, 'STALE_GENERATION', 'The controller has been replaced.', 409);
    slot.local = claiming;
