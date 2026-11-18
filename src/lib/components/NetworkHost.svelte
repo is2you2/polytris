@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr, type Locale } from '#lib/services/i18n.js';
  import { onMount, tick, untrack } from 'svelte';
  import { SvelteSet } from 'svelte/reactivity';
  import type { App } from '#lib/services/app.svelte.js';
@@ -40,12 +41,13 @@
  let tutorialDone=$state<boolean|null>(null);
  function completeTutorial(){tutorials.complete(mode);tutorialDone=true;}
  let started=$state(false),creating=$state(true),showRoom=$state(false),failure=$state(''),joinError=$state('');
- let status=$state<string[]>(games.map((_,i)=>`P${i+1} 참가 대기`));
+ let status=$state<string[]>(games.map((_,i)=>tr("P{0} 참가 대기",[i+1])));
  let resize=()=>{},disposed=false,claims=Promise.resolve();const pendingProfiles=new SvelteSet<number>(),keyboardProfiles=new Set([0]),knownPads=new Set<number>(),localGenerations=new Map<number,number>();
- const levels:{id:BotLevel;name:string}[]=[{id:'easy',name:'쉬움'},{id:'normal',name:'보통'},{id:'hard',name:'어려움'}];
+ const levels:{id:BotLevel;name:string}[]=[{id:'easy',name:tr("쉬움")},{id:'normal',name:tr("보통")},{id:'hard',name:tr("어려움")}];
  let bots=$state<Record<number,BotLevel>>({});
  const botGenerations=new Map<number,number>(),pendingBots=new SvelteSet<number>();
  let botControllers:ReturnType<typeof createBotController>[]=[];
+ const remoteLocales:Record<number,Locale>={};
  const localIds=$derived(localSeats.filter((seat):seat is number=>seat!==null));
  const occupiedIds=$derived(room.connected&&room.room?room.room.slots.filter(s=>s.connected).map(s=>s.playerId):[...localIds,...Object.keys(bots).map(Number)]);
  const ready=$derived(tutorialDone===true&&!creating&&pendingBots.size===0&&occupiedIds.length>=2&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||s.owner==='computer'||room.peers[s.playerId]==='ready')));
@@ -79,7 +81,7 @@
   if(started)return;creating=true;failure='';
   try{await room.host(mode,count);if(disposed)return;for(const seat of localSeats)if(seat!==null&&seat!==0){const result=await room.claimLocal(seat);localGenerations.set(seat,result.generation);}
    for(const [id,level] of Object.entries(bots)){const result=await room.configureComputer(Number(id),level);botGenerations.set(Number(id),result.generation);}}
-  catch(error){failure=error instanceof Error?error.message:'서버에 연결할 수 없습니다';room.leave();}
+  catch(error){failure=error instanceof Error?error.message:tr("서버에 연결할 수 없습니다");room.leave();}
   finally{creating=false;}
  }
  function claim(profile:number,preferred?:number,keyboard=true){
@@ -90,7 +92,7 @@
    const owned=room.connected?await room.claimLocal(preferred):null;
    const seat=owned?.playerId??(preferred??[1,2,3].find(id=>!localSeats.includes(id)&&!bots[id]&&!pendingBots.has(id)&&(!started||activeIds.includes(id))));
    if(!keyboard&&!knownPads.has(settings.players[profile].gamepad!)){if(owned)await room.releaseLocal(owned.playerId,owned.generation);return;}
-   if(seat===undefined||localSeats.includes(seat)||Boolean(bots[seat]))throw new Error('빈 컨트롤러가 없습니다');
+   if(seat===undefined||localSeats.includes(seat)||Boolean(bots[seat]))throw new Error(tr("빈 컨트롤러가 없습니다"));
    if(owned)localGenerations.set(seat,owned.generation);
    localSeats=localSeats.map((value,i)=>i===profile?seat:value);await tick();resize();
   }).catch(error=>joinError=error.message).finally(()=>pendingProfiles.delete(profile));
@@ -100,9 +102,9 @@
   pendingBots.add(id);joinError='';
   try{
    if(room.connected){const result=await room.configureComputer(id,level,botGenerations.get(id)??room.room?.slots[id]?.generation);botGenerations.set(id,result.generation);}
-   else if(localSeats.includes(id))throw new Error('이미 연결된 컨트롤러입니다');
+   else if(localSeats.includes(id))throw new Error(tr("이미 연결된 컨트롤러입니다"));
    const next={...bots};if(level)next[id]=level;else delete next[id];bots=next;
-  }catch(error){joinError=error instanceof Error?error.message:'컴퓨터를 연결하지 못했습니다';}
+  }catch(error){joinError=error instanceof Error?error.message:tr("컴퓨터를 연결하지 못했습니다");}
   finally{pendingBots.delete(id);}
  }
  async function disconnect(seat:number){
@@ -110,7 +112,7 @@
   receivers[seat]({type:'releaseAll'});
   try{const slot=room.room?.slots[seat];if(room.connected&&slot)await room.releaseLocal(seat,localGenerations.get(seat)??slot.generation);
    keyboardProfiles.delete(profile);localGenerations.delete(seat);localSeats=localSeats.map(value=>value===seat?null:value);discardDisconnectedRecord(seat);await tick();resize();
-  }catch(error){joinError=error instanceof Error?error.message:'연결을 해제하지 못했습니다';}
+  }catch(error){joinError=error instanceof Error?error.message:tr("연결을 해제하지 못했습니다");}
  }
  function joinPad(index:number){
   knownPads.add(index);
@@ -175,7 +177,7 @@
   for(let i=1;i<count;i++)resizeRemote(i,root.clientWidth,root.clientHeight);
   remote=createRemoteHost(room,player=>{
    const video=host!.capture(player,STREAM_FPS),sound=sounds[isCoop?0:player].capture();return new MediaStream([...video.getVideoTracks(),...(sound?.getAudioTracks()??[])]);
-  },receive,pointer,resizeRemote);
+  },receive,pointer,resizeRemote,(player,locale)=>{if(locale)remoteLocales[player]=locale;else delete remoteLocales[player];});
   const unsubscribe=room.onEvent(event=>{if(event.type==='peer-left'&&event.playerId!==undefined)discardDisconnectedRecord(event.playerId);if(event.type==='room-state')discardAbsentRecords();if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
   void createRoom();
   let frame=0,last=performance.now(),clock=0,endAge=0;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -184,7 +186,7 @@
    if(started){clock+=elapsed;if(isCoop)coop.tick(elapsed);else if(!paused&&!match.results){activeIds.forEach(i=>games[i].tick(elapsed));botControllers.forEach(bot=>bot.tick(elapsed));match.tick(elapsed);if(match.results)activeIds.forEach(i=>sounds[i].play({kind:match.results![i]==='WIN'?'win':match.results![i]==='LOSE'?'lose':'draw'}));}}
    discardAbsentRecords();
    const coopPlayers=isCoop?coop.players:undefined,coopDrops=isCoop?coop.drops:undefined;
-   const coopCounts=coopPlayers?.map(p=>`P${p.playerId+1} ${p.state.pieces}개 배치`).join(' · ');
+   const coopCounts=coopPlayers?.map(p=>tr("P{0} {1}개 배치",[p.playerId+1,p.state.pieces])).join(' · ');
    const pressures=isCoop?undefined:match.pressures;
    const chatMessages=room.chats.slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)}));
    const finished=isCoop?coopPlayers![0].state.status==='over':Boolean(match.results);endAge=finished?endAge+elapsed:0;
@@ -193,43 +195,43 @@
    host?.render(i=>{
     const game=games[i],state=coopPlayers?.find(p=>p.playerId===i)?.state??visibleState(i),selection=isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending),eliminated=!isCoop&&!match.results&&!paused&&game.state.status==='over',input=inputs[isCoop?0:i];
     const view:CanvasView={state,coopPlayers,opponents:isCoop?[]:activeIds.flatMap(id=>id===i?[]:[{playerId:id,name:bots[id]?`CPU ${id+1}`:undefined,state:games[id].state,result:match.results?.[id]??null}]),chat:chatMessages,bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:isCoop?coop.selectedBlockIndex:game.selectedBlockIndex,result:isCoop?null:match.results?.[i]??null,effects:isCoop?coop.effects:game.effects,attack:isCoop?null:game.attack,pressure:pressures?.[i],rotation:isCoop?null:game.rotation,drops:isCoop?coopDrops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
-    const text=isCoop?`CO-OP · ${coopPlayers!.length}인 · ${state.board.length}행 · ${state.board[0].length}열 · ${coopCounts} · ${state.status}`:`P${i+1} · ${state.board.length}행 · ${state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`;
-    texts[i]=text+(i===0?Object.entries(bots).map(([id,level])=>` · CPU ${Number(id)+1} ${level} ${games[Number(id)].state.pieces}개 배치`).join(''):'');host!.surfaces[i].canvas.setAttribute('aria-label',texts[i]);return view;
-   },[...new Set([0,...(isCoop?[]:localIds),...remoteIds])],remoteIds,now);
+    const text=isCoop?tr("CO-OP · {0}인 · {1}행 · {2}열 · {3} · {4}",[coopPlayers!.length,state.board.length,state.board[0].length,coopCounts,state.status]):tr("P{0} · {1}행 · {2}개 배치 · {3}",[i+1,state.board.length,state.pieces,selection?tr("최악의 블록 선택"):match.results?.[i]??(paused?tr("일시정지"):eliminated?tr("탈락"):tr("플레이 중"))]);
+    texts[i]=text+(i===0?Object.entries(bots).map(([id,level])=>tr(" · CPU {0} {1} {2}개 배치",[Number(id)+1,level,games[Number(id)].state.pieces])).join(''):'');host!.surfaces[i].canvas.setAttribute('aria-label',texts[i]);return view;
+   },[...new Set([0,...(isCoop?[]:localIds),...remoteIds])],remoteIds,now,remoteLocales);
    if(texts.some((text,i)=>text!==status[i]))status=texts;frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
   return ()=>{disposed=true;window.removeEventListener('keydown',lobbyKey,true);cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
  });
- function profileName(profile:number){const p=settings.players[profile];return [p.keyboard===null?'':`키보드 ${p.keyboard+1}`,p.gamepad===null?'':`패드 ${p.gamepad+1}`].filter(Boolean).join(' + ');}
- function slotOwner(id:number){if(bots[id])return '컴퓨터';if(id===0)return profileName(0)||'호스트';const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?'리모트 컨트롤러':'참가 대기';}
+ function profileName(profile:number){const p=settings.players[profile];return [p.keyboard===null?'':tr("키보드 {0}",[p.keyboard+1]),p.gamepad===null?'':tr("패드 {0}",[p.gamepad+1])].filter(Boolean).join(' + ');}
+ function slotOwner(id:number){if(bots[id])return tr("컴퓨터");if(id===0)return profileName(0)||tr("호스트");const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?tr("리모트 컨트롤러"):tr("참가 대기");}
 </script>
 <svelte:window onblur={releaseLocalInputs} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseLocalInputs();}} />
 <div class="canvas-game network-host" bind:this={root}>
  {#if tutorialDone===false}<TutorialDialog {mode} {settings} oncomplete={completeTutorial} />{/if}
  <div class="local-screens" class:split={!isCoop&&localIds.length>1} class:four={!isCoop&&localIds.length>2}>
- {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop?i!==0:!localIds.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>Canvas가 필요합니다.</canvas>{/if}</div>{/each}
+ {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop?i!==0:!localIds.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>{tr("Canvas가 필요합니다.")}</canvas>{/if}</div>{/each}
  </div>
  <InputController {settings} playerCount={4} sendPlayer={localReceive} onpadjoin={joinPad} onpaddisconnect={padDisconnected} onchat={()=>chat?.open()} />
  <GameChat {room} bind:this={chat} active={started&&!showRoom} onchange={chatChanged} />
- {#if started}<button class="room-toggle" onclick={()=>{releaseLocalInputs();showRoom=!showRoom;}}>방</button>{/if}
- {#if !started||showRoom}<section class="room-panel" aria-label={isCoop?'CO-OP 방':'VS 방'}>
+ {#if started}<button class="room-toggle" onclick={()=>{releaseLocalInputs();showRoom=!showRoom;}}>{tr("방")}</button>{/if}
+ {#if !started||showRoom}<section class="room-panel" aria-label={isCoop?tr("CO-OP 방"):tr("VS 방")}>
   <header><h1><PixelText text={isCoop?'CO-OP':'VS'} /></h1><span>{occupiedIds.length} / 4</span></header>
   <div class="lobby-columns"><div class="controllers"><div class="slots">
   {#each [0,1,2,3] as id}<article class="slot" class:ready={occupiedIds.includes(id)} style:--player={['#7ce4f4','#ff9dc9','#ffe66d','#a0f5bc'][id]}>
    <div class="slot-title"><b>P{id+1}</b><span>{slotOwner(id)}</span></div>
    <div class="slot-actions">{#if bots[id]}
-    <select class="small" aria-label={`P${id+1} 컴퓨터 난이도`} value={bots[id]} disabled={started||pendingBots.has(id)||creating} onchange={event=>configureComputer(id,event.currentTarget.value as BotLevel)}>{#each levels as level}<option value={level.id}>{level.name}</option>{/each}</select>
-    <button class="small" disabled={started||pendingBots.has(id)||creating} onclick={()=>configureComputer(id,null)}>연결 해제</button>
-   {:else if id>0&&localIds.includes(id)}<button class="small" onclick={()=>disconnect(id)}>연결 해제</button>
-   {:else if id>0&&!occupiedIds.includes(id)}<div class="join-options">{#each settings.players as p,profile}{#if profile>0&&localSeats[profile]===null&&profileName(profile)}<button class="small" disabled={creating||pendingProfiles.has(profile)} onclick={()=>claim(profile,id)}>{profileName(profile)}</button>{/if}{/each}{#if !isCoop&&!started}<button class="small" disabled={creating||pendingBots.has(id)} onclick={()=>configureComputer(id,'normal')}>컴퓨터</button>{/if}<span>패드 START / QR</span></div>
-   {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?'준비 완료':'연결 중'}</span>{/if}</div>
+    <select class="small" aria-label={tr("P{0} 컴퓨터 난이도",[id+1])} value={bots[id]} disabled={started||pendingBots.has(id)||creating} onchange={event=>configureComputer(id,event.currentTarget.value as BotLevel)}>{#each levels as level}<option value={level.id}>{level.name}</option>{/each}</select>
+    <button class="small" disabled={started||pendingBots.has(id)||creating} onclick={()=>configureComputer(id,null)}>{tr("연결 해제")}</button>
+   {:else if id>0&&localIds.includes(id)}<button class="small" onclick={()=>disconnect(id)}>{tr("연결 해제")}</button>
+   {:else if id>0&&!occupiedIds.includes(id)}<div class="join-options">{#each settings.players as p,profile}{#if profile>0&&localSeats[profile]===null&&profileName(profile)}<button class="small" disabled={creating||pendingProfiles.has(profile)} onclick={()=>claim(profile,id)}>{profileName(profile)}</button>{/if}{/each}{#if !isCoop&&!started}<button class="small" disabled={creating||pendingBots.has(id)} onclick={()=>configureComputer(id,'normal')}>{tr("컴퓨터")}</button>{/if}<span>{tr("패드 START / QR")}</span></div>
+   {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?tr("준비 완료"):tr("연결 중")}</span>{/if}</div>
   </article>{/each}</div>
-  {#if joinError}<p role="alert">{joinError}</p>{/if}
-  </div><div class="social-column"><div class="invitation">{#if creating}<p role="status">서버 연결 중</p>{:else if failure}<p class="offline">로컬 플레이</p><button class="small" onclick={createRoom}>QR 초대 연결</button>{:else}<LanInvitation {room} />{/if}</div>
+  {#if joinError}<p role="alert">{tr(joinError)}</p>{/if}
+  </div><div class="social-column"><div class="invitation">{#if creating}<p role="status">{tr("서버 연결 중")}</p>{:else if failure}<p class="offline">{tr("로컬 플레이")}</p><button class="small" onclick={createRoom}>{tr("QR 초대 연결")}</button>{:else}<LanInvitation {room} />{/if}</div>
   <LanChat {room} onfocus={releaseLocalInputs} /></div></div>
-  {#if room.error&&room.connected}<p role="alert">{room.error}</p>{/if}<div class="room-actions">{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text="시작" /></button>{:else}<button class="secondary" onclick={()=>showRoom=false}>게임으로</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>방 나가기</button></div>
+  {#if room.error&&room.connected}<p role="alert">{tr(room.error)}</p>{/if}<div class="room-actions">{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text={tr("시작")} /></button>{:else}<button class="secondary" onclick={()=>showRoom=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>{tr("방 나가기")}</button></div>
  </section>{/if}
 </div>
 <style>

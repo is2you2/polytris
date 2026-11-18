@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import QRCode from 'qrcode-svg';
  import PixelText from './PixelText.svelte';
  import type { LanRoom } from '#lib/services/lan-room.svelte.js';
@@ -17,11 +18,11 @@
 
 </script>
 <div class="invitation">
- {#if address}<button class="qr" aria-label="초대 QR 코드와 주소 복사" onclick={copy}>{@html svg}</button>
+ {#if address}<button class="qr" aria-label={tr("초대 QR 코드와 주소 복사")} onclick={copy}>{@html svg}</button>
  <div class="addresses">
- {#if urls.length>1}<select aria-label="초대 네트워크 주소" bind:value={selected} onchange={()=>copied=false}>{#each urls as url}<option value={url}>{new URL(url).host}</option>{/each}</select>{/if}
+ {#if urls.length>1}<select aria-label={tr("초대 네트워크 주소")} bind:value={selected} onchange={()=>copied=false}>{#each urls as url}<option value={url}>{new URL(url).host}</option>{/each}</select>{/if}
  <button class="address" onclick={copy}>{address}</button>
- <span class="copy-status" role="status"><PixelText text={copied?'복사됨':urls.length?'QR / 주소 누르면 복사':'이 기기에서만 접속 가능'} /></span>
+ <span class="copy-status" role="status"><PixelText text={copied?tr("복사됨"):urls.length?tr("QR / 주소 누르면 복사"):tr("이 기기에서만 접속 가능")} /></span>
  {#if room.network}<div class="interfaces">{#each room.network.addresses as nic}<span>{nic.interface} · {nic.address}</span>{/each}</div>{/if}
  </div>{/if}
 </div>

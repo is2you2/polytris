@@ -1,3 +1,4 @@
+import { getLanguage,withLanguage,type Locale } from './i18n.ts';
 import { createFrameRateLimit } from './frame-rate.ts';
 import { canvasResolution, CAPTURE_FPS, LANDSCAPE_RESOLUTION } from './canvas-resolution.ts';
 import { renderArena, type CanvasView } from './canvas-renderer.ts';
@@ -31,7 +32,7 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
  return {
   surfaces,
   resize,
-  render(view:(playerId:number)=>CanvasView,players?:readonly number[],remotePlayers:readonly number[]=[],now=performance.now()){
+  render(view:(playerId:number)=>CanvasView,players?:readonly number[],remotePlayers:readonly number[]=[],now=performance.now(),locales?:Readonly<Record<number,Locale>>){
    if(disposed)return;
    for(const s of surfaces){
     if(players&&!players.includes(s.playerId))continue;
@@ -44,7 +45,7 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
     const ctx=s.canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is unavailable');
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#100d1c';ctx.fillRect(0,0,s.width,s.height);ctx.imageSmoothingEnabled=false;
     ctx.setTransform(s.scale,0,0,s.scale,s.offsetX,s.offsetY);
-    s.layout=renderArena(ctx,s.renderWidth,s.renderHeight,view(s.playerId));
+    s.layout=withLanguage(locales?.[s.playerId]??getLanguage(),()=>renderArena(ctx,s.renderWidth,s.renderHeight,view(s.playerId)));
    }
   },
   capture(playerId:number,fps=CAPTURE_FPS){

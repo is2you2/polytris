@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount, tick } from 'svelte';
  import PixelText from './PixelText.svelte';
  import type { LanRoom } from '#lib/services/lan-room.svelte.js';
@@ -21,8 +22,8 @@
  });
 </script>
 {#if active}<div class="game-chat" class:opened style:bottom={opened?`${keyboardInset+12}px`:undefined}>
- {#if opened}<form onsubmit={send} aria-label="게임 채팅 입력"><input bind:this={field} bind:value={text} maxlength="1000" aria-label="게임 채팅 메시지" placeholder="채팅" onkeydown={event=>event.stopPropagation()} /><button type="submit" disabled={!text.trim()}><PixelText text="보내기" /></button><button type="button" aria-label="채팅 닫기" onclick={close}>×</button></form>
- {:else}<button class="chat-open" onclick={open}><PixelText text="채팅 · Enter" /></button>{/if}
+ {#if opened}<form onsubmit={send} aria-label={tr("게임 채팅 입력")}><input bind:this={field} bind:value={text} maxlength="1000" aria-label={tr("게임 채팅 메시지")} placeholder={tr("채팅")} onkeydown={event=>event.stopPropagation()} /><button type="submit" disabled={!text.trim()}><PixelText text={tr("보내기")} /></button><button type="button" aria-label={tr("채팅 닫기")} onclick={close}>×</button></form>
+ {:else}<button class="chat-open" onclick={open}><PixelText text={tr("채팅 · Enter")} /></button>{/if}
 </div>{/if}
 <style>
  .game-chat { position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;max-width:calc(100% - 24px);pointer-events:none; }button,form { pointer-events:auto; }button { border:1px solid #93729d88;color:#ffe2a4;background:#30213fcc;padding:8px 14px;font-size:16px; }.chat-open { opacity:.65; }form { display:flex;gap:6px;width:min(600px,calc(100vw - 24px));background:#191329e8;padding:8px;border:1px solid #93729d; }input { flex:1;min-width:0;background:#30213f;color:#fff3cf;border:1px solid #93729d;padding:10px;font:18px 'Courier New','Malgun Gothic',monospace; }

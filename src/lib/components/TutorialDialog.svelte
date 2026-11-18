@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount } from 'svelte';
  import type { Mode } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
@@ -8,11 +9,11 @@
  let step=$state(0),panel:HTMLElement,nextButton:HTMLButtonElement;
  const titles={single:'SINGLE',versus:'VS',coop:'CO-OP'};
  const introductions={
-  single:{title:'느긋하게, 엉뚱하게',lines:['가로줄을 채워 블록을 지우세요.','속도 대신 블록의 칸 수가 늘어납니다.','기본은 4칸. 레벨이 오르면 최대 12칸까지!']},
-  versus:{title:'이 블록, 너 가져!',lines:['각자의 보드에서 마지막까지 살아남으세요.','콤보와 여러 줄 제거로 커다란 공격 블록을 보냅니다.','공격할 때 내 경험치의 절반도 함께 넘깁니다.']},
-  coop:{title:'한 보드, 여러 손',lines:['모두가 같은 보드에서 각자의 블록을 움직입니다.','움직이는 블록끼리도 부딪힙니다. 길을 나눠 쓰세요!','누군가의 블록이 막히면 함께 위험해집니다.']}
+  single:{title:tr("느긋하게, 엉뚱하게"),lines:[tr("가로줄을 채워 블록을 지우세요."),tr("속도 대신 블록의 칸 수가 늘어납니다."),tr("기본은 4칸. 레벨이 오르면 최대 12칸까지!")]},
+  versus:{title:tr("이 블록, 너 가져!"),lines:[tr("각자의 보드에서 마지막까지 살아남으세요."),tr("콤보와 여러 줄 제거로 커다란 공격 블록을 보냅니다."),tr("공격할 때 내 경험치의 절반도 함께 넘깁니다.")]},
+  coop:{title:tr("한 보드, 여러 손"),lines:[tr("모두가 같은 보드에서 각자의 블록을 움직입니다."),tr("움직이는 블록끼리도 부딪힙니다. 길을 나눠 쓰세요!"),tr("누군가의 블록이 막히면 함께 위험해집니다.")]}
  };
- const tips={single:['줄을 연속으로 지우면 콤보가 이어집니다.','어려운 블록은 보관했다가 나중에 꺼내세요.','끝나면 이번 판의 최악의 블록을 골라 기록하세요.'],versus:['모든 플레이어는 같은 시드로 기본 블록을 받습니다.','공격 블록이 참가자 수만큼 쌓이면 3초 뒤 강제 착지!','컴퓨터·키보드·패드·원격 참가자를 섞어 대전할 수 있습니다.'],coop:['서로의 블록 위치를 보며 차례와 공간을 맞춰보세요.','패드나 QR 초대로 친구의 컨트롤러를 연결하세요.','줄을 지우고, 길을 열고, 함께 오래 버텨보세요.']};
+ const tips={single:[tr("줄을 연속으로 지우면 콤보가 이어집니다."),tr("어려운 블록은 보관했다가 나중에 꺼내세요."),tr("끝나면 이번 판의 최악의 블록을 골라 기록하세요.")],versus:[tr("모든 플레이어는 같은 시드로 기본 블록을 받습니다."),tr("공격 블록이 참가자 수만큼 쌓이면 3초 뒤 강제 착지!"),tr("컴퓨터·키보드·패드·원격 참가자를 섞어 대전할 수 있습니다.")],coop:[tr("서로의 블록 위치를 보며 차례와 공간을 맞춰보세요."),tr("패드나 QR 초대로 친구의 컨트롤러를 연결하세요."),tr("줄을 지우고, 길을 열고, 함께 오래 버텨보세요.")]};
  const keys=$derived(settings.keyboards[settings.players[0].keyboard??0]);
  function next(){if(step<2)step++;else oncomplete();}
  onMount(()=>{
@@ -43,19 +44,19 @@
 <div class="tutorial-backdrop">
  <div class="tutorial" bind:this={panel} role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="tutorial-title" aria-describedby="tutorial-body">
   <header><span><PixelText text={titles[mode]} /></span><span>{step+1} / 3</span></header>
-  <h1 id="tutorial-title">{step===0?introductions[mode].title:step===1?'내 컨트롤러':'파티를 즐기는 법'}</h1>
+  <h1 id="tutorial-title">{step===0?introductions[mode].title:step===1?tr("내 컨트롤러"):tr("파티를 즐기는 법")}</h1>
   <div id="tutorial-body" class="body" aria-live="polite">
   {#if step===1}<dl>
-   <div><dt>이동</dt><dd>{keyLabel(keys.left)} / {keyLabel(keys.right)}</dd></div>
-   <div><dt>양방향 회전</dt><dd>{keyLabel(keys.up)} / {keyLabel(keys.down)}</dd></div>
-   <div><dt>빠른 착지 · A</dt><dd>{keyLabel(keys.a)}</dd></div>
-   <div><dt>한 칸 내리기 · B</dt><dd>{keyLabel(keys.b)}</dd></div>
-   <div><dt>보관 · C</dt><dd>{keyLabel(keys.c)}</dd></div>
-   <div><dt>일시정지 · START</dt><dd>{keyLabel(keys.start)}</dd></div>
-  </dl><p class="hint">터치 패드와 게임패드도 같은 동작을 합니다. 키 배치는 옵션에서 바꿀 수 있습니다.</p>
+   <div><dt>{tr("이동")}</dt><dd>{keyLabel(keys.left)} / {keyLabel(keys.right)}</dd></div>
+   <div><dt>{tr("양방향 회전")}</dt><dd>{keyLabel(keys.up)} / {keyLabel(keys.down)}</dd></div>
+   <div><dt>{tr("빠른 착지 · A")}</dt><dd>{keyLabel(keys.a)}</dd></div>
+   <div><dt>{tr("한 칸 내리기 · B")}</dt><dd>{keyLabel(keys.b)}</dd></div>
+   <div><dt>{tr("보관 · C")}</dt><dd>{keyLabel(keys.c)}</dd></div>
+   <div><dt>{tr("일시정지 · START")}</dt><dd>{keyLabel(keys.start)}</dd></div>
+  </dl><p class="hint">{tr("터치 패드와 게임패드도 같은 동작을 합니다. 키 배치는 옵션에서 바꿀 수 있습니다.")}</p>
   {:else}{#each step===0?introductions[mode].lines:tips[mode] as line}<p>{line}</p>{/each}{/if}
   </div>
-  <footer><button class="skip" onclick={oncomplete}>안내 닫기</button><button class="back" disabled={step===0} onclick={()=>step--}>이전</button><button class="next" bind:this={nextButton} onclick={next}>{step===2?'시작하기':'다음'}</button></footer>
+  <footer><button class="skip" onclick={oncomplete}>{tr("안내 닫기")}</button><button class="back" disabled={step===0} onclick={()=>step--}>{tr("이전")}</button><button class="next" bind:this={nextButton} onclick={next}>{step===2?tr("시작하기"):tr("다음")}</button></footer>
  </div>
 </div>
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import type { GameAudio } from '#lib/services/game-audio.js';
  import { onMount, untrack } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
@@ -19,7 +20,7 @@
  let canvas:HTMLCanvasElement;
  let container:HTMLDivElement;
  let host:ReturnType<typeof createCanvasHost>|undefined;
- let statusText=$state('싱글 플레이. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.');
+ let statusText=$state(tr("싱글 플레이. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지."));
  const receive=createControllerInput(message=>input.dispatch(message,performance.now()),()=>game.state.status);
  function controls(message:ControllerMessage){
   if(app.mode!=='single'){
@@ -63,7 +64,7 @@
    endAge=game.state.status==='over'?endAge+elapsed:0;
    host?.render(playerId=>({state:game.state,bestScore:game.bestScore,ghost:settings.ghost,mode,playerId,playerCount:mode==='single'?1:app.playerCount,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),effects:game.effects,attack:game.attack,rotation:game.rotation,drops:game.drops,reducedMotion:settings.reducedMotion||motionQuery.matches,time:partyTime,endAge,selectionPending:game.selectionPending,selectedBlockIndex:game.selectedBlockIndex}));
    const announcement=`${game.state.status}:${game.selectionPending}:${game.selectedBlockIndex}:${game.state.board.length}`;
-   if(previousStatus!==announcement){previousStatus=announcement;statusText=mode!=='single'?'멀티플레이 연결 준비 중. Enter로 메인 메뉴.':game.selectionPending?`게임 오버. 최대 ${game.state.collection.maxCells}칸 후보 ${game.selectedBlockIndex+1}/${game.state.collection.shapes.length}. 방향키로 블록 선택, Enter로 기록 확정.`:game.state.status==='over'?`게임 오버. ${game.state.score}점. 기록 확정 완료. Enter 다시 시작, 방향키 메뉴 선택.`:game.state.status==='paused'?'일시정지. 방향키 메뉴 선택, Enter 확인.':`플레이 중. ${game.state.board.length}행. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.`;}
+   if(previousStatus!==announcement){previousStatus=announcement;statusText=mode!=='single'?tr("멀티플레이 연결 준비 중. Enter로 메인 메뉴."):game.selectionPending?tr("게임 오버. 최대 {0}칸 후보 {1}/{2}. 방향키로 블록 선택, Enter로 기록 확정.",[game.state.collection.maxCells,game.selectedBlockIndex+1,game.state.collection.shapes.length]):game.state.status==='over'?tr("게임 오버. {0}점. 기록 확정 완료. Enter 다시 시작, 방향키 메뉴 선택.",[game.state.score]):game.state.status==='paused'?tr("일시정지. 방향키 메뉴 선택, Enter 확인."):tr("플레이 중. {0}행. 방향키 이동과 회전, Z 놓기, X 내리기, C 보관, Enter 일시정지.",[game.state.board.length]);}
    frame=requestAnimationFrame(loop);
   }
   frame=requestAnimationFrame(loop);
@@ -73,7 +74,7 @@
 <svelte:window onblur={backgroundPause} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)backgroundPause();}} />
 <div class="canvas-game" bind:this={container}>
- <canvas bind:this={canvas} tabindex="0" aria-label={statusText} aria-describedby="canvas-status" onpointerdown={pointerdown} onpointermove={pointermove}>이 게임은 Canvas를 지원하는 환경이 필요합니다.</canvas>
+ <canvas bind:this={canvas} tabindex="0" aria-label={statusText} aria-describedby="canvas-status" onpointerdown={pointerdown} onpointermove={pointermove}>{tr("이 게임은 Canvas를 지원하는 환경이 필요합니다.")}</canvas>
  <InputController send={controls} {settings} />
  <span id="canvas-status" class="sr-only" role="status">{statusText}</span>
 </div>

@@ -236,3 +236,9 @@ test('cooperative rooms keep human controllers and reject computer assignment',a
  assert.equal((await h.next(m=>m.requestId==='coop-cpu')).code,'INVALID_REQUEST');
  const p=await participant(t,f,r);assert.equal(p.joined.playerId,1);
 });
+
+test('participants relay only supported language tags to their host',async t=>{
+ const f=await fixture(t),r=await room(f),h=await host(t,f,r),p=await participant(t,f,r);
+ for(const language of ['ko','en','ja','zh']){p.send({type:'remote-control',control:{type:'language',language}});const message=await h.next('remote-control');assert.equal(message.from,1);assert.equal(message.generation,p.joined.generation);assert.deepEqual(message.control,{type:'language',language});}
+ p.send({type:'remote-control',control:{type:'language',language:'../../invalid'}});assert.equal((await p.next('error')).code,'INVALID_CONTROL');
+});

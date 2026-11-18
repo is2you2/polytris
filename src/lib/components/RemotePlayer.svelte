@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount } from 'svelte';
  import type { Settings } from '#lib/services/settings.svelte.js';
  import { createLanRoom } from '#lib/services/lan-room.svelte.js';
@@ -31,7 +32,7 @@
    const sound=stream.getAudioTracks()[0];if(sound&&sound!==audioTrack){audioTrack=sound;audio.srcObject=new MediaStream([sound]);void enableAudio();}
   },state=>{status=state;});
   const size=viewport();resize();
-  try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:'방에 접속하지 못했습니다';status='disconnected';client?.dispose();}
+  try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:tr("방에 접속하지 못했습니다");status='disconnected';client?.dispose();}
  }
  function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height,size.pixelRatio);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;const ctx=canvas.getContext('2d');if(ctx)ctx.imageSmoothingEnabled=false;presentCanvas(canvas,root.getBoundingClientRect(),window.devicePixelRatio,raster);client?.viewport(size.width,size.height,size.pixelRatio);}
  function input(message:ControllerMessage){if(playing&&!tutorialMode&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
@@ -50,18 +51,18 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)release();}} />
 <div class="remote-player" bind:this={root}>
  {#if tutorialMode}<TutorialDialog mode={tutorialMode} {settings} oncomplete={completeTutorial} />{/if}
- <canvas bind:this={canvas} onpointerdown={pointer} aria-label={`P${room.playerId+1} 리모트 게임 화면`}></canvas>
+ <canvas bind:this={canvas} onpointerdown={pointer} aria-label={tr("P{0} 리모트 게임 화면",[room.playerId+1])}></canvas>
  <audio bind:this={audio} aria-hidden="true"></audio>
  {#if playing&&!tutorialMode&&!showChat}<InputController {settings} send={input} onchat={()=>chat?.open()} />{/if}
  <GameChat {room} bind:this={chat} active={playing&&!tutorialMode&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
- {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>방</button>{/if}
- {#if needsAudio}<button class="audio-enable" onclick={enableAudio}>소리 켜기</button>{/if}
- {#if !playing||showChat}<section class="connection-panel" aria-label="리모트 플레이 연결">
- <h1><PixelText text="POLYTRIS" /></h1><p role="status">{status==='idle'?'친구의 게임에 참가':status==='connecting'?'호스트 연결 중':status==='disconnected'?'연결이 끊어졌습니다':`P${room.playerId+1} · 호스트 시작 대기`}</p>
- {#if status==='idle'||status==='disconnected'}<button class="start-button" onclick={join}>{status==='idle'?'참가':'다시 연결'}</button>{/if}
- {#if error||room.error}<p role="alert">{error||room.error}</p>{/if}
+ {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>{tr("방")}</button>{/if}
+ {#if needsAudio}<button class="audio-enable" onclick={enableAudio}>{tr("소리 켜기")}</button>{/if}
+ {#if !playing||showChat}<section class="connection-panel" aria-label={tr("리모트 플레이 연결")}>
+ <h1><PixelText text="POLYTRIS" /></h1><p role="status">{status==='idle'?tr("친구의 게임에 참가"):status==='connecting'?tr("호스트 연결 중"):status==='disconnected'?tr("연결이 끊어졌습니다"):tr("P{0} · 호스트 시작 대기",[room.playerId+1])}</p>
+ {#if status==='idle'||status==='disconnected'}<button class="start-button" onclick={join}>{status==='idle'?tr("참가"):tr("다시 연결")}</button>{/if}
+ {#if error||room.error}<p role="alert">{tr(error||room.error)}</p>{/if}
  {#if room.connected}<LanChat {room} onfocus={release} />{/if}
- <div class="actions">{#if playing}<button class="secondary" onclick={()=>showChat=false}>게임으로</button>{/if}<button class="secondary" onclick={leave}>나가기</button></div>
+ <div class="actions">{#if playing}<button class="secondary" onclick={()=>showChat=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={leave}>{tr("나가기")}</button></div>
  </section>{/if}
 </div>
 <style>

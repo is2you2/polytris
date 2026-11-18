@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount } from 'svelte';
  import TitleBackdrop from './TitleBackdrop.svelte';
  import type { GameAudio } from '#lib/services/game-audio.js';
@@ -38,13 +39,13 @@
  {#if demo}<DemoPlay initialMode={demo} {settings} {audio} />{/if}
  {#if !demo}<TitleBackdrop {settings} />{/if}
  <h1 class="game-logo"><PixelText text="POLY" /><span><PixelText text="TRIS" /></span><i><PixelText text="." /></i></h1>
- <nav aria-label="메인 메뉴">
-  <button onclick={() => app.start('single')}><PixelText text="싱글플레이" /></button>
+ <nav aria-label={tr("메인 메뉴")}>
+  <button onclick={() => app.start('single')}><PixelText text={tr("싱글플레이")} /></button>
   <button class="latin-menu" onclick={() => app.configure('versus')}><PixelText text="VS" /></button>
   <button class="latin-menu" onclick={() => app.configure('coop')}><PixelText text="CO-OP" /></button>
-  <button onclick={() => app.open('leaderboard')}><PixelText text="기록" /></button>
-  <button onclick={() => app.open('options')}><PixelText text="옵션" /></button>
-  <button onclick={quitGame}><PixelText text="게임 종료" /></button>
+  <button onclick={() => app.open('leaderboard')}><PixelText text={tr("기록")} /></button>
+  <button onclick={() => app.open('options')}><PixelText text={tr("옵션")} /></button>
+  <button onclick={quitGame}><PixelText text={tr("게임 종료")} /></button>
  </nav>
 </section>
 

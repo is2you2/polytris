@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { pixelText, pixelEllipse } from './pixel-art.ts';
 import type { Rect } from './canvas-layout.ts';
 import type { ClearEffect } from './game-effects.ts';
@@ -65,9 +66,9 @@ export function renderClearNotice(ctx:CanvasRenderingContext2D,rect:Rect,effects
  ctx.textAlign='center';ctx.textBaseline='top';
  const units=Array.from(headline).reduce((n,c)=>n+(/[^\x00-\x7f]/.test(c)?1:.64),0);
  const size=Math.max(12,Math.min(compact?24:22,Math.floor(inner/Math.max(1,units)),Math.floor(rect.height*.48)));
- ctx.font=`900 ${size}px ${font}`;ctx.globalAlpha=opacity*visibility;pixelText(ctx,headline,rect.x+rect.width/2,rect.y+4);
+ ctx.font=`900 ${size}px ${font}`;ctx.globalAlpha=opacity*visibility;pixelText(ctx,tr(headline),rect.x+rect.width/2,rect.y+4);
  let y=rect.y+size+8;
- if(event.chain>1){ctx.font=`900 ${rect.width<48?12:14}px ${font}`;ctx.fillStyle='#ffe66d';pixelText(ctx,compact?'콤보':event.count>1?(event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`):'',rect.x+rect.width/2,y);y+=16;}
+ if(event.chain>1){ctx.font=`900 ${rect.width<48?12:14}px ${font}`;ctx.fillStyle='#ffe66d';pixelText(ctx,tr(compact?'콤보':event.count>1?(event.count===2?'DOUBLE!':event.count===3?'TRIPLE!':event.count===4?'QUAD!':`${event.count} LINES!`):''),rect.x+rect.width/2,y);y+=16;}
  if(event.levelAfter>event.levelBefore&&event.levelAfter<=currentLevel&&y+14<rect.y+rect.height){ctx.font='900 12px '+font;ctx.fillStyle='#95dcff';pixelText(ctx,`LV ${event.levelAfter}`,rect.x+rect.width/2,y);}
  ctx.restore();
 }

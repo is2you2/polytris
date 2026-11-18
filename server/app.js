@@ -166,6 +166,7 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    requireValue(peer.role === 'participant', 'PARTICIPANT_ONLY', 'Only a participant can send viewer metadata.', 403);
    const c=message.control;let control;
    if(c?.type==='viewer-ready')control={type:'viewer-ready'};
+   else if(c?.type==='language'&&['ko','en','ja','zh'].includes(c.language))control={type:'language',language:c.language};
    else if(c?.type==='viewport'&&Number.isFinite(c.width)&&Number.isFinite(c.height)&&c.width>=160&&c.width<=7680&&c.height>=160&&c.height<=7680&&(c.pixelRatio===undefined||Number.isFinite(c.pixelRatio)&&c.pixelRatio>=.25&&c.pixelRatio<=8))control={type:'viewport',width:c.width,height:c.height,...(c.pixelRatio===undefined?{}:{pixelRatio:c.pixelRatio})};
    else if(c?.type==='pointer'&&Number.isFinite(c.x)&&Number.isFinite(c.y)&&c.x>=0&&c.x<=1&&c.y>=0&&c.y<=1)control={type:'pointer',x:c.x,y:c.y};
    requireValue(control,'INVALID_CONTROL','Invalid viewer metadata.');

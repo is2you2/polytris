@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import type { ControllerButton } from './controller-input.ts';
 export const controls:{id:ControllerButton;label:string}[]=[{id:'left',label:'왼쪽'},{id:'right',label:'오른쪽'},{id:'up',label:'시계 회전'},{id:'down',label:'반시계 회전'},{id:'a',label:'빠른 착지'},{id:'b',label:'한 칸 내리기'},{id:'c',label:'보관'},{id:'start',label:'일시정지 / 확인'}];
 export type KeyboardBindings=Record<ControllerButton,string>;
@@ -9,7 +10,7 @@ export function keyboardChord(event:Pick<KeyboardEvent,'code'|'ctrlKey'|'altKey'
  return [event.ctrlKey?'Ctrl':'',event.altKey?'Alt':'',event.shiftKey?'Shift':'',event.metaKey?'Meta':'',event.code].filter(Boolean).join('+');
 }
 export function keyLabel(chord:string){return chord.replace(/Key([A-Z])/g,'$1').replace(/Digit(\d)/g,'$1').replace('ArrowLeft','←').replace('ArrowRight','→').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('Space','Space').replaceAll('+',' + ');}
-export function padLabel(binding:string[][]){return binding.map(chord=>chord.map(token=>{const [kind,index,sign]=token.split(':');return kind==='button'?`B${Number(index)+1}`:`축 ${Number(index)+1}${sign==='-1'?'−':'+'}`;}).join(' + ')).join(' / ');}
+export function padLabel(binding:string[][]){return binding.map(chord=>chord.map(token=>{const [kind,index,sign]=token.split(':');return kind==='button'?`B${Number(index)+1}`:tr('축 {0}{1}',[Number(index)+1,sign==='-1'?'−':'+']);}).join(' + ')).join(' / ');}
 export function padTokens(pad:Pick<Gamepad,'buttons'|'axes'>){
  const tokens=pad.buttons.flatMap((b,i)=>b.pressed?[`button:${i}`]:[]);
  pad.axes.forEach((value,i)=>{if(Math.abs(value)>.65)tokens.push(`axis:${i}:${value<0?-1:1}`);});

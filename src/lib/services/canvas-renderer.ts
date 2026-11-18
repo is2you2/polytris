@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { arenaRasterCache, boardRasterId } from './raster-cache.ts';
 import { notificationSlots, notificationOpacity } from './notification-layout.ts';
 import { renderAttackPressure } from './canvas-pressure.ts';
@@ -28,6 +29,7 @@ function box(ctx:CanvasRenderingContext2D,r:Rect,fill='#14202c',stroke='#304254'
  if(stroke){ctx.fillStyle=stroke;ctx.fillRect(x,y,w,1);ctx.fillRect(x,y+h-1,w,1);ctx.fillRect(x,y,1,h);ctx.fillRect(x+w-1,y,1,h);}
 }
 function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=12,color='#e8edf4',align:CanvasTextAlign='left',weight=400){
+ value=tr(value);
  ctx.font=`${weight} ${Math.max(10,size)}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';pixelText(ctx,value,x,y);
 }
 function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,14,'#c5a9c9','left',600);}
@@ -56,7 +58,9 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha = t.disabled ? .35 : 1;
  box(ctx,t,selected?'#ffe2a4':'#49334f',selected?'#fff0cb':'#8d647f',4);
  ctx.font=`500 16px ${font}`;ctx.fillStyle=selected?'#4b2c42':'#ffe9ee';ctx.textAlign='center';ctx.textBaseline='middle';
- pixelText(ctx,t.label,t.x+t.width/2,t.y+t.height/2);
+ const title=tr(t.label),measured=ctx.measureText(title)?.width??0;
+ if(measured>t.width-12)ctx.font=`500 ${Math.max(8,Math.floor(16*(t.width-12)/measured))}px ${font}`;
+ pixelText(ctx,title,t.x+t.width/2,t.y+t.height/2);
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
@@ -78,7 +82,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  const s=view.state;const opponents=view.opponents?.slice(0,3)??[];const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent)||opponents.length>0,s.board.length,view.miniOpponent?.board.length??opponents[0]?.state.board.length,s.board[0].length);
  if(opponents.length){l.opponents=opponentPreviewRects(l,opponents.length,s.board.length);l.opponent=l.opponents[0]??null;}
  if(!arenaRasterCache.draw(ctx,'backdrop',width,height,c=>partyBackdrop(c,width,height)))partyBackdrop(ctx,width,height);
- const sender=s.active.attackFrom===undefined?'상대':view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
+ const sender=s.active.attackFrom===undefined?tr('상대'):view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
  text(ctx,s.active.garbage?(l.sidebar.width<64?`${sender}!`:`${sender} 공격`):view.heading?(l.sidebar.width<104?view.heading.split(' · ')[0]:view.heading):(view.mode==='single'?(l.sidebar.width<40?'1P':l.sidebar.width<76?'SOLO':'싱글플레이'):view.mode==='coop'?'CO-OP':'VS'),l.heading.x,l.heading.y,14,s.active.garbage?'#ff92a6':'#c5a9c9','left',600);
  if(view.mode!=='single'&&!view.localVersus&&!view.spectator)return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
@@ -182,14 +186,14 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   ctx.translate(cx,cy);ctx.scale(scale,scale);ctx.translate(-cx,-cy);ctx.globalAlpha=progress;
   box(ctx,l.menu,'#34233f','#ac7f9f',14);
   if(selection){
-   text(ctx,view.result?`${view.result} · 최악의 블록`:'최악의 블록',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
+   text(ctx,view.result?`${tr(view.result)} · 최악의 블록`:'최악의 블록',l.menu.x+22,l.menu.y+40,21,'#ffe2a4','left',800);
    text(ctx,`${s.score.toLocaleString()}점 · ${s.collection.maxCells}칸`,l.menu.x+22,l.menu.y+75,10,'#cfb4d4');
    for(const t of l.targets){
     if(t.command==='pick-shape'){
      const selected=t.selectionIndex===selection.selected;
      box(ctx,t,selected?'#654267':'#291e37',selected?'#ffe2a4':'#775c80',8);
      const shape=s.collection.shapes[t.selectionIndex!];preview(ctx,shape,{x:t.x+7,y:t.y+6,width:t.width-14,height:t.height-22});
-     text(ctx,`${shape.cells.length}칸${selected?' · 선택':''}`,t.x+t.width/2,t.y+t.height-13,9,selected?'#ffe2a4':'#b69cbd','center');
+     text(ctx,`${shape.cells.length}칸${selected?tr(' · 선택'):''}`,t.x+t.width/2,t.y+t.height-13,9,selected?'#ffe2a4':'#b69cbd','center');
     }else button(ctx,t,t.command==='confirm-shape');
    }
    const previous=l.targets.find(t=>t.command==='previous-shapes')!;

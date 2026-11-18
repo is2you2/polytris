@@ -1,13 +1,14 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import type { App } from '#lib/services/app.svelte.js';
  import PixelText from './PixelText.svelte';
  let { app }: { app: App; settings:import('#lib/services/settings.svelte.js').Settings } = $props();
 </script>
 <section aria-labelledby="setup-title">
  <h1 id="setup-title"><PixelText text={app.mode==='versus'?'VS':'CO-OP'} /></h1>
- <button class="start-button" onclick={()=>{app.playerCount=4;app.start(app.mode);}}><PixelText text="방 만들기" /></button>
- <button class="options-button" onclick={()=>app.open('options')}><PixelText text="입력 설정" /></button>
- <button class="options-button" onclick={()=>app.open('home')}><PixelText text="돌아가기" /></button>
+ <button class="start-button" onclick={()=>{app.playerCount=4;app.start(app.mode);}}><PixelText text={tr("방 만들기")} /></button>
+ <button class="options-button" onclick={()=>app.open('options')}><PixelText text={tr("입력 설정")} /></button>
+ <button class="options-button" onclick={()=>app.open('home')}><PixelText text={tr("돌아가기")} /></button>
 </section>
 <style>
  section { display:flex; flex-direction:column; justify-content:center; gap:24px; width:min(560px,100%); height:100%; margin:auto; }

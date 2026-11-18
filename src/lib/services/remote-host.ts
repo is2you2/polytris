@@ -1,3 +1,4 @@
+import { isLocale,type Locale } from './i18n.ts';
 import { registerRemoteDiagnostics } from './remote-diagnostics.ts';
 import type { LanRoom, RoomEvent } from './lan-room.svelte.ts';
 import type { ControllerMessage } from './controller-input.ts';
@@ -9,9 +10,9 @@ function validInput(value:unknown):value is ControllerMessage{
  return v.type==='releaseAll'||(v.type==='press'||v.type==='release')&&typeof v.source==='string'&&v.source.length<=128&&buttons.has(v.button);
 }
 /** One host-owned media transport per remote controller. */
-export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream,receive:(player:number,message:ControllerMessage)=>void,pointer:(player:number,x:number,y:number)=>void,viewport:(player:number,width:number,height:number,pixelRatio?:number)=>void){
+export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream,receive:(player:number,message:ControllerMessage)=>void,pointer:(player:number,x:number,y:number)=>void,viewport:(player:number,width:number,height:number,pixelRatio?:number)=>void,locale:(player:number,language:Locale|null)=>void=()=>{}){
  const peers=new Map<number,{pc:RTCPeerConnection;generation:number;signal:(value:Signal)=>void;dispose:()=>void}>();let disposed=false;
- function remove(id:number){const peer=peers.get(id);if(!peer)return;peers.delete(id);peer.dispose();room.setPeer(id,'disconnected');}
+ function remove(id:number){const peer=peers.get(id);if(!peer)return;peers.delete(id);locale(id,null);peer.dispose();room.setPeer(id,'disconnected');}
  function add(id:number,generation:number){
   remove(id);const pc=new RTCPeerConnection({...peerConfig,...room.rtcConfiguration}),pending:RTCIceCandidateInit[]=[];
   const stopDiagnostics=registerRemoteDiagnostics(pc,`host → P${id+1}`);
@@ -39,6 +40,7 @@ export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream
   if(event.type==='signal'&&event.from!==undefined&&event.signal&&peers.get(event.from)?.generation===event.generation)peers.get(event.from)?.signal(event.signal);
   if(event.type==='remote-control'&&event.from!==undefined&&peers.get(event.from)?.generation===event.generation){
    const value=event.control;if(value?.type==='viewer-ready')room.setPeer(event.from,'ready');
+   if(value?.type==='language'&&isLocale(value.language))locale(event.from,value.language);
    if(value?.type==='viewport')viewport(event.from,value.width,value.height,value.pixelRatio);
    if(value?.type==='pointer'&&room.room?.match)pointer(event.from,value.x,value.y);
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount } from 'svelte';
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
@@ -13,8 +14,8 @@
  },()=>playerCount);
  const touchButtons=new Map<number,ControllerButton>();
  const directions: {button:ControllerButton; icon:string; label:string}[]=[
-  {button:'up',icon:'▲',label:'위'}, {button:'left',icon:'◀',label:'왼쪽'},
-  {button:'right',icon:'▶',label:'오른쪽'}, {button:'down',icon:'▼',label:'아래'}
+  {button:'up',icon:'▲',label:tr("위")}, {button:'left',icon:'◀',label:tr("왼쪽")},
+  {button:'right',icon:'▶',label:tr("오른쪽")}, {button:'down',icon:'▼',label:tr("아래")}
  ];
  function releaseAll(){
   for(const [id,element] of captures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
@@ -50,14 +51,14 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}
- <div class="touch-pad" role="group" aria-label="가상 게임 컨트롤러">
-  <div class="directions" role="group" aria-label="방향키">
+ <div class="touch-pad" role="group" aria-label={tr("가상 게임 컨트롤러")}>
+  <div class="directions" role="group" aria-label={tr("방향키")}>
    {#each directions as control}<button class="direction {control.button}" class:pressed={pressed.has(control.button)} data-control={control.button} aria-label={control.label} onpointerdown={(event)=>pointerdown(event,control.button)} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,control.button)}>{control.icon}</button>{/each}
    <span class="cross-center" aria-hidden="true">✣</span>
   </div>
   <button class="start" class:pressed={pressed.has('start')} data-control="start" aria-label="START" onpointerdown={(event)=>pointerdown(event,'start')} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,'start')}>START</button>
-  {#if onchat}<button class="chat" aria-label="채팅" onclick={()=>{releaseAll();onchat?.();}}>채팅</button>{/if}
-  <div class="actions" role="group" aria-label="액션 버튼">{#each ['a','b','c'] as button}<button class="action {button}" class:pressed={pressed.has(button as ControllerButton)} data-control={button} aria-label={button.toUpperCase()} onpointerdown={(event)=>pointerdown(event,button as ControllerButton)} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,button as ControllerButton)}>{button.toUpperCase()}</button>{/each}</div>
+  {#if onchat}<button class="chat" aria-label={tr("채팅")} onclick={()=>{releaseAll();onchat?.();}}>{tr("채팅")}</button>{/if}
+  <div class="actions" role="group" aria-label={tr("액션 버튼")}>{#each ['a','b','c'] as button}<button class="action {button}" class:pressed={pressed.has(button as ControllerButton)} data-control={button} aria-label={button.toUpperCase()} onpointerdown={(event)=>pointerdown(event,button as ControllerButton)} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,button as ControllerButton)}>{button.toUpperCase()}</button>{/each}</div>
  </div>
  {/if}
 </div>

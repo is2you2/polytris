@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { tr } from '#lib/services/i18n.js';
  import { onMount, untrack } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
@@ -20,7 +21,7 @@
  let match=createVersusMatch(games,options.seed),paused=false;
  let root:HTMLDivElement,panels:HTMLDivElement[]=[],canvases:HTMLCanvasElement[]=[];
  let hosts:ReturnType<typeof createCanvasHost>[]=[];
- let status=$state<string[]>(games.map((_,i)=>`P${i+1} 로컬 대전`));
+ let status=$state<string[]>(games.map((_,i)=>tr("P{0} 로컬 대전",[i+1])));
  const pending=()=>games.some(game=>game.selectionPending);
  function reset(){
   if(match.results&&pending())return;
@@ -58,7 +59,7 @@
    games.forEach((game,i)=>{
     const state=visibleState(i),selection=Boolean(match.results&&game.selectionPending),eliminated=!match.results&&!paused&&game.state.status==='over';
     hosts[i].render(()=>({state,bestScore:0,ghost:settings.ghost,mode:'versus',localVersus:true,humanPlayers:true,playerId:i,playerCount:count,heading:`P${i+1}`,menuIndex:inputs[i].menuIndex,menuProgress:inputs[i].menuProgress(now),menuBlocked:Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:game.selectedBlockIndex,result:match.results?.[i]??null,effects:game.effects,attack:game.attack,pressure:match.pressures[i],rotation:game.rotation,drops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge}));
-    texts.push(`P${i+1} · ${game.state.board.length}행 · ${game.state.pieces}개 배치 · ${selection?'최악의 블록 선택':match.results?.[i]??(paused?'일시정지':eliminated?'탈락':'플레이 중')}`);
+    texts.push(tr("P{0} · {1}행 · {2}개 배치 · {3}",[i+1,game.state.board.length,game.state.pieces,selection?tr("최악의 블록 선택"):match.results?.[i]??(paused?tr("일시정지"):eliminated?tr("탈락"):tr("플레이 중"))]));
    });
    if(texts.some((text,i)=>text!==status[i]))status=texts;
    frame=requestAnimationFrame(loop);
@@ -70,7 +71,7 @@
 <svelte:window onblur={backgroundPause} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)backgroundPause();}} />
 <div class="local-versus" class:many={count>2} bind:this={root}>
- {#each games as game,i}<div class="canvas-game local-panel" bind:this={panels[i]}><canvas bind:this={canvases[i]} tabindex="0" aria-label={status[i]} onpointerdown={event=>pointerdown(i,event)} onpointermove={event=>{canvases[i].style.cursor=target(i,event)?'pointer':'default';}}>Canvas가 필요합니다.</canvas></div>{/each}
+ {#each games as game,i}<div class="canvas-game local-panel" bind:this={panels[i]}><canvas bind:this={canvases[i]} tabindex="0" aria-label={status[i]} onpointerdown={event=>pointerdown(i,event)} onpointermove={event=>{canvases[i].style.cursor=target(i,event)?'pointer':'default';}}>{tr("Canvas가 필요합니다.")}</canvas></div>{/each}
  <InputController {settings} playerCount={count} sendPlayer={receive} />
 </div>
 <style>

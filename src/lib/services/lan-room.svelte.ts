@@ -1,7 +1,7 @@
 export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[]};
 export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|'computer'|null;botLevel?:import('./bot-planner.ts').BotLevel}[];joinUrls:string[]};
 export type Network={port:number;clientPort:number;addresses:{interface:string;address:string;family:string;origin:string;clientOrigin:string;wsUrl:string}[];local:{origin:string;clientOrigin:string;wsUrl:string}};
-export type RemoteControl={type:'viewer-ready'}|{type:'viewport';width:number;height:number;pixelRatio?:number}|{type:'pointer';x:number;y:number};
+export type RemoteControl={type:'language';language:import('./i18n.ts').Locale}|{type:'viewer-ready'}|{type:'viewport';width:number;height:number;pixelRatio?:number}|{type:'pointer';x:number;y:number};
 export type RoomEvent={type:string;rtcConfiguration?:RTCConfiguration;room?:Room;playerId?:number;generation?:number;from?:number;signal?:RTCSessionDescriptionInit|{type:'ice';candidate:RTCIceCandidateInit|null};match?:RoomMatch;reason?:string;control?:RemoteControl;viewport?:{width:number;height:number;pixelRatio?:number}};
 export type LanRoom=ReturnType<typeof createLanRoom>;
 const messages:Record<string,string>={ROOM_NOT_FOUND:'방을 찾을 수 없습니다',HOST_NOT_READY:'호스트 연결을 기다려주세요',ROOM_FULL:'빈 컨트롤러가 없습니다',MATCH_NOT_READY:'모든 참여자의 연결을 기다려주세요',HOST_CONNECTED:'이미 연결된 호스트입니다',ROOM_LIMIT:'방을 더 만들 수 없습니다'};
