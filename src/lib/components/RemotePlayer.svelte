@@ -7,14 +7,19 @@
  import { createRemoteDisplay } from '#lib/services/remote-display.js';
  import { createRemoteClient } from '#lib/services/remote-client.js';
  import type { ControllerMessage } from '#lib/services/controller-input.js';
+ import TutorialDialog from './TutorialDialog.svelte';
+ import type { TutorialHistory } from '#lib/services/tutorial-history.js';
  import InputController from './InputController.svelte';
  import PixelText from './PixelText.svelte';
  import GameChat from './GameChat.svelte';
  import LanChat from './LanChat.svelte';
- let {roomId,settings,onleave}:{roomId:string;settings:Settings;onleave:()=>void}=$props();
+ let {roomId,settings,onleave,tutorials}:{roomId:string;settings:Settings;onleave:()=>void;tutorials:TutorialHistory}=$props();
  const room=createLanRoom();let client:ReturnType<typeof createRemoteClient>|undefined;
  let canvas:HTMLCanvasElement,audio=$state<HTMLAudioElement>(null!),root:HTMLDivElement,chat:GameChat;let display:ReturnType<typeof createRemoteDisplay>|undefined,audioTrack:MediaStreamTrack|undefined;let chatOpen=$state(false);
  let status=$state<'idle'|'connecting'|'connected'|'disconnected'>('idle'),error=$state(''),needsAudio=$state(false),showChat=$state(false),frameReady=$state(false);
+ let tutorialRevision=$state(0);
+ const tutorialMode=$derived.by(()=>{tutorialRevision;const mode=room.room?.mode;return mode&&!tutorials.has(mode)?mode:null;});
+ function completeTutorial(){if(tutorialMode)tutorials.complete(tutorialMode);tutorialRevision++;if(frameReady)client?.ready();}
  const playing=$derived(Boolean(room.room?.match&&status==='connected'&&frameReady));
  $effect(()=>{if(audio)audio.volume=settings.soundVolume;});
  async function enableAudio(){if(!audio)return;try{await audio.play();needsAudio=false;}catch{needsAudio=true;}}
@@ -29,25 +34,26 @@
   try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:'방에 접속하지 못했습니다';status='disconnected';client?.dispose();}
  }
  function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height,size.pixelRatio);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;const ctx=canvas.getContext('2d');if(ctx)ctx.imageSmoothingEnabled=false;presentCanvas(canvas,root.getBoundingClientRect(),window.devicePixelRatio,raster);client?.viewport(size.width,size.height,size.pixelRatio);}
- function input(message:ControllerMessage){if(playing&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
+ function input(message:ControllerMessage){if(playing&&!tutorialMode&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
  function release(){client?.send({type:'releaseAll'});}
  function pointer(event:PointerEvent){
-  if(!playing||showChat||chatOpen||!frameReady)return;
+  if(!playing||tutorialMode||showChat||chatOpen||!frameReady)return;
   const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/canvas.width,rect.height/canvas.height),width=canvas.width*scale,height=canvas.height*scale;
   const x=(event.clientX-rect.x-(rect.width-width)/2)/width,y=(event.clientY-rect.y-(rect.height-height)/2)/height;
   if(x>=0&&x<=1&&y>=0&&y<=1)client?.pointer(x,y);
  }
- function loaded(){frameReady=true;client?.ready();}
+ function loaded(){frameReady=true;if(!tutorialMode)client?.ready();}
  function leave(){release();client?.dispose();room.leave();onleave();}
  onMount(()=>{display=createRemoteDisplay(canvas,loaded,message=>{error=message;status='disconnected';});const observer=new ResizeObserver(resize);observer.observe(root);window.addEventListener('resize',resize);return ()=>{observer.disconnect();window.removeEventListener('resize',resize);display?.dispose();client?.dispose();room.leave();audio.pause();audio.srcObject=null;};});
 </script>
 <svelte:window onblur={release} onclick={()=>{if(needsAudio)void enableAudio();}} onkeydown={()=>{if(needsAudio)void enableAudio();}} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)release();}} />
 <div class="remote-player" bind:this={root}>
+ {#if tutorialMode}<TutorialDialog mode={tutorialMode} {settings} oncomplete={completeTutorial} />{/if}
  <canvas bind:this={canvas} onpointerdown={pointer} aria-label={`P${room.playerId+1} 리모트 게임 화면`}></canvas>
  <audio bind:this={audio} aria-hidden="true"></audio>
- {#if playing&&!showChat}<InputController {settings} send={input} onchat={()=>chat?.open()} />{/if}
- <GameChat {room} bind:this={chat} active={playing&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
+ {#if playing&&!tutorialMode&&!showChat}<InputController {settings} send={input} onchat={()=>chat?.open()} />{/if}
+ <GameChat {room} bind:this={chat} active={playing&&!tutorialMode&&!showChat} onchange={opened=>{chatOpen=opened;release();}} />
  {#if playing}<button class="chat-toggle" onclick={()=>{release();showChat=!showChat;}}>방</button>{/if}
  {#if needsAudio}<button class="audio-enable" onclick={enableAudio}>소리 켜기</button>{/if}
  {#if !playing||showChat}<section class="connection-panel" aria-label="리모트 플레이 연결">

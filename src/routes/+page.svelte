@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import MainMenu from '#lib/components/MainMenu.svelte';
 	import MultiplayerSetup from '#lib/components/MultiplayerSetup.svelte';
+ import { createTutorialHistory } from '#lib/services/tutorial-history.js';
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import LeaderboardScreen from '#lib/components/LeaderboardScreen.svelte';
 	import OptionsScreen from '#lib/components/OptionsScreen.svelte';
@@ -14,10 +15,10 @@
 	import './app.css';
 	const app = createApp();
 	const settings = createSettings();
- const audio=createGameAudio(),room=createLanRoom();
+ const audio=createGameAudio(),room=createLanRoom(),tutorials=createTutorialHistory();
  let participantRoom=$state<string|null>(null);
  $effect(()=>audio.setVolume(settings.soundVolume));
-	onMount(() => {settings.load();participantRoom=roomFromUrl(location.href);return ()=>{room.leave();audio.dispose();};});
+	onMount(() => {settings.load();participantRoom=roomFromUrl(location.href);const unlock=()=>audio.unlock();window.addEventListener('keydown',unlock,true);return ()=>{window.removeEventListener('keydown',unlock,true);room.leave();audio.dispose();};});
 	let content: HTMLElement;
 	$effect(() => { app.screen; if (content) content.focus(); });
 </script>
@@ -34,6 +35,6 @@
 }} />
 <div class="app-shell" class:menu-screen={!participantRoom&&app.screen === 'home'} class:in-game={Boolean(participantRoom)||app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
- <main bind:this={content} tabindex="-1">{#if participantRoom}<RemotePlayer roomId={participantRoom} {settings} onleave={()=>{participantRoom=null;history.replaceState(null,'',location.pathname);}} />{:else if app.screen === 'home'}<MainMenu {app} {settings} {audio} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} {room} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
+ <main bind:this={content} tabindex="-1">{#if participantRoom}<RemotePlayer roomId={participantRoom} {settings} {tutorials} onleave={()=>{participantRoom=null;history.replaceState(null,'',location.pathname);}} />{:else if app.screen === 'home'}<MainMenu {app} {settings} {audio} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} {room} {tutorials} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} />{/if}</main>
  {#if !participantRoom&&app.screen !== 'game' && app.screen !== 'home'}<div class="system-bar"><span><PixelText text="↑ ↓ 선택 · Enter 확인 · Esc 돌아가기" /></span><span><PixelText text="POLYTRIS" /></span></div>{/if}
 </div>

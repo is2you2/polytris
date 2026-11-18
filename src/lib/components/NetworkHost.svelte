@@ -17,6 +17,8 @@
  import { chooseBoardRows } from '#lib/services/board-profile.js';
  import { hitTest } from '#lib/services/canvas-layout.js';
  import type { CanvasView } from '#lib/services/canvas-renderer.js';
+ import TutorialDialog from './TutorialDialog.svelte';
+ import type { TutorialHistory } from '#lib/services/tutorial-history.js';
  import PixelText from './PixelText.svelte';
  import LanInvitation from './LanInvitation.svelte';
  import GameChat from './GameChat.svelte';
@@ -25,7 +27,7 @@
  import { createRemoteHost } from '#lib/services/remote-host.js';
  import { remoteResolution, STREAM_FPS } from '#lib/services/remote-media.js';
  import InputController from './InputController.svelte';
- let {app,settings,audio,room}:{app:App;settings:Settings;audio:GameAudio;room:LanRoom}=$props();
+ let {app,settings,audio,room,tutorials}:{app:App;settings:Settings;audio:GameAudio;room:LanRoom;tutorials:TutorialHistory}=$props();
  const mode=untrack(()=>app.mode==='coop'?'coop':'versus'),isCoop=mode==='coop',count=4;
  const options={mode:'versus' as const,seed:1,rows:24};
  const sounds=Array.from({length:count},(_,i)=>untrack(()=>audio.player(i)));
@@ -35,6 +37,8 @@
  let root:HTMLDivElement,panels:HTMLDivElement[]=[];let canvas=$state<HTMLCanvasElement>(null!);
  let host:ReturnType<typeof createCanvasHost>|undefined,remote:ReturnType<typeof createRemoteHost>|undefined;
  let chatOpen=$state(false),chat:GameChat;
+ let tutorialDone=$state<boolean|null>(null);
+ function completeTutorial(){tutorials.complete(mode);tutorialDone=true;}
  let started=$state(false),creating=$state(true),showRoom=$state(false),failure=$state(''),joinError=$state('');
  let status=$state<string[]>(games.map((_,i)=>`P${i+1} 참가 대기`));
  let resize=()=>{},disposed=false,claims=Promise.resolve();const pendingProfiles=new SvelteSet<number>(),keyboardProfiles=new Set([0]),knownPads=new Set<number>(),localGenerations=new Map<number,number>();
@@ -44,7 +48,7 @@
  let botControllers:ReturnType<typeof createBotController>[]=[];
  const localIds=$derived(localSeats.filter((seat):seat is number=>seat!==null));
  const occupiedIds=$derived(room.connected&&room.room?room.room.slots.filter(s=>s.connected).map(s=>s.playerId):[...localIds,...Object.keys(bots).map(Number)]);
- const ready=$derived(!creating&&pendingBots.size===0&&occupiedIds.length>=2&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||s.owner==='computer'||room.peers[s.playerId]==='ready')));
+ const ready=$derived(tutorialDone===true&&!creating&&pendingBots.size===0&&occupiedIds.length>=2&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||s.owner==='computer'||room.peers[s.playerId]==='ready')));
  const pending=()=>isCoop?coop.selectionPending:activeIds.some(id=>!bots[id]&&games[id].selectionPending);
  // Selection belongs to the completed run, not a controller that may return later.
  function discardDisconnectedRecord(id:number){
@@ -124,6 +128,7 @@
  },()=>visibleState(i).status));
  function receive(player:number,message:ControllerMessage){if(started&&activeIds.includes(player))receivers[player]?.(message);}
  function localReceive(profile:number,message:ControllerMessage){
+  if(tutorialDone!==true)return;
   if(message.type==='press'){if(message.source.startsWith('key-'))keyboardProfiles.add(profile);const pad=message.source.match(/^pad-(\d+)-/);if(pad)knownPads.add(Number(pad[1]));}
   const seat=localSeats[profile];if(seat===null){if(message.type==='press')claim(profile,undefined,message.source.startsWith('key-'));return;}
   if(!started){if(profile===0&&message.type==='press'&&message.button==='start')requestStart();return;}
@@ -147,8 +152,9 @@
   const size=remoteResolution(width,height,pixelRatio);host?.resize(player,size.width,size.height);syncHiddenSurface(player);
  }
  onMount(()=>{
+  tutorialDone=tutorials.has(mode);
   function lobbyKey(event:KeyboardEvent){
-   if(event.key!=='Escape'||started&&!showRoom)return;
+   if(tutorialDone!==true||event.key!=='Escape'||started&&!showRoom)return;
    event.preventDefault();event.stopImmediatePropagation();
    app.open('home');
   }
@@ -201,6 +207,7 @@
 <svelte:window onblur={releaseLocalInputs} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseLocalInputs();}} />
 <div class="canvas-game network-host" bind:this={root}>
+ {#if tutorialDone===false}<TutorialDialog {mode} {settings} oncomplete={completeTutorial} />{/if}
  <div class="local-screens" class:split={!isCoop&&localIds.length>1} class:four={!isCoop&&localIds.length>2}>
  {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop?i!==0:!localIds.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>Canvas가 필요합니다.</canvas>{/if}</div>{/each}
  </div>
