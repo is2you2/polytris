@@ -8,6 +8,7 @@ export type PlayerSurface = { playerId:number; canvas:HTMLCanvasElement; width:n
 export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,playerCount:number,resolution=canvasResolution){
  if(!Number.isInteger(playerCount)||playerCount<1||playerCount>4)throw new RangeError('Player count must be between 1 and 4');
  const streams=new Map<number,MediaStream>();
+ const renderers=new Map<number,{view:(playerId:number)=>CanvasView;locale:Locale}>();
  const remoteRenderLimits=new Map<number,ReturnType<typeof createFrameRateLimit>>();
  let disposed=false;
  const surfaces:PlayerSurface[]=Array.from({length:playerCount},(_,playerId)=>{
@@ -25,8 +26,17 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
   const surface=get(playerId);const size=resolution(width,height,_ratio);surface.width=size.width;surface.height=size.height;
   surface.renderWidth=size.width;surface.renderHeight=size.height;surface.scale=1;surface.offsetX=0;surface.offsetY=0;
   const w=size.width,h=size.height;
-  if(surface.canvas.width!==w||surface.canvas.height!==h){surface.canvas.width=w;surface.canvas.height=h;remoteRenderLimits.get(playerId)?.reset();}
+  if(surface.canvas.width!==w||surface.canvas.height!==h){
+   surface.canvas.width=w;surface.canvas.height=h;remoteRenderLimits.get(playerId)?.reset();
+   const renderer=renderers.get(playerId);if(renderer)draw(surface,renderer);
+  }
   syncElementSize(surface);
+ }
+ function draw(s:PlayerSurface,renderer:{view:(playerId:number)=>CanvasView;locale:Locale}){
+  const ctx=s.canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is unavailable');
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#100d1c';ctx.fillRect(0,0,s.width,s.height);ctx.imageSmoothingEnabled=false;
+  ctx.setTransform(s.scale,0,0,s.scale,s.offsetX,s.offsetY);
+  s.layout=withLanguage(renderer.locale,()=>renderArena(ctx,s.renderWidth,s.renderHeight,renderer.view(s.playerId)));
  }
  surfaces.forEach(surface=>resize(surface.playerId,LANDSCAPE_RESOLUTION.width,LANDSCAPE_RESOLUTION.height));
  return {
@@ -36,16 +46,14 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
    if(disposed)return;
    for(const s of surfaces){
     if(players&&!players.includes(s.playerId))continue;
+    const renderer={view,locale:locales?.[s.playerId]??getLanguage()};renderers.set(s.playerId,renderer);
     if(remotePlayers.includes(s.playerId)){
      let limit=remoteRenderLimits.get(s.playerId);
      if(!limit){limit=createFrameRateLimit(CAPTURE_FPS);remoteRenderLimits.set(s.playerId,limit);}
      // Decide before constructing views, drawing the board, or updating its HUD.
      if(!limit.accept(now))continue;
     }else remoteRenderLimits.delete(s.playerId);
-    const ctx=s.canvas.getContext('2d');if(!ctx)throw new Error('Canvas 2D is unavailable');
-    ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#100d1c';ctx.fillRect(0,0,s.width,s.height);ctx.imageSmoothingEnabled=false;
-    ctx.setTransform(s.scale,0,0,s.scale,s.offsetX,s.offsetY);
-    s.layout=withLanguage(locales?.[s.playerId]??getLanguage(),()=>renderArena(ctx,s.renderWidth,s.renderHeight,view(s.playerId)));
+    draw(s,renderer);
    }
   },
   capture(playerId:number,fps=CAPTURE_FPS){
@@ -53,6 +61,6 @@ export function createCanvasHost(local:HTMLCanvasElement,container:HTMLElement,p
    if(!streams.has(playerId)){if(typeof s.canvas.captureStream!=='function')throw new Error('Canvas streaming is unavailable');streams.set(playerId,s.canvas.captureStream(fps));}
    return streams.get(playerId)!;
   },
-  dispose(){if(disposed)return;disposed=true;for(const stream of streams.values())stream.getTracks().forEach(track=>track.stop());streams.clear();remoteRenderLimits.clear();for(const s of surfaces)if(s.playerId)s.canvas.remove();}
+  dispose(){if(disposed)return;disposed=true;for(const stream of streams.values())stream.getTracks().forEach(track=>track.stop());streams.clear();remoteRenderLimits.clear();renderers.clear();for(const s of surfaces)if(s.playerId)s.canvas.remove();}
  };
 }

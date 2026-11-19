@@ -106,9 +106,10 @@ test('automatic capture is capped at 30fps while only remote rendering is thrott
   const stream=host.capture(2,60);assert.equal(stream.fps,30);assert.equal(host.capture(2),stream);
   for(let i=0;i<60;i++)host.render(view,[0,1,2,3],[2,3],i*1000/60);
   assert.deepEqual(calls,[60,60,30,30]);
-  host.resize(2,640,360);host.render(view,[2],[2],1000);assert.equal(calls[2],31);
+  host.resize(2,640,360);assert.equal(calls[2],31); // Resize repaints before returning.
+  host.render(view,[2],[2],1000);assert.equal(calls[2],32);
   // A remote controller becoming local must immediately regain local rendering cadence.
-  host.render(view,[2],[],1001);assert.equal(calls[2],32);
+  host.render(view,[2],[],1001);assert.equal(calls[2],33);
  }finally{host?.dispose();globalThis.document=original;}
  assert.equal(stops.length,1);
 });

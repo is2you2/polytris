@@ -7,7 +7,7 @@ export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:numb
 /** One host owns both boards; gifts preserve base indices while transferring difficulty XP. */
 export function createVersusMatch(players:MatchPlayer[],seed:number,activeIds=players.map((_,i)=>i)){
  if(players.length<2||players.length>4)throw new RangeError('Versus requires 2–4 players');
- const pressure=players.map(()=>createAttackPressure(activeIds.length));
+ const pressure=players.map(()=>createAttackPressure());
  const seen=players.map(()=>0);let serial=0,result:MatchResult|null=null,results:MatchResult[]|null=null;
  return {
   get result(){return result;},

@@ -3,6 +3,7 @@
  import { onMount } from 'svelte';
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
+ import { createTouchDpad } from '#lib/services/touch-dpad.js';
  import { createLocalInput } from '#lib/services/local-input.js';
  let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0, onchat, onpadjoin, onpaddisconnect }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number;onchat?:()=>void;onpadjoin?:(index:number)=>void;onpaddisconnect?:(index:number)=>void } = $props();
  let touch=$state(false),pressed=$state(new Set<ControllerButton>());
@@ -13,13 +14,25 @@
   if(sendPlayer)sendPlayer(player,message);else if(player===0)send(message);
  },()=>playerCount);
  const touchButtons=new Map<number,ControllerButton>();
+ const dpadCaptures=new Map<number,HTMLElement>();
+ const dpad=createTouchDpad({press:(source,direction)=>input.press(touchPlayer,source,direction),release:source=>input.release(source)});
+ function dpadMove(event:PointerEvent){
+  const element=dpadCaptures.get(event.pointerId);if(!element)return;
+  const rect=element.getBoundingClientRect();dpad.update(event.pointerId,event.clientX-rect.x,event.clientY-rect.y,rect.width,rect.height);
+ }
+ function dpadDown(event:PointerEvent){
+  event.preventDefault();const element=event.currentTarget as HTMLElement;dpadCaptures.set(event.pointerId,element);element.setPointerCapture(event.pointerId);dpadMove(event);
+ }
+ function dpadUp(event:PointerEvent){dpadCaptures.delete(event.pointerId);dpad.release(event.pointerId);}
+
  const directions: {button:ControllerButton; icon:string; label:string}[]=[
   {button:'up',icon:'▲',label:tr("위")}, {button:'left',icon:'◀',label:tr("왼쪽")},
   {button:'right',icon:'▶',label:tr("오른쪽")}, {button:'down',icon:'▼',label:tr("아래")}
  ];
  function releaseAll(){
   for(const [id,element] of captures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
-  captures.clear();touchButtons.clear();input.releaseAll();pressed=new Set();
+  for(const [id,element] of dpadCaptures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
+  dpadCaptures.clear();dpad.releaseAll();captures.clear();touchButtons.clear();input.releaseAll();pressed=new Set();
  }
  function pointerdown(event:PointerEvent,button:ControllerButton){
   event.preventDefault();const element=event.currentTarget as HTMLElement;
@@ -51,10 +64,10 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}
- <div class="touch-pad" role="group" aria-label={tr("가상 게임 컨트롤러")}>
+ <div class="touch-pad" oncontextmenu={event=>event.preventDefault()} role="group" aria-label={tr("가상 게임 컨트롤러")}>
   <div class="directions" role="group" aria-label={tr("방향키")}>
    {#each directions as control}<button class="direction {control.button}" class:pressed={pressed.has(control.button)} data-control={control.button} aria-label={control.label} onpointerdown={(event)=>pointerdown(event,control.button)} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,control.button)}>{control.icon}</button>{/each}
-   <span class="cross-center" aria-hidden="true">✣</span>
+   <button type="button" class="round-pad" class:engaged={['up','down','left','right'].some(direction=>pressed.has(direction as ControllerButton))} aria-hidden="true" tabindex="-1" onpointerdown={dpadDown} onpointermove={dpadMove} onpointerup={dpadUp} onpointercancel={dpadUp} onlostpointercapture={dpadUp}></button>
   </div>
   <button class="start" class:pressed={pressed.has('start')} data-control="start" aria-label="START" onpointerdown={(event)=>pointerdown(event,'start')} onpointermove={pointermove} onpointerup={pointerup} onpointercancel={pointerup} onlostpointercapture={pointerup} onclick={(event)=>activate(event,'start')}>START</button>
   {#if onchat}<button class="chat" aria-label={tr("채팅")} onclick={()=>{releaseAll();onchat?.();}}>{tr("채팅")}</button>{/if}
@@ -64,13 +77,14 @@
 </div>
 <style>
  .input-controller{position:absolute;inset:0;z-index:2;pointer-events:none;container-type:size;--unit:clamp(40px,12.5cqmin,54px);--diameter:calc(var(--unit)*.92);--inset:12px;--bottom:max(32px,env(safe-area-inset-bottom));}
- .touch-pad{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;}
+ .touch-pad{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
  button{pointer-events:auto;touch-action:none;color:rgba(225,238,255,.65);font:600 17px system-ui;border:1px solid rgba(182,207,232,.22);background:rgba(55,80,108,.28);-webkit-tap-highlight-color:transparent;padding:0;}
  button:focus-visible{outline:2px solid #b8ef80;outline-offset:3px;}
  button.pressed{background:rgba(131,166,203,.7);color:#fff;border-color:rgba(229,244,255,.75);}
  .directions{position:absolute;left:max(var(--inset),env(safe-area-inset-left));bottom:var(--bottom);display:grid;grid-template-columns:repeat(3,var(--unit));grid-template-rows:repeat(3,var(--unit));gap:2px;}
- .direction{border-radius:5px;}.up{grid-area:1/2;}.left{grid-area:2/1;}.right{grid-area:2/3;}.down{grid-area:3/2;}
- .cross-center{grid-area:2/2;display:grid;place-items:center;color:rgba(178,203,229,.3);background:rgba(55,80,108,.12);}
+ .direction{border:0;border-radius:0;background:transparent;box-shadow:none}.direction.pressed{background:transparent;color:#fff;text-shadow:0 0 6px rgba(229,244,255,.6)}.up{grid-area:1/2;}.left{grid-area:2/1;}.right{grid-area:2/3;}.down{grid-area:3/2;}
+ .round-pad{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;z-index:1;background:rgba(55,80,108,.1);border:2px solid rgba(182,207,232,.28);box-shadow:inset 0 0 0 6px rgba(55,80,108,.08)}
+ .round-pad.engaged{border-color:rgba(229,244,255,.55)}
  .actions{position:absolute;right:max(var(--inset),env(safe-area-inset-right));bottom:calc(var(--bottom) + var(--unit) + 2px);display:flex;gap:clamp(8px,2cqmin,12px);align-items:center;}
  .action{width:var(--diameter);height:var(--diameter);border-radius:50%;font-size:20px;color:rgba(231,248,217,.7);background:rgba(184,239,128,.28);border-color:rgba(202,239,166,.3);}
  .action.b{background:rgba(156,188,236,.28);color:rgba(220,236,255,.7);}.action.c{background:rgba(179,154,229,.28);color:rgba(240,227,255,.7);}

@@ -10,8 +10,16 @@
  onMount(()=>{
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const blocks=createTitleBlocks(),reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,last=0,clock=0,previous=performance.now(),dirty=true,wasReduced=false;
-  function resize(){const rect=root.getBoundingClientRect();if(!rect.width||!rect.height)return;const size=canvasResolution(rect.width,rect.height,devicePixelRatio);canvas.width=size.width;canvas.height=size.height;presentCanvas(canvas,rect,devicePixelRatio,size);dirty=true;}
+  let frame=0,last=0,clock=0,previous=performance.now(),wasReduced=false;
+  function resize(){
+   const rect=root.getBoundingClientRect();if(!rect.width||!rect.height)return;
+   const size=canvasResolution(rect.width,rect.height,devicePixelRatio);
+   if(canvas.width!==size.width)canvas.width=size.width;
+   if(canvas.height!==size.height)canvas.height=size.height;
+   presentCanvas(canvas,rect,devicePixelRatio,size);
+   const still=settings.reducedMotion||reduced.matches;
+   paint(clock,still);last=performance.now();wasReduced=still;
+  }
   function tile(x:number,y:number,size:number,color:string){
    x=Math.round(x);y=Math.round(y);size=Math.round(size);
    ctx!.fillStyle='#100d1c';ctx!.fillRect(x,y,size,size);
@@ -38,7 +46,7 @@
   }
   function loop(now:number){
    const elapsed=now-previous;previous=now;const still=settings.reducedMotion||reduced.matches;
-   if(!document.hidden){if(!still)clock+=Math.min(100,elapsed);if(dirty||still!==wasReduced||!still&&now-last>=1000/30){paint(clock,still);last=now;dirty=false;wasReduced=still;}}
+   if(!document.hidden){if(!still)clock+=Math.min(100,elapsed);if(still!==wasReduced||!still&&now-last>=1000/30){paint(clock,still);last=now;wasReduced=still;}}
    frame=requestAnimationFrame(loop);
   }
   const observer=new ResizeObserver(resize);observer.observe(root);resize();frame=requestAnimationFrame(loop);

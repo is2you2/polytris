@@ -18,3 +18,11 @@ test('fallback marks new video frames and presents them on RAF, cancelling both 
  try{display=createRemoteDisplay({width:640,height:360,dataset:{},getContext:()=>({drawImage(){drawn++;}})},()=>{},()=>{});display.attach({kind:'video'});video.onplaying();assert.equal(display.path,'video-frame');assert.equal(drawn,0);raf.tick(0);assert.equal(drawn,1);raf.tick(34);assert.equal(drawn,1);fresh();raf.tick(68);assert.equal(drawn,2);display.dispose();assert.equal(cancelled,1);assert.equal(raf.size,0);}
  finally{display?.dispose();for(const key of keys){if(saved[key]===undefined)delete globalThis[key];else globalThis[key]=saved[key];}}
 });
+
+test('receiver resize restores the current image synchronously without keeping a decoded frame',async()=>{
+ const {createRemoteDisplay}=await import('../src/lib/services/remote-display.ts');const saved=globalThis.document,savedCancel=globalThis.cancelAnimationFrame,operations=[];globalThis.cancelAnimationFrame=()=>{};
+ const scratch={width:0,height:0,getContext:()=>({drawImage:source=>operations.push(['copy',source])})};globalThis.document={createElement:()=>scratch};
+ const canvas={width:640,height:360,dataset:{},getContext:()=>({drawImage:(...args)=>operations.push(['restore',...args])})};let display;
+ try{display=createRemoteDisplay(canvas,()=>{},()=>{});display.resize(360,640);assert.equal(canvas.width,360);assert.equal(canvas.height,640);assert.equal(operations[0][0],'copy');assert.equal(operations[0][1],canvas);assert.deepEqual(operations[1],['restore',scratch,0,0,360,640]);assert.equal(scratch.width,0);assert.equal(scratch.height,0);display.resize(360,640);assert.equal(operations.length,2);}
+ finally{display?.dispose();if(saved===undefined)delete globalThis.document;else globalThis.document=saved;if(savedCancel===undefined)delete globalThis.cancelAnimationFrame;else globalThis.cancelAnimationFrame=savedCancel;}
+});

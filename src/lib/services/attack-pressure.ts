@@ -1,7 +1,8 @@
 import type { GameState } from './game-rules.ts';
 export const ATTACK_PRESSURE_MS=3000;
+export const ATTACK_PRESSURE_LIMIT=2;
 export type AttackPressure={queued:number;limit:number;remainingMs:number|null};
-export function createAttackPressure(limit:number){
+export function createAttackPressure(limit=ATTACK_PRESSURE_LIMIT){
  if(!Number.isInteger(limit)||limit<2||limit>4)throw new RangeError('Invalid pressure threshold');
  let remainingMs:number|null=null,queued=0,lastPiece:number|undefined;
  function sync(state:GameState){

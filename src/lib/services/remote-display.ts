@@ -52,6 +52,15 @@ export function createRemoteDisplay(canvas:HTMLCanvasElement,onFrame:()=>void,on
    void (async()=>{try{while(version===generation){const {value,done}=await current.read();if(done)break;if(version!==generation){value.close();break;}latest?.close();latest=value;}}catch{if(version===generation){cleanup();track=videoTrack;fallback(videoTrack,generation);}}finally{current.releaseLock();}})();
 
   },
+  resize(width:number,height:number){
+   if(canvas.width===width&&canvas.height===height)return;
+   // Repaint synchronously; retain no decoded frames or resize-time frame queue.
+   const previous=document.createElement('canvas');previous.width=canvas.width;previous.height=canvas.height;
+   const pen=previous.getContext('2d');if(pen&&canvas.width&&canvas.height)pen.drawImage(canvas,0,0);
+   canvas.width=width;canvas.height=height;ctx!.imageSmoothingEnabled=false;
+   if(pen)ctx!.drawImage(previous,0,0,width,height);
+   previous.width=0;previous.height=0;
+  },
   get path(){return path;},
   clear(){cleanup();ctx!.fillStyle='#100d1c';ctx!.fillRect(0,0,canvas.width,canvas.height);},
   dispose:cleanup

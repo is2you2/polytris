@@ -6,7 +6,7 @@ export type AttackDelivery={id:number;from:number;to:number;cells:number;experie
 export function createVersusSession(playerCount:number,seed:number,rows=20){
  if(!Number.isInteger(playerCount)||playerCount<2||playerCount>4)throw new RangeError('Versus requires 2–4 players');
  let states=Array.from({length:playerCount},()=>newGame({mode:'versus',seed,rows}));
- const pressure=states.map(()=>createAttackPressure(playerCount));
+ const pressure=states.map(()=>createAttackPressure());
  let serial=0;
  let deliveries:AttackDelivery[]=[];
  function resolveAttacks(before:GameState[],after:GameState[]){

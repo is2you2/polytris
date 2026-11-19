@@ -50,7 +50,6 @@
   "게임패드": "Gamepad",
   "게임패드 버튼을 눌러 연결": "Press a gamepad button to connect",
   "계속 즐기기": "RESUME",
-  "공격 블록이 참가자 수만큼 쌓이면 3초 뒤 강제 착지!": "Incoming attacks reach the player count? You have 3 seconds before a forced drop!",
   "공격할 때 내 경험치의 절반도 함께 넘깁니다.": "Each attack also passes half your XP to your opponent.",
   "기록": "RECORDS",
   "기록 모드": "Record mode",
@@ -283,5 +282,6 @@
   "TRIPLE!": "TRIPLE!",
   "QUAD!": "QUAD!",
   "{0} LINES!": "{0} LINES!",
-  "Credential": "Credential"
+  "Credential": "Credential",
+  "공격 블록이 2개 쌓이면 3초 뒤 강제 착지!": "Two queued attack pieces? A forced drop follows in 3 seconds!"
 }

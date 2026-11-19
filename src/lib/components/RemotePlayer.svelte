@@ -35,7 +35,7 @@
   const size=viewport();resize();
   try{await room.join(roomId,size);resize();}catch(reason){error=reason instanceof Error?reason.message:tr("방에 접속하지 못했습니다");status='disconnected';client?.dispose();}
  }
- function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height,size.pixelRatio);if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;const ctx=canvas.getContext('2d');if(ctx)ctx.imageSmoothingEnabled=false;presentCanvas(canvas,root.getBoundingClientRect(),window.devicePixelRatio,raster);client?.viewport(size.width,size.height,size.pixelRatio);}
+ function resize(){if(!root)return;const size=viewport(),raster=remoteResolution(size.width,size.height,size.pixelRatio);if(display)display.resize(raster.width,raster.height);else{if(canvas.width!==raster.width)canvas.width=raster.width;if(canvas.height!==raster.height)canvas.height=raster.height;}const ctx=canvas.getContext('2d');if(ctx)ctx.imageSmoothingEnabled=false;presentCanvas(canvas,root.getBoundingClientRect(),window.devicePixelRatio,raster);client?.viewport(size.width,size.height,size.pixelRatio);}
  function input(message:ControllerMessage){if(playing&&!tutorialMode&&!showChat&&!chatOpen)client?.send(message);else if(message.type==='releaseAll'||message.type==='release')client?.send(message);}
  function release(){client?.send({type:'releaseAll'});}
  function pointer(event:PointerEvent){
