@@ -34,7 +34,7 @@ const player=state=>({state,act(a){this.state=act(this.state,a);},adjustExperien
 test('four local players remain alive after one elimination, target survivors and agree on the winner',()=>{
  const players=Array.from({length:4},()=>player(newGame({mode:'versus',seed:42,rows:28}))),match=createVersusMatch(players,42);
  players[1].end();assert.equal(match.resolve(),null);assert.equal(match.results,null);
- const a=players[0].state;a.lines=50;a.lastEvent={id:1,count:2,combo:2};match.resolve();assert.equal(players[1].state.incoming.length,0);assert.equal(players[2].state.incoming.length,1);assert.equal(gameDifficulty(players[2].state).experience,50);assert.equal(gameDifficulty(players[0].state).experience,50);
+ const a=players[0].state;a.lines=50;a.attackEvent={id:1,lines:2,combo:2,cells:7};match.resolve();assert.equal(players[1].state.incoming.length,0);assert.equal(players[2].state.incoming.length,1);assert.equal(gameDifficulty(players[2].state).experience,50);assert.equal(gameDifficulty(players[0].state).experience,50);
  players[0].end();assert.equal(match.resolve(),null);players[3].end();match.resolve();assert.deepEqual(match.results,['LOSE','LOSE','WIN','LOSE']);
 });
 test('human local arenas render a playfield and human sender labels, never the LAN waiting view',async()=>{

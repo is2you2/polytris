@@ -1,7 +1,7 @@
 import { createAttackPressure } from './attack-pressure.ts';
 import type { Action } from './game-rules.ts';
 import { mixSeed } from './game-random.ts';
-import { attackExperience, attackSize, type GameState } from './game-rules.ts';
+import { attackExperience, attackSize, gameDifficulty, type GameState } from './game-rules.ts';
 export type MatchResult='WIN'|'LOSE'|'DRAW';
 export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number,experience?:number):void;adjustExperience(delta:number):void;end():void;act(action:Action):void};
 /** One host owns both boards; gifts preserve base indices while transferring difficulty XP. */
@@ -24,11 +24,10 @@ export function createVersusMatch(players:MatchPlayer[],seed:number,activeIds=pl
    // Snapshot every sender before applying any deliveries: simultaneous attacks are symmetric.
    const before=players.map(player=>player.state),gifts:{from:number;to:number;cells:number;experience:number}[]=[];
    for(let from=0;from<players.length;from++){
-    const event=before[from].lastEvent;
+    const event=before[from].attackEvent;
     if(!activeIds.includes(from)||!event||seen[from]===event.id||before[from].status==='over')continue;seen[from]=event.id;
-    const cells=attackSize(event.count,event.combo);
     let to=-1;for(let step=1;step<players.length;step++){const candidate=(from+step)%players.length;if(activeIds.includes(candidate)&&before[candidate].status!=='over'){to=candidate;break;}}
-    if(cells&&to>=0)gifts.push({from,to,cells,experience:attackExperience(before[from],before[to],cells)});
+    if(event.cells&&to>=0){const cells=attackSize(event.lines,event.combo,gameDifficulty(before[to]).level);gifts.push({from,to,cells,experience:attackExperience(before[from],before[to],cells)});}
    }
    for(const {from,to,cells,experience} of gifts){players[from].adjustExperience(-experience);players[to].receive(cells,mixSeed(seed,++serial+0xa770),from,experience);}
    const over=players.map((player,i)=>!activeIds.includes(i)||player.state.status==='over');

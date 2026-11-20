@@ -11,10 +11,10 @@ test('offline match uses matching seed sequences and applies each combo attack o
  assert.deepEqual(a.state.next,b.state.next);
  const board=a.state.board.map(row=>[...row]);for(let y=18;y<20;y++)board[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
  a.set({...a.state,board,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});
- a.act('drop');match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);assert.equal(b.state.incoming[0].attackFrom,0);
+ a.act('drop');match.resolve();assert.equal(b.state.incoming.length,0);a.act('drop');match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);assert.equal(b.state.incoming[0].attackFrom,0);
  const queue=structuredClone(b.state.next);match.resolve();assert.equal(b.state.incoming.length,1);assert.deepEqual(b.state.next,queue);
  const second=b.state.board.map(row=>[...row]);for(let y=18;y<20;y++)second[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
- b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});b.act('drop');match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(a.state.incoming[0].attackFrom,1);
+ b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});b.act('drop');match.resolve();assert.equal(a.state.incoming.length,0);b.act('drop');match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(a.state.incoming[0].attackFrom,1);
 });
 test('match settles wins, losses and draws and freezes both players',()=>{
  for(const [over,result] of [[[false,true],'WIN'],[[true,false],'LOSE'],[[true,true],'DRAW']]){
@@ -50,9 +50,9 @@ test('duel renderer supports both complete boards and the portrait opponent prev
 });
 
 
-test('mixed seats keep their player IDs, ignore unused seats and use the actual participant count for pressure',()=>{
+test('mixed seats keep their player IDs, ignore unused seats and use the shared two-piece threshold',()=>{
  const players=Array.from({length:4},()=>player(19));const match=createVersusMatch(players,19,[0,2]);
- players[0].set({...players[0].state,lines:10,lastEvent:{id:1,count:2,combo:2}});match.resolve();
+ players[0].set({...players[0].state,lines:10,attackEvent:{id:1,lines:2,combo:2,cells:7}});match.resolve();
  assert.equal(players[2].state.incoming.length,1);assert.equal(players[2].state.incoming[0].attackFrom,0);assert.equal(players[1].state.incoming.length,0);assert.equal(players[3].state.incoming.length,0);
  players[2].receive(5,1,0,0);assert.notEqual(match.pressures[2].remainingMs,null);
  players[2].end();assert.equal(match.resolve(),'WIN');assert.equal(match.results[0],'WIN');assert.equal(match.results[2],'LOSE');

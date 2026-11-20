@@ -46,12 +46,12 @@ test('garbage preserves base previews, order and hold identity and remains board
  assert.throws(()=>receiveAttack(base,100,1),RangeError);
 });
 test('attack size reacts to both multi-clears and line streaks, with first singles exempt',()=>{
- assert.equal(attackSize(1,1),0);assert.equal(attackSize(2,2),5);assert.equal(attackSize(4,4),8);assert.equal(attackSize(2,6),8);assert.equal(attackSize(1,9),10);assert.equal(attackSize(4,50),20);
+ assert.equal(attackSize(1,1),0);assert.equal(attackSize(2,2),5);assert.equal(attackSize(4,4),9);assert.equal(attackSize(2,6),9);assert.equal(attackSize(1,9),11);assert.equal(attackSize(4,50),20);
 });
-test('host versus coordinator dispatches one attack per clear event without shifting base order',()=>{
+test('host versus coordinator dispatches one attack after a streak ends without shifting base order',()=>{
  const match=createVersusSession(2,123);
  Object.assign(match.states[0],setup(match.states[0]));const before=match.states[1].next;
- match.act(0,'drop');const deliveries=match.drainAttacks();assert.equal(deliveries.length,1);assert.equal(deliveries[0].to,1);assert.equal(deliveries[0].cells,5);assert.equal(match.states[1].incoming.length,1);assert.deepEqual(match.states[1].next,before);
+ match.act(0,'drop');assert.deepEqual(match.drainAttacks(),[]);match.act(0,'drop');const deliveries=match.drainAttacks();assert.equal(deliveries.length,1);assert.equal(deliveries[0].to,1);assert.equal(deliveries[0].cells,5);assert.equal(match.states[1].incoming.length,1);assert.deepEqual(match.states[1].next,before);
  match.tick(16);assert.equal(match.drainAttacks().length,0);
 });
 

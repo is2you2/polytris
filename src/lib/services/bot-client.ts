@@ -3,7 +3,7 @@ import type { GameState, Shape } from './game-rules.ts';
 /** Copy the small planning inputs, excluding reactive proxies, trophy history and effects. */
 function snapshot(state:GameState):GameState{
  const shape=(s:Shape)=>({color:s.color,garbage:s.garbage,attackFrom:s.attackFrom,attackExperience:s.attackExperience,cells:s.cells.map(c=>({...c}))});
- return {...state,board:state.board.map(row=>[...row]),active:{...shape(state.active),x:state.active.x,y:state.active.y},next:state.next.map(shape),incoming:state.incoming.map(shape),held:null,bag:[...state.bag],collection:{maxCells:state.collection.maxCells,shapes:[]},lastEvent:null};
+ return {...state,board:state.board.map(row=>[...row]),active:{...shape(state.active),x:state.active.x,y:state.active.y},next:state.next.map(shape),incoming:state.incoming.map(shape),held:null,bag:[...state.bag],collection:{maxCells:state.collection.maxCells,shapes:[]},lastEvent:null,attackEvent:null};
 }
 export function createBotClient(){
  let worker:Worker|undefined,serial=0,disposed=false;

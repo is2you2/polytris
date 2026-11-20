@@ -1,5 +1,5 @@
 import { createAttackPressure } from './attack-pressure.ts';
-import { newGame, act, advance, receiveAttack, attackExperience, adjustExperience, type Action, type GameState } from './game-rules.ts';
+import { newGame, act, advance, receiveAttack, attackExperience, attackSize, gameDifficulty, adjustExperience, type Action, type GameState } from './game-rules.ts';
 import { mixSeed } from './game-random.ts';
 export type AttackDelivery={id:number;from:number;to:number;cells:number;experience:number;seed:number};
 /** Future host-side match coordinator; renderers and WebRTC peers never advance their own copy. */
@@ -12,13 +12,14 @@ export function createVersusSession(playerCount:number,seed:number,rows=20){
  function resolveAttacks(before:GameState[],after:GameState[]){
   const snapshot=states,planned:AttackDelivery[]=[];
   for(let playerId=0;playerId<playerCount;playerId++){
-   const event=after[playerId].lastEvent;
-   if(after[playerId].status==='over'||!event||event.id===before[playerId].lastEvent?.id||!event.attackCells)continue;
+   const event=after[playerId].attackEvent;
+   if(after[playerId].status==='over'||!event||event.id===before[playerId].attackEvent?.id||!event.cells)continue;
    let target=-1;
    for(let step=1;step<playerCount;step++){const candidate=(playerId+step)%playerCount;if(snapshot[candidate].status!=='over'){target=candidate;break;}}
    if(target<0)continue;
-   const experience=attackExperience(snapshot[playerId],snapshot[target],event.attackCells);
-   planned.push({experience,id:++serial,from:playerId,to:target,cells:event.attackCells,seed:mixSeed(seed,serial+0xa770)});
+   const cells=attackSize(event.lines,event.combo,gameDifficulty(snapshot[target]).level);
+   const experience=attackExperience(snapshot[playerId],snapshot[target],cells);
+   planned.push({experience,id:++serial,from:playerId,to:target,cells,seed:mixSeed(seed,serial+0xa770)});
   }
   for(const delivery of planned){
    states=states.map((state,index)=>index===delivery.to?receiveAttack(state,delivery.cells,delivery.seed,delivery.from,delivery.experience):index===delivery.from?adjustExperience(state,-delivery.experience):state);

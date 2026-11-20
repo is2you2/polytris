@@ -9,6 +9,8 @@ export const LOCK_MS = 450;
 export type Cell = { x: number; y: number };
 export type Shape = { cells: Cell[]; color: string; garbage?: boolean; attackFrom?:number;attackExperience?:number };
 export type ClearEvent = { id:number; rows:{y:number;colors:string[]}[]; count:number; combo:number; chain:number; scoreGain:number; levelBefore:number; levelAfter:number; attackCells:number;experienceGain?:number };
+/** cells is the base size; the coordinator adds the recipient level bonus on delivery. */
+export type AttackEvent={id:number;lines:number;combo:number;cells:number};
 export type GameOptions = { mode?:'single'|'versus'|'coop'; seed?:number; rows?:number };
 export const XP_PER_LINE = 2;
 export const XP_PER_LEVEL = 10;
@@ -28,6 +30,7 @@ export type GameState = {
  nextBaseIndex:number;
  chain:number;
  lastEvent:ClearEvent|null;
+ attackEvent?:AttackEvent|null;
  held: Shape | null;
  holdUsed: boolean;
  bag: number[];
@@ -68,7 +71,7 @@ export function clearExperience(cleared:number,combo:number){
 }
 /** A successful attack passes half of ALL currently held XP, including received XP. */
 export function attackExperience(sender:GameState,receiver:GameState,cells:number){
- if(sender.mode!=='versus'||receiver.mode!=='versus'||sender.status==='over'||receiver.status==='over'||cells<5)return 0;
+ if(sender.mode!=='versus'||receiver.mode!=='versus'||sender.status==='over'||receiver.status==='over'||cells<4)return 0;
  return gameDifficulty(sender).experience/2;
 }
 export function adjustExperience(state:GameState,delta:number):GameState{
@@ -149,7 +152,7 @@ export function newGame(source:Random|GameOptions = Math.random):GameState {
   if(mode==='versus')shapes.push(versusPieceAt(seed,i));
   else {const drawn=draw(0,bag,random,mode);bag=drawn.bag;shapes.push(drawn.shape);}
  }
- return { experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
+ return { experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,attackEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
 }
 function takeNext(state:GameState,lines:number,random:Random){
  if(state.incoming.length)return {active:spawn(state.incoming[0]),incoming:state.incoming.slice(1),next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex};
@@ -157,14 +160,14 @@ function takeNext(state:GameState,lines:number,random:Random){
  return {active:spawn(state.next[0]),incoming:state.incoming,next:[...state.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:state.nextBaseIndex+1};
 }
 export function previewQueue(state:GameState):Shape[]{return [...state.incoming,...state.next].slice(0,3);}
-/** A first single clear does not attack. Multi-clears and streaks send a connected 5–20-cell piece. */
-export function attackSize(cleared:number,combo:number):number {
+/** Called once on a broken streak. A lone single never attacks; existing combo counts cleared rows. */
+export function attackSize(cleared:number,combo:number,targetLevel=1):number {
  if(cleared<=0 || cleared===1&&combo<=1)return 0;
- return Math.min(MAX_GARBAGE_CELLS,Math.max(5,cleared+combo));
+ return Math.min(MAX_GARBAGE_CELLS,cleared+combo+Math.ceil(targetLevel/2));
 }
 export function receiveAttack(state:GameState,cells:number,seed:number,from?:number,experience=0):GameState {
  if(state.status==='over')return state;
- if(!Number.isInteger(cells)||cells<5||cells>MAX_GARBAGE_CELLS)throw new RangeError('Attack size must be between 5 and 20 cells');
+ if(!Number.isInteger(cells)||cells<4||cells>MAX_GARBAGE_CELLS)throw new RangeError('Attack size must be between 4 and 20 cells');
  if(from!==undefined&&(!Number.isInteger(from)||from<0||from>3))throw new RangeError('Invalid attack sender');
  if(!Number.isFinite(experience)||experience<0)throw new RangeError('Invalid attack experience');
  const adjusted=adjustExperience(state,experience),accepted=(adjusted.experienceShift??0)-(state.experienceShift??0);
@@ -199,9 +202,11 @@ function lock(state: GameState, random: Random): GameState {
  const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
  const experienceGain=clearExperience(cleared.count,combo);
  const experienceBonus=(state.experienceBonus??0)+experienceGain-cleared.count*XP_PER_LINE;
+ const cells=state.mode==='versus'&&!cleared.count?attackSize(state.combo,state.combo,0):0;
+ const attackEvent:AttackEvent|null=cells?{id:state.pieces+1,lines:state.combo,combo:state.combo,cells}:state.attackEvent??null;
  const queued=takeNext({...state,experienceBonus},lines,random);
- const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(state).level,levelAfter:difficulty(lines,state.mode,state.experienceShift??0,experienceBonus).level,attackCells:attackSize(cleared.count,combo)}:state.lastEvent;
- return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,experienceBonus,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
+ const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(state).level,levelAfter:difficulty(lines,state.mode,state.experienceShift??0,experienceBonus).level,attackCells:0}:state.lastEvent;
+ return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,experienceBonus,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,attackEvent,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
 }
 export function act(state: GameState, action: Action, random: Random = Math.random): GameState {
  if (state.status !== 'running') return state;

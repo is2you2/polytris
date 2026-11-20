@@ -227,7 +227,6 @@
   "컴퓨터·키보드·패드·원격 참가자를 섞어 대전할 수 있습니다.": "Mix CPUs, keyboards, gamepads, and remote players.",
   "컴퓨터를 연결하지 못했습니다": "Could not add CPU",
   "콤보": "COMBO",
-  "콤보와 여러 줄 제거로 커다란 공격 블록을 보냅니다.": "Combos and multi-line clears send giant attack pieces.",
   "키보드": "Keyboard",
   "키보드 1": "Keyboard 1",
   "키보드 2": "Keyboard 2",
@@ -283,5 +282,6 @@
   "QUAD!": "QUAD!",
   "{0} LINES!": "{0} LINES!",
   "Credential": "Credential",
-  "공격 블록이 2개 쌓이면 3초 뒤 강제 착지!": "Two queued attack pieces? A forced drop follows in 3 seconds!"
+  "공격 블록이 2개 쌓이면 3초 뒤 강제 착지!": "Two queued attack pieces? A forced drop follows in 3 seconds!",
+  "콤보가 끊기면 모은 줄 수로 커다란 공격 블록을 보냅니다.": "When a clear streak ends, its accumulated lines become one giant attack piece."
 }

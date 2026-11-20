@@ -42,6 +42,6 @@ test('three and four player matches allow one queued attack, then force from two
   const session=createVersusSession(count,42,28);Object.assign(session.states[0],queued(2));session.tick(3000);assert.equal(session.states[0].pieces,1);
  }
  const players=Array.from({length:4},()=>make(newGame({mode:'versus',seed:42})));players[1].state.status='over';
- players[0].state={...players[0].state,lines:2,lastEvent:{id:1,count:2,combo:2,attackCells:5}};
+ players[0].state={...players[0].state,lines:2,attackEvent:{id:1,lines:2,combo:2,cells:7}};
  const match=createVersusMatch(players,42);match.resolve();assert.equal(players[2].state.incoming.length,1);assert.equal(players[3].state.incoming.length,0);assert.equal(players[2].state.incoming[0].attackFrom,0);
 });
