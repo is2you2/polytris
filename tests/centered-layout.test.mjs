@@ -2,7 +2,7 @@ import test from 'node:test';
 import { newGame } from '../src/lib/services/game-rules.ts';
 import assert from 'node:assert/strict';
 import { arenaLayout } from '../src/lib/services/canvas-layout.ts';
-import { notificationSlots, notificationOpacity, averageStackRow } from '../src/lib/services/notification-layout.ts';
+import { notificationSlots, notificationOpacity, highestStackRow } from '../src/lib/services/notification-layout.ts';
 import { chooseBoardRows } from '../src/lib/services/board-profile.ts';
 import { duelResolution } from '../src/lib/services/canvas-resolution.ts';
 import { renderAttackNotice } from '../src/lib/services/canvas-attack.ts';
@@ -55,15 +55,23 @@ test('opacity follows the landing cells rather than stack height or the ghost vi
  assert.equal(notificationOpacity(rightNotice,board,state),1);
 });
 
-test('notices follow the average column surface with a two-cell gap and stay within the board',()=>{
+test('notices follow the highest column surface with a two-cell gap and stay within the board',()=>{
  const state=newGame({seed:42,rows:28}),board={x:100,y:10,width:200,height:560},rail={x:106,y:18,width:188,height:200};
  const active={pressure:false,attack:false,combo:true};
  const empty=notificationSlots(rail,active,{board,state}).combo;
- assert.equal(averageStackRow(state),28);assert.equal(empty.y+empty.height,board.y+board.height-40);
+ assert.equal(highestStackRow(state),28);assert.equal(empty.y+empty.height,board.y+board.height-40);
  for(let x=0;x<10;x++)for(let y=14+x%2*2;y<28;y++)state.board[y][x]='mint';
- assert.equal(averageStackRow(state),15);
+ assert.equal(highestStackRow(state),14);
  const middle=notificationSlots(rail,active,{board,state}).combo;
- assert.equal(middle.y+middle.height,board.y+15*20-40);assert.ok(middle.y<empty.y);
+ assert.equal(middle.y+middle.height,board.y+14*20-40);assert.ok(middle.y<empty.y);
+ // A single taller column raises the entire group; empty/short columns cannot dilute it.
+ state.board[8][9]='pink';assert.equal(highestStackRow(state),8);
+ const peak=notificationSlots(rail,active,{board,state}).combo;
+ assert.equal(peak.y+peak.height,board.y+8*20-40);assert.ok(peak.y<middle.y);
+ // Near the ceiling, only the screen-edge clamp may push the group down.
+ state.board[1][0]='cyan';
+ const ceiling=notificationSlots(rail,active,{board,state}).combo;assert.equal(ceiling.y,board.y+8);
+
  for(let y=0;y<28;y++)state.board[y].fill('mint');
  const top=notificationSlots(rail,{pressure:true,attack:true,combo:true},{board,state});
  const rects=Object.values(top);assert.equal(rects[0].y,board.y+8);
