@@ -1,36 +1,44 @@
 {
-	"name": "polytris",
-	"version": "0.0.1",
-	"private": true,
-	"type": "module",
-	"imports": {
-		"#lib": "./src/lib/index.js",
-		"#lib/*": "./src/lib/*"
-	},
-	"scripts": {
-		"dev": "vite dev --host --port 8100",
-		"build": "vite build",
-		"build:server": "npm run build && node scripts/copy-server-build.mjs",
-		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "node --test --test-isolation=none tests/*.test.mjs",
-		"dev:server": "node server/index.js --dev",
-		"bench:bot": "node scripts/benchmark-bot.mjs"
-	},
-	"devDependencies": {
-		"@sveltejs/adapter-static": "^4.0.1",
-		"@sveltejs/kit": "^3.0.0",
-		"@sveltejs/vite-plugin-svelte": "^7.2.0",
-		"@types/node": "^24.19.2",
-		"svelte": "^5.57.2",
-		"svelte-check": "^4.6.0",
-		"typescript": "^6.0.3",
-		"vite": "^8.3.0"
-	},
-	"dependencies": {
-		"qrcode-svg": "^1.1.0",
-		"ws": "^8.23.0"
-	}
+  "name": "polytris",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "dev": "vite dev --host --port 8100",
+    "build": "vite build",
+    "build:server": "npm run build && node scripts/copy-server-build.mjs",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "dev:server": "node server/index.js --dev",
+    "bench:bot": "node scripts/benchmark-bot.mjs",
+    "dev:electron": "npm run build:server && electron . --windowed",
+    "start:electron": "electron .",
+    "pack:electron": "npm run build:server && electron-builder --dir",
+    "build:electron": "npm run build:server && electron-builder"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.0.0",
+    "@sveltejs/vite-plugin-svelte": "^7.2.0",
+    "@types/node": "^24.19.2",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "svelte": "^5.57.2",
+    "svelte-check": "^4.6.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.0"
+  },
+  "dependencies": {
+    "qrcode-svg": "^1.1.0",
+    "ws": "^8.23.0"
+  },
+  "description": "A laid-back, absurd polyomino party game.",
+  "main": "electron/main.mjs"
 }

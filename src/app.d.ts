@@ -2,6 +2,7 @@
 // for information about these interfaces
 declare global {
 	interface Window {
+  polytrisDesktop?: { quit:()=>void;systemLanguages:readonly string[] };
 		polytris?: { leaderboard?: import('./lib/services/leaderboard').SteamLeaderboardBridge };
 	}
 	namespace App {

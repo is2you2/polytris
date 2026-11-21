@@ -27,3 +27,6 @@ vite.config.ts.timestamp-*
 
 # Local STUN/TURN credentials
 /server/data/
+
+# Desktop packages
+/dist/

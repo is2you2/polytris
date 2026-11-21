@@ -21,7 +21,7 @@
  let participantRoom=$state<string|null>(null);
  let optionsTab=$state('display');
  $effect(()=>audio.setVolume(settings.soundVolume));
-	onMount(() => {initializeLanguage();settings.load();participantRoom=roomFromUrl(location.href);const unlock=()=>audio.unlock();window.addEventListener('keydown',unlock,true);return ()=>{window.removeEventListener('keydown',unlock,true);room.leave();audio.dispose();};});
+	onMount(() => {const systemLanguages=window.polytrisDesktop?.systemLanguages;initializeLanguage(systemLanguages?.length?systemLanguages:undefined);settings.load();participantRoom=roomFromUrl(location.href);const unlock=()=>audio.unlock();window.addEventListener('keydown',unlock,true);return ()=>{window.removeEventListener('keydown',unlock,true);room.leave();audio.dispose();};});
 	let content: HTMLElement;
 	$effect(() => { app.screen; if (content) content.focus(); });
 </script>

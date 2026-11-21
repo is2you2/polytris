@@ -1,0 +1,20 @@
+appId: io.polytris.game
+productName: POLYTRIS
+asar: true
+directories:
+  output: dist/electron
+files:
+  - electron/**
+  - server/*.js
+  - server/build/**
+  - package.json
+linux:
+  target: AppImage
+  category: Game
+  executableName: polytris
+win:
+  target: portable
+mac:
+  target: zip
+  category: public.app-category.puzzle-games
+artifactName: '${productName}-${version}-${os}-${arch}.${ext}'

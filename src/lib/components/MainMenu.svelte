@@ -31,8 +31,7 @@
   },200);
   return ()=>{clearInterval(timer);for(const type of events)window.removeEventListener(type,activity,true);document.removeEventListener('visibilitychange',visibility);};
  });
- // Connect this handler to the Electron preload bridge during desktop packaging.
- function quitGame() {}
+ function quitGame() { window.polytrisDesktop?.quit(); }
 </script>
 
 <section class="main-menu">
