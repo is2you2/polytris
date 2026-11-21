@@ -1,3 +1,4 @@
+import { clientStorage } from './client-storage.ts';
 import { defaultPad, validKeyboard, validPad, type KeyboardBindings } from './control-bindings.ts';
 import { defaultKeyboards, defaultPlayers, validPlayers, assignDevice } from './local-controls.ts';
 import type { ControllerButton } from './controller-input.ts';
@@ -33,7 +34,7 @@ export function createSettings() {
 		get reducedMotion() { return reducedMotion; }, set reducedMotion(value: boolean) { reducedMotion = value; },
 		load() {
 			try {
-				const data = JSON.parse(localStorage.getItem('polytris-settings') ?? 'null');
+				const data = JSON.parse(clientStorage()?.getItem('polytris-settings') ?? 'null');
 				if(Array.isArray(data?.keyboards)&&data.keyboards.length===2&&data.keyboards.every(validKeyboard))keyboards=data.keyboards;
     else if(validKeyboard(data?.keyboard))keyboards[0]=data.keyboard;
     if(validPlayers(data?.players))players=data.players;
@@ -48,7 +49,7 @@ export function createSettings() {
 			} catch { /* Use defaults when storage is unavailable. */ }
 		},
 		save() {
-			try { localStorage.setItem('polytris-settings', JSON.stringify({ soundVolume, ghost, reducedMotion, keyboards, players, keyboard:keyboards[0], gamepad:players[0].bindings })); }
+			try { clientStorage()?.setItem('polytris-settings', JSON.stringify({ soundVolume, ghost, reducedMotion, keyboards, players, keyboard:keyboards[0], gamepad:players[0].bindings })); }
 			catch { /* Keep settings in memory for this session. */ }
 		}
 	};

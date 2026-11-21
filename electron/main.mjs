@@ -1,11 +1,11 @@
 import { app,BrowserWindow,Menu,dialog,ipcMain } from 'electron';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDesktopStorage } from './storage.mjs';
 import { desktopPort,startDesktopServer,trustedGameFrame } from './runtime.mjs';
 
 const appRoot=fileURLToPath(new URL('../',import.meta.url));
-let mainWindow,runtime,quitting=false,starting,exitCode=0;
-// A fixed default origin keeps local records, tutorials and options stable between launches.
+let storage,mainWindow,runtime,quitting=false,starting,exitCode=0;
 // The data directory override is useful for isolated desktop testing.
 if(process.env.POLYTRIS_USER_DATA_DIR)app.setPath('userData',process.env.POLYTRIS_USER_DATA_DIR);
 app.setName('POLYTRIS');
@@ -31,14 +31,15 @@ async function openGame(){
 async function startup(){
  try{
   Menu.setApplicationMenu(null);
-  runtime=await startDesktopServer({appRoot,userData:app.getPath('userData'),port:desktopPort(process.env.POLYTRIS_PORT??'8100')});
+  storage=createDesktopStorage(app.getPath('userData'));
+  runtime=await startDesktopServer({appRoot,userData:app.getPath('userData'),port:desktopPort(process.env.POLYTRIS_PORT)});
   console.log(`POLYTRIS desktop server: ${runtime.origin}`);
   if(quitting)return;
   await openGame();
  }catch(error){
   if(!quitting){
    console.error('POLYTRIS startup failed:',error);
-   const message=error.code==='EADDRINUSE'?`Port ${process.env.POLYTRIS_PORT??8100} is already in use. Close the existing Polytris/Vite/Node server or choose another POLYTRIS_PORT.`:error.message;
+   const message=error.code==='EADDRINUSE'?`Port ${process.env.POLYTRIS_PORT} is already in use. Close the existing Polytris/Vite/Node server or choose another POLYTRIS_PORT.`:error.message;
    dialog.showErrorBox('POLYTRIS could not start',message);exitCode=1;app.quit();
   }
  }
@@ -47,12 +48,17 @@ async function startup(){
 if(!app.requestSingleInstanceLock())app.quit();
 else{
  app.on('second-instance',()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}});
+ ipcMain.on('polytris:storage',(event,operation,key,value)=>{
+  if(!runtime||!storage||!trustedGameFrame(event,mainWindow,runtime.origin)){event.returnValue=null;return;}
+  try{event.returnValue=operation==='get'?storage.getItem(key):operation==='set'?storage.setItem(key,value):null;}catch(error){console.error('POLYTRIS storage failed:',error);event.returnValue=null;}
+ });
  ipcMain.on('polytris:quit',event=>{if(runtime&&trustedGameFrame(event,mainWindow,runtime.origin))app.quit();});
  app.on('window-all-closed',()=>app.quit());
  app.on('activate',()=>{if(runtime&&!quitting)void openGame().catch(error=>{console.error(error);app.quit();});});
  app.on('before-quit',event=>{
   if(quitting)return;
   event.preventDefault();quitting=true;
+  try{storage?.flush();}catch(error){console.error('POLYTRIS save failed:',error);exitCode=1;}
   // Startup may still be binding its socket; always wait for ownership before cleanup.
   void Promise.resolve(starting).then(()=>runtime?.stop()).catch(error=>console.error('POLYTRIS shutdown failed:',error)).finally(()=>{if(exitCode)app.exit(exitCode);else app.quit();});
  });

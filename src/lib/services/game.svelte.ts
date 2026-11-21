@@ -44,7 +44,7 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
  function record() {
   if (!recordRuns||state.mode!=='single'||state.score <= bestScore) return;
   bestScore = state.score;
-  try { localStorage.setItem('polytris-best-score', String(bestScore)); } catch { /* Session record remains available. */ }
+  try { browserStorage()?.setItem('polytris-best-score', String(bestScore)); } catch { /* Session record remains available. */ }
  }
  return {
   get state() { return state; },
@@ -64,7 +64,7 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
   discardRecord(){recorded=true;selectionPending=false;},
   get bestScore() { return bestScore; },
   loadRecord() {
-   try { const saved = Number(localStorage.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }
+   try { const saved = Number(browserStorage()?.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }
   },
   act(action: Action) { const before=state;state = act(state, action);motion.consume(before,state,action);feedback(before,action); effects.consume(state.lastEvent); record(); finishRun(); },
   tick(elapsed: number) { if(state.status==='running'){effects.tick(elapsed);motion.tick(elapsed);attacks.tick(elapsed);} const before=state;state = advance(state, elapsed);feedback(before); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },

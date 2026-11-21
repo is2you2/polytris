@@ -19,7 +19,7 @@ Steam 배포를 목표로 하는 Electron 게임이며, Svelte 클라이언트�
 - `npm run pack:electron`: `dist/electron/`에 실행 가능한 배포 폴더 생성
 - `npm run build:electron`: 현재 운영체제용 배포 파일 생성
 
-정적 빌드는 `vite.config.ts`의 `adapter-static`과 `+layout.ts`의 prerender 설정을 사용합니다. Electron 메인 프로세스가 내장 Node 서버를 실행하고 `http://127.0.0.1:8100`으로 게임을 표시합니다. 같은 포트에서 정적 파일·API·WebSocket을 제공하므로 별도 Node 설치나 서버 실행이 필요하지 않습니다. Steam API 연동은 아직 구현되지 않았습니다. 실행·패키징·데이터 경로는 [Electron 구성](docs/electron.md)을 참고하세요.
+정적 빌드는 `vite.config.ts`의 `adapter-static`과 `+layout.ts`의 prerender 설정을 사용합니다. Electron 메인 프로세스가 내장 Node 서버를 실행하고 운영체제가 배정한 빈 포트의 `http://127.0.0.1:<port>`로 게임을 표시합니다. 같은 포트에서 정적 파일·API·WebSocket을 제공하므로 별도 Node 설치나 서버 실행이 필요하지 않습니다. Steam API 연동은 아직 구현되지 않았습니다. 실행·패키징·데이터 경로는 [Electron 구성](docs/electron.md)을 참고하세요.
 
 메뉴는 마우스·터치와 방향키·Enter/Z·Esc/X로 탐색합니다. 싱글, 컴퓨터 대전, 로컬·LAN 대전과 협동을 지원합니다. 대전에서는 연속 제거가 끝날 때 모은 줄 수·콤보와 대상 레벨에 따라 공격 블록 하나를 보냅니다.
 

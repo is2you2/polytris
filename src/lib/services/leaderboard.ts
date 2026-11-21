@@ -1,3 +1,4 @@
+import { clientStorage } from './client-storage.ts';
 import type { Shape } from './game-rules.js';
 import { validBlock } from './block-collection.ts';
 import { encodeDetails } from './leaderboard-details.ts';
@@ -48,7 +49,7 @@ export async function submitSteamRun(bridge:SteamLeaderboardBridge,run:RunRecord
  return bridge.submit({board:MODE_BOARDS[run.mode??'single'],score:run.score,details:encodeDetails(run)});
 }
 export function browserStorage():RecordStorage|undefined{
- try{return typeof localStorage==='undefined'?undefined:localStorage;}catch{return undefined;}
+ return clientStorage();
 }
 export function steamBridge():SteamLeaderboardBridge|undefined{
  return typeof window==='undefined'?undefined:window.polytris?.leaderboard;

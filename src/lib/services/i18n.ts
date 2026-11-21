@@ -1,3 +1,4 @@
+import { clientStorage } from './client-storage.ts';
 import { writable } from 'svelte/store';
 import ko from '../locales/ko.json' with {type:'json'};
 import en from '../locales/en.json' with {type:'json'};
@@ -14,7 +15,7 @@ export function detectLanguage(languages:readonly string[]):Locale{
  for(const tag of languages){const base=tag.toLowerCase().replaceAll('_','-').split('-')[0];if(isLocale(base))return base;}
  return 'en';
 }
-function storage(){return typeof localStorage==='undefined'?undefined:localStorage;}
+function storage(){return clientStorage();}
 export function setLanguage(value:Locale,persist=true){
  if(!isLocale(value))return;
  language.set(value);

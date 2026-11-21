@@ -2,12 +2,12 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createPolytrisServer } from '../server/app.js';
 
-export function desktopPort(value='8100'){
+export function desktopPort(value='0'){
  if(!/^\d+$/.test(String(value)))throw new Error('POLYTRIS_PORT must be an integer between 0 and 65535.');
  const port=Number(value);if(port>65535)throw new Error('POLYTRIS_PORT must be an integer between 0 and 65535.');return port;
 }
 /** Electron's main process owns the server; no separately installed Node runtime is needed. */
-export async function startDesktopServer({appRoot,userData,port=8100}){
+export async function startDesktopServer({appRoot,userData,port=0}){
  const staticDir=join(appRoot,'server','build');
  try{await access(join(staticDir,'index.html'));}catch{throw new Error('The game build is missing. Run npm run build:server first.');}
  const server=createPolytrisServer({staticDir,rtcSettingsPath:join(userData,'server','rtc-settings.json')});

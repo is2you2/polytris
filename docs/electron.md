@@ -1,6 +1,6 @@
 # Electron 실행과 배포
 
-Electron 메인 프로세스가 기존 `server/app.js`를 직접 가져와 서버를 실행합니다. Svelte 정적 빌드는 `server/build/`에서 제공하고, Electron은 `http://127.0.0.1:8100`으로 접근합니다. API·WebSocket·참가자용 페이지도 같은 포트를 사용합니다. 서버는 `0.0.0.0`에 바인딩하여 LAN QR 초대를 유지합니다. 참가자는 기존 PC·모바일 브라우저로 접속하며 Electron을 설치할 필요가 없습니다.
+Electron 메인 프로세스가 기존 `server/app.js`를 직접 가져와 서버를 실행합니다. Svelte 정적 빌드는 `server/build/`에서 제공하고, Electron은 운영체제가 배정한 빈 포트의 `http://127.0.0.1:<port>`로 접근합니다. API·WebSocket·참가자용 페이지도 같은 포트를 사용합니다. 서버는 `0.0.0.0`에 바인딩하여 LAN QR 초대를 유지합니다. 참가자는 기존 PC·모바일 브라우저로 접속하며 Electron을 설치할 필요가 없습니다.
 
 ## 실행
 
@@ -13,7 +13,7 @@ npm run dev:electron
 
 이미 빌드가 있으면 `npm run start:electron`으로 바로 실행합니다. 기본은 전체 화면이며 F11로 창 모드와 전환합니다. `npm run start:electron -- --windowed`로 처음부터 창 모드로 시작할 수도 있습니다. `--devtools`를 추가하면 개발자 도구를 엽니다.
 
-8100 포트를 사용하는 Vite·Node 서버가 이미 있으면 먼저 종료하세요. 충돌 시 기존 서버에 임의로 연결하지 않고 오류를 표시합니다. `POLYTRIS_PORT` 환경변수로 포트를 지정할 수 있습니다. 포트는 고정해서 쓰는 것을 권장합니다. 브라우저 저장소는 origin 단위이므로 포트를 바꾸면 해당 origin의 별도 기록·설정을 사용합니다. `0`은 임시 포트가 필요한 테스트용입니다.
+기본적으로 포트 `0`으로 요청하여 운영체제가 사용 가능한 포트를 배정합니다. Vite 개발 서버와 동시에 실행할 수 있고, 초대 주소·QR·WebSocket은 실제 배정된 포트를 사용합니다. `POLYTRIS_PORT` 환경변수로 특정 포트를 지정할 수도 있습니다. 명시한 포트가 사용 중이면 오류를 표시합니다. 독립 Node 개발 서버의 기본 포트는 변경하지 않습니다.
 
 ## 패키징
 
@@ -31,7 +31,7 @@ npm run build:electron
 ## 데이터와 종료
 
 - 시스템 언어 자동 선택은 Electron의 OS 우선 언어 목록을 사용하고, 저장된 사용자 선택을 우선 적용합니다.
-- Electron 사용자 데이터 폴더에 기록·언어·옵션·튜토리얼 이력이 저장됩니다. 기존 일반 브라우저의 저장소와는 별도입니다.
+- Electron 사용자 데이터 폴더의 `game-storage.json`에 기록·언어·옵션·튜토리얼 이력이 저장되므로 실행마다 포트가 바뀌어도 유지됩니다. 기존 일반 브라우저의 저장소와는 별도입니다.
 - ICE 설정은 `<userData>/server/rtc-settings.json`에 저장하여 앱 설치 폴더가 읽기 전용이어도 변경·업데이트 후 유지됩니다. 기존 독립 Node 서버의 설정 파일은 자동으로 복사하지 않습니다.
 - `POLYTRIS_USER_DATA_DIR`은 독립 프로필을 사용하는 테스트용 경로 재정의입니다.
 - 메인의 게임 종료 버튼, 운영체제의 창 닫기 모두 내장 서버를 종료하고 WebSocket 참가자를 정리합니다. 같은 프로필의 중복 실행은 기존 창을 앞으로 가져옵니다.
@@ -41,6 +41,6 @@ npm run build:electron
 
 ## 네이티브 연결 경계
 
-렌더러는 Node 통합을 사용하지 않고 context isolation과 sandbox를 활성화합니다. `electron/preload.cjs`는 `window.polytrisDesktop.quit()`과 읽기 전용 시스템 언어 목록만 노출합니다. IPC는 지정된 로컬 게임 origin의 메인 프레임에서 온 요청만 허용하며 임의 파일·셸·일반 IPC 접근을 제공하지 않습니다. 일반 브라우저 참가자에게는 이 브리지가 없습니다. 향후 Steam 리더보드용 `window.polytris` 계약과도 분리되어 있습니다.
+렌더러는 Node 통합을 사용하지 않고 context isolation과 sandbox를 활성화합니다. `electron/preload.cjs`는 `window.polytrisDesktop.quit()`과 읽기 전용 시스템 언어 목록, 게임 전용 키의 저장·조회만 노출합니다. IPC는 지정된 로컬 게임 origin의 메인 프레임에서 온 요청만 허용하며 임의 파일·셸·일반 IPC 접근을 제공하지 않습니다. 일반 브라우저 참가자에게는 이 브리지가 없습니다. 향후 Steam 리더보드용 `window.polytris` 계약과도 분리되어 있습니다.
 
 루트 권한의 CI에서만 실행 테스트를 위해 `--no-sandbox`가 필요할 수 있습니다. 제품 설정에서는 sandbox를 끄지 않으며 일반 사용자 권한으로 실행합니다.
