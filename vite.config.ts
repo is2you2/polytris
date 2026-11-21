@@ -19,7 +19,11 @@ export default defineConfig({
 			},
 
 			// Static client assets are served by the embedded Node/Electron host.
-			adapter: adapter()
+			adapter: adapter({
+				pages: 'build',
+				assets: 'build',
+				strict: true
+			})
 		})
 	]
 });
