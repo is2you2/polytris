@@ -17,6 +17,7 @@ export function createRemoteClient(room:LanRoom,onStream:(stream:MediaStream)=>v
  configureRealtimeReceiver(pc);
  const unsubscribe=room.onEvent(event=>{
   if(event.type==='closed'||event.type==='room-closed'){onState('disconnected');dispose();return;}
+  if(event.type==='rtc-settings'){pc.setConfiguration({...peerConfig,...room.rtcConfiguration});return;}
   if(event.type==='joined'){pc.setConfiguration({...peerConfig,...room.rtcConfiguration});control({type:'language',language:getLanguage()});control({type:'viewport',width:lastWidth,height:lastHeight,pixelRatio:lastPixelRatio});reportReady();}
   if(event.type!=='signal'||!event.signal||event.generation!==room.generation)return;
   const value=event.signal;queue=queue.then(async()=>{

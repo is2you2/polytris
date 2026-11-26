@@ -159,4 +159,4 @@ ICE는 양쪽 모두 `signal: { "type": "ice", "candidate": RTCIceCandidate.toJS
 
 ## WebRTC ICE 설정
 
-게임 옵션 → 네트워크에서 STUN/TURN URL, username, credential을 저장합니다. `server/data/rtc-settings.json`에 영구 저장하며 다음 연결부터 호스트와 참가자에게 전달합니다. 일반 API 및 WebSocket은 모든 Origin을 허용하지만 설정 조회·변경은 서버 PC에서만 가능합니다. 별도의 TURN 서버는 HTTP/WS 공개를 대신하지 않으므로 외부 참가 시 Node 포트도 접근할 수 있어야 합니다.
+게임 옵션 → 네트워크에서 STUN/TURN URL, username, credential을 저장합니다. `server/data/rtc-settings.json`에 영구 저장하며 저장 즉시 연결된 호스트와 참가자에게 전달하고 ICE 재협상을 진행합니다. 외부 접속 주소(http/https 및 필요 시 공개 포트)를 함께 저장하면 방의 초대 주소 선택 목록에 추가되며 해당 주소로 QR을 생성할 수 있습니다. 일반 API 및 WebSocket은 모든 Origin을 허용하지만 설정 조회·변경은 서버 PC에서만 가능합니다. 별도의 TURN 서버는 HTTP/WS 공개를 대신하지 않으므로 외부 참가 시 Node 포트도 접근할 수 있어야 합니다.

@@ -283,5 +283,7 @@
   "{0} LINES!": "{0} LINES!",
   "Credential": "Credential",
   "공격 블록이 2개 쌓이면 3초 뒤 강제 착지!": "Two queued attack pieces? A forced drop follows in 3 seconds!",
-  "콤보가 끊기면 모은 줄 수로 커다란 공격 블록을 보냅니다.": "When a clear streak ends, its accumulated lines become one giant attack piece."
+  "콤보가 끊기면 모은 줄 수로 커다란 공격 블록을 보냅니다.": "When a clear streak ends, its accumulated lines become one giant attack piece.",
+  "외부 접속 주소": "External address",
+  "저장됨 · 즉시 적용": "Saved · Applied immediately"
 }

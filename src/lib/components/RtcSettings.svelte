@@ -3,20 +3,22 @@
  import { onMount } from 'svelte';
  import PixelText from './PixelText.svelte';
  type IceServer={stun:string;turn:string;username:string;credential:string};
+ let externalAddress=$state('');
  let servers=$state<IceServer[]>([]),status=$state(''),busy=$state(false),loaded=$state(false);
  async function load(){
-  try { const response=await fetch('/api/rtc-settings');if(!response.ok)throw Error(tr("서버 PC에서 설정해주세요"));const value=await response.json();servers=value.iceServers.map((server:RTCIceServer)=>{const urls=Array.isArray(server.urls)?server.urls:[server.urls];return {stun:urls.filter(url=>/^stuns?:/i.test(url)).join('\n'),turn:urls.filter(url=>/^turns?:/i.test(url)).join('\n'),username:server.username??'',credential:typeof server.credential==='string'?server.credential:''};});if(!servers.length)servers=[{stun:'',turn:'',username:'',credential:''}];loaded=true; }
+  try { const response=await fetch('/api/rtc-settings');if(!response.ok)throw Error(tr("서버 PC에서 설정해주세요"));const value=await response.json();externalAddress=value.externalAddress??'';servers=value.iceServers.map((server:RTCIceServer)=>{const urls=Array.isArray(server.urls)?server.urls:[server.urls];return {stun:urls.filter(url=>/^stuns?:/i.test(url)).join('\n'),turn:urls.filter(url=>/^turns?:/i.test(url)).join('\n'),username:server.username??'',credential:typeof server.credential==='string'?server.credential:''};});if(!servers.length)servers=[{stun:'',turn:'',username:'',credential:''}];loaded=true; }
   catch(error){status=error instanceof Error?error.message:tr("서버에 연결하지 못했습니다");}
  }
  async function save(){busy=true;status='';try{
   for(const server of servers){if(server.stun.split(/\s+/).filter(Boolean).some(url=>!/^stuns?:/i.test(url))||server.turn.split(/\s+/).filter(Boolean).some(url=>!/^turns?:/i.test(url)))throw Error(tr("STUN에는 stun:, TURN에는 turn: 주소를 입력해주세요"));}
-  const response=await fetch('/api/rtc-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({iceServers:servers.map(server=>({urls:[...server.stun.split(/\s+/),...server.turn.split(/\s+/)].filter(Boolean),username:server.username,credential:server.credential})).filter(server=>server.urls.length)})});
-  if(!response.ok){const value=await response.json();throw Error(value.message??tr("저장하지 못했습니다"));}status=tr("저장됨 · 다음 연결부터 적용");
+  const response=await fetch('/api/rtc-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({externalAddress:externalAddress.trim(),iceServers:servers.map(server=>({urls:[...server.stun.split(/\s+/),...server.turn.split(/\s+/)].filter(Boolean),username:server.username,credential:server.credential})).filter(server=>server.urls.length)})});
+  if(!response.ok){const value=await response.json();throw Error(value.message??tr("저장하지 못했습니다"));}status=tr("저장됨 · 즉시 적용");
  }catch(error){status=error instanceof Error?error.message:tr("저장하지 못했습니다");}finally{busy=false;}}
  onMount(()=>{void load();});
 </script>
 <div class="rtc-settings">
  <h2><PixelText text="WebRTC" /></h2>
+ <label>{tr("외부 접속 주소")}<input type="url" placeholder="https://play.example.com:8100" bind:value={externalAddress} disabled={!loaded||busy} /></label>
  {#each servers as server,i}
  <fieldset><legend>ICE {i+1}</legend>
  <label>STUN<textarea rows="2" placeholder="stun:example.com:3478" bind:value={server.stun}></textarea></label>

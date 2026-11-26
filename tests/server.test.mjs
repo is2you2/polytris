@@ -193,6 +193,20 @@ test('ICE settings validate, persist across server restart, and reach both peers
  const guest=await client(t,second.ws,{origin:'https://guest.example'});guest.send({type:'join',roomId:r.roomId,role:'participant'});
  assert.deepEqual((await guest.next('joined')).rtcConfiguration,settings);assert.deepEqual((await h.next('peer-joined')).rtcConfiguration,settings);
  assert.equal((await second.request(`/api/rooms/${r.roomId}`)).data.rtcConfiguration,undefined);
+ const updated={iceServers:[{urls:['stun:updated.example:3478']}],externalAddress:'https://play.example.com:8443'};
+ assert.equal((await second.request('/api/rtc-settings',put(updated))).status,200);
+ assert.deepEqual((await h.next('rtc-settings')).rtcConfiguration,{iceServers:updated.iceServers});
+ assert.deepEqual((await guest.next('rtc-settings')).rtcConfiguration,{iceServers:updated.iceServers});
+ const changed=m=>m.type==='room-state'&&m.room.joinUrls.some(url=>url.includes('play.example.com'));
+ const hostRoom=(await h.next(changed)).room,guestRoom=(await guest.next(changed)).room;
+ assert.ok(hostRoom.joinUrls.includes(`https://play.example.com:8443/?room=${r.roomId}`));assert.deepEqual(guestRoom.joinUrls,hostRoom.joinUrls);
+ assert.equal((await second.request('/api/network')).data.externalAddress,updated.externalAddress);
+ assert.equal((await second.request('/api/rtc-settings',put({...updated,externalAddress:'javascript:alert(1)'}))).status,400);
+ assert.equal((await second.request('/api/rtc-settings',put({...updated,externalAddress:'https://user:secret@example.com'}))).status,400);
+ const restarted=await fixture(t,{rtcSettingsPath:path});assert.deepEqual((await restarted.request('/api/rtc-settings')).data,updated);
+ assert.equal((await second.request('/api/rtc-settings',put({iceServers:[]}))).status,200);
+ assert.ok(!(await h.next(m=>m.type==='room-state'&&!m.room.joinUrls.some(url=>url.includes('play.example.com')))).room.joinUrls.some(url=>url.includes('play.example.com')));
+
 });
 
 

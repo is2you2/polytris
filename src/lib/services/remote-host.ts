@@ -35,6 +35,11 @@ export function createRemoteHost(room:LanRoom,media:(player:number)=>MediaStream
  }
  const unsubscribe=room.onEvent(event=>{
   if(disposed)return;
+  if(event.type==='rtc-settings')for(const [id,peer] of peers){
+   try{peer.pc.setConfiguration({...peerConfig,...room.rtcConfiguration});peer.pc.restartIce();
+    void peer.pc.createOffer({iceRestart:true}).then(offer=>peer.pc.setLocalDescription(offer)).then(()=>room.send({type:'signal',to:id,generation:peer.generation,signal:{type:'offer',sdp:peer.pc.localDescription!.sdp}})).catch(()=>room.fail('영상 연결을 구성하지 못했습니다'));
+   }catch{room.fail('영상 연결을 구성하지 못했습니다');}
+  }
   if(event.type==='peer-joined'&&event.playerId!==undefined&&event.generation!==undefined){if(event.viewport)viewport(event.playerId,event.viewport.width,event.viewport.height,event.viewport.pixelRatio);add(event.playerId,event.generation);}
   if(event.type==='peer-left'&&event.playerId!==undefined)remove(event.playerId);
   if(event.type==='signal'&&event.from!==undefined&&event.signal&&peers.get(event.from)?.generation===event.generation)peers.get(event.from)?.signal(event.signal);

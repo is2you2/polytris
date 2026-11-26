@@ -41,7 +41,7 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
  const rooms = createRooms({ maxRooms, pendingRoomMs });
  const peers = new Set();
  let port = 0, timer, stopping = false;
- const network = () => networkInfo(addresses, port, clientPort ?? port);
+ const network = () => ({...networkInfo(addresses, port, clientPort ?? port),externalAddress:rtcSettings.get().externalAddress});
  const publicRoom = room => ({ ...roomSnapshot(room), joinUrls: invitationUrls(network(), room.id) });
  function send(peer, message) {
   if (!peer || peer.ws.readyState !== WebSocket.OPEN) return;
@@ -95,8 +95,8 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    }
    peer.room = room; peer.role = message.role;
    clearTimeout(peer.joinTimer);
-   send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room), rtcConfiguration: rtcSettings.get() });
-   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', rtcConfiguration: rtcSettings.get(), roomId: room.id, playerId: peer.playerId, generation: peer.generation, ...(message.viewport?{viewport:{width:Math.round(message.viewport.width),height:Math.round(message.viewport.height),...(message.viewport.pixelRatio===undefined?{}:{pixelRatio:message.viewport.pixelRatio})}}:{}) });
+   send(peer, { type: 'joined', role: peer.role, playerId: peer.playerId, generation: peer.generation, room: publicRoom(room), rtcConfiguration: {iceServers:rtcSettings.get().iceServers} });
+   if (peer.role === 'participant') send(room.host, { type: 'peer-joined', rtcConfiguration: {iceServers:rtcSettings.get().iceServers}, roomId: room.id, playerId: peer.playerId, generation: peer.generation, ...(message.viewport?{viewport:{width:Math.round(message.viewport.width),height:Math.round(message.viewport.height),...(message.viewport.pixelRatio===undefined?{}:{pixelRatio:message.viewport.pixelRatio})}}:{}) });
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
   }
@@ -200,7 +200,14 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
      requireValue(origin && origin.protocol === 'http:' && [req.headers.host, `localhost:${clientPort ?? port}`, `127.0.0.1:${clientPort ?? port}`, ...discoverAddresses().map(entry=>new URL(originFor(entry.address,clientPort ?? port)).host)].includes(origin.host), 'HOST_ONLY', '서버 PC에서 설정해주세요.', 403);
     }
     if(req.method === 'GET') { json(res,200,rtcSettings.get());return; }
-    if(req.method === 'PUT') { json(res,200,await rtcSettings.set(await body(req, 65536)));return; }
+    if(req.method === 'PUT') {
+     const settings=await rtcSettings.set(await body(req,65536));
+     for(const room of rooms.values()){
+      broadcast(room,{type:'rtc-settings',rtcConfiguration:{iceServers:settings.iceServers}});
+      broadcast(room,{type:'room-state',room:publicRoom(room)});
+     }
+     json(res,200,settings);return;
+    }
     throw new ProtocolError('METHOD_NOT_ALLOWED','Method not allowed.',405);
    }
    if (req.method === 'GET' && url.pathname === '/api/health') { json(res, 200, { ok: true }); return; }

@@ -28,5 +28,5 @@ export function networkInfo(addresses, port, clientPort) {
  };
 }
 export function invitationUrls(network, roomId) {
- return network.addresses.map(entry => `${entry.clientOrigin}/?room=${encodeURIComponent(roomId)}`);
+ return [...new Set([...network.addresses.map(entry=>entry.clientOrigin),...(network.externalAddress?[network.externalAddress]:[])])].map(origin=>`${origin}/?room=${encodeURIComponent(roomId)}`);
 }
