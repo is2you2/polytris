@@ -23,7 +23,10 @@ export default defineConfig({
 				pages: 'build',
 				assets: 'build',
 				strict: true
-			})
+			}),
+			paths: {
+				base: '/polytris'
+			}
 		})
 	]
 });
