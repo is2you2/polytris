@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { focusGame } from '#lib/services/focus.js';
  import { tr, language, initializeLanguage } from '#lib/services/i18n.js';
  import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
 	import PixelText from '#lib/components/PixelText.svelte';
@@ -23,7 +24,7 @@
  $effect(()=>audio.setVolume(settings.soundVolume));
 	onMount(() => {const systemLanguages=window.polytrisDesktop?.systemLanguages;initializeLanguage(systemLanguages?.length?systemLanguages:undefined);settings.load();participantRoom=roomFromUrl(location.href);const unlock=()=>audio.unlock();window.addEventListener('keydown',unlock,true);return ()=>{window.removeEventListener('keydown',unlock,true);room.leave();audio.dispose();};});
 	let content: HTMLElement;
-	$effect(() => { app.screen; if (content) content.focus(); });
+	$effect(() => { app.screen; if (content) focusGame(content); });
 </script>
 <svelte:head><title>{$language && tr("POLYTRIS — 느긋하고 엉뚱한 블록 파티")}</title><meta name="description" content={$language && tr("느긋한 속도, 제멋대로인 모양. 천천히 쌓고 함께 웃는 폴리트리스 블록 파티.")} /></svelte:head>
 <svelte:window onpointerdown={()=>audio.unlock()} onkeydown={(event) => {
@@ -34,7 +35,7 @@
  if (['ArrowDown', 'ArrowUp'].includes(event.key) && !editing) {
   const buttons = Array.from(content.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
   const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-  if (buttons.length) { event.preventDefault(); const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length; buttons[next].focus(); }
+  if (buttons.length) { event.preventDefault(); const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length; focusGame(buttons[next]); }
  }
 }} />
 <div class="app-shell" class:menu-screen={!participantRoom&&app.screen === 'home'} class:in-game={Boolean(participantRoom)||app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>

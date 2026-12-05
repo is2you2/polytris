@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { focusGame } from '#lib/services/focus.js';
  import { tr } from '#lib/services/i18n.js';
  import type { GameAudio } from '#lib/services/game-audio.js';
  import { onMount, untrack } from 'svelte';
@@ -40,7 +41,7 @@
   return hitTest(surface.layout.targets,point.x,point.y);
  }
  function pointerdown(event:PointerEvent){
-  event.preventDefault();canvas.focus();if(!input.ready(performance.now()))return;const t=target(event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)game.selectBlock(t.selectionIndex);else if(t)command(t.command);
+  event.preventDefault();focusGame(canvas);if(!input.ready(performance.now()))return;const t=target(event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)game.selectBlock(t.selectionIndex);else if(t)command(t.command);
  }
  function pointermove(event:PointerEvent){canvas.style.cursor=target(event)?'pointer':'default';}
  onMount(()=>{
@@ -54,7 +55,7 @@
    options.rows=chooseBoardRows(surface.width,surface.height);
    presentCanvas(canvas,rect,ratio,surface);
   };
-  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();game.restart();canvas.focus();
+  const observer=new ResizeObserver(resize);observer.observe(container);window.addEventListener('resize',resize);resize();game.restart();focusGame(canvas);
   let frame=0,last=performance.now(),previousStatus='',partyTime=0,endAge=0;
   const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){

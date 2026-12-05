@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { focusGame } from '#lib/services/focus.js';
  import { tr } from '#lib/services/i18n.js';
  import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
  import { onMount } from 'svelte';
@@ -18,7 +19,7 @@
  const keys=$derived(settings.keyboards[settings.players[0].keyboard??0]);
  function next(){if(step<2)step++;else oncomplete();}
  onMount(()=>{
-  const previous=document.activeElement;nextButton.focus();
+  const previous=document.activeElement;focusGame(nextButton);
   function key(event:KeyboardEvent){
    event.stopImmediatePropagation();
    const action=menuKey(event,editingMenuTarget(event.target));
@@ -27,7 +28,7 @@
    else if(event.key==='ArrowLeft'){event.preventDefault();step=Math.max(0,step-1);}
    else if(event.key==='Tab'){
     const buttons=[...panel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')],index=buttons.indexOf(document.activeElement as HTMLButtonElement);
-    event.preventDefault();buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length]?.focus();
+    event.preventDefault();focusGame(buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length]);
    }
   }
   window.addEventListener('keydown',key,true);window.addEventListener('keyup',block,true);
@@ -40,7 +41,7 @@
    previousPads=current;initialized=true;frame=requestAnimationFrame(poll);
   }
   frame=requestAnimationFrame(poll);
-  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',block,true);if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();};
+  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',block,true);if(previous instanceof HTMLElement&&previous.isConnected)focusGame(previous);};
  });
 </script>
 <div class="tutorial-backdrop">

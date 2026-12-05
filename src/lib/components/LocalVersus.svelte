@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { focusGame } from '#lib/services/focus.js';
  import { tr } from '#lib/services/i18n.js';
  import { onMount, untrack } from 'svelte';
  import type { App } from '#lib/services/app.svelte.js';
@@ -40,7 +41,7 @@
  function receive(player:number,message:ControllerMessage){receivers[player]?.(message);}
  function backgroundPause(){inputs.forEach(input=>input.dispatch({type:'releaseAll'},performance.now()));pause();}
  function target(i:number,event:PointerEvent){const surface=hosts[i]?.surfaces[0];if(!surface?.layout)return;const p=canvasPoint(canvases[i].getBoundingClientRect(),event.clientX,event.clientY,surface.width,surface.height);return hitTest(surface.layout.targets,p.x,p.y);}
- function pointerdown(i:number,event:PointerEvent){event.preventDefault();canvases[i].focus();if(!inputs[i].ready(performance.now()))return;const t=target(i,event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)games[i].selectBlock(t.selectionIndex);else if(t)inputs[i].dispatch({type:'command',command:t.command},performance.now());}
+ function pointerdown(i:number,event:PointerEvent){event.preventDefault();focusGame(canvases[i]);if(!inputs[i].ready(performance.now()))return;const t=target(i,event);if(t?.command==='pick-shape'&&t.selectionIndex!==undefined)games[i].selectBlock(t.selectionIndex);else if(t)inputs[i].dispatch({type:'command',command:t.command},performance.now());}
  onMount(()=>{
   hosts=games.map((_,i)=>createCanvasHost(canvases[i],panels[i],1,duelResolution));
   sounds.forEach(sound=>sound.monitor(true));
@@ -48,7 +49,7 @@
    hosts.forEach((host,i)=>{const r=panels[i].getBoundingClientRect(),ratio=window.devicePixelRatio;host.resize(0,r.width,r.height,ratio);canvases[i].dataset.playerId=String(i);presentCanvas(canvases[i],r,ratio,host.surfaces[0]);});
    options.rows=Math.min(...hosts.map(host=>chooseBoardRows(host.surfaces[0].width,host.surfaces[0].height,true)));
   };
-  const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();reset();canvases[0].focus();
+  const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();reset();focusGame(canvases[0]);
   let frame=0,last=performance.now(),clock=0,endAge=0;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){

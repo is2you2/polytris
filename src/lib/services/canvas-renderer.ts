@@ -1,3 +1,4 @@
+import { renderLobby,type LobbyView } from './canvas-lobby.ts';
 import { tr } from './i18n.ts';
 import { arenaRasterCache, boardRasterId } from './raster-cache.ts';
 import { notificationSlots, notificationOpacity } from './notification-layout.ts';
@@ -14,6 +15,7 @@ import { partyBackdrop, partyBurst } from './party-art.ts';
 import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
+ lobby?:LobbyView;
  coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
  opponents?:{playerId:number;name?:string;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
@@ -66,6 +68,7 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
  try{
+  if(view.lobby){const layout=arenaLayout(width,height,'running',undefined,false,false,view.state.board.length,undefined,view.state.board[0].length);layout.targets=[];renderLobby(ctx,width,height,view.lobby);return layout;}
   // Low-resolution stream tests still need complete, reachable result/hold-selection menus.
   const scale=view.state.status==='running'?1:Math.min(1,width/280,height/270);
   if(scale===1)return renderArenaContent(ctx,width,height,view);

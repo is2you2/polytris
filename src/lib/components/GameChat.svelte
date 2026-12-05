@@ -1,11 +1,12 @@
 <script lang="ts">
+ import { focusGame } from '#lib/services/focus.js';
  import { tr } from '#lib/services/i18n.js';
  import { onMount, tick } from 'svelte';
  import PixelText from './PixelText.svelte';
  import type { LanRoom } from '#lib/services/lan-room.svelte.js';
  let {room,active=true,onchange=()=>{}}:{room:LanRoom;active?:boolean;onchange?:(open:boolean)=>void}=$props();
  let opened=$state(false),text=$state(''),keyboardInset=$state(0);let field=$state<HTMLInputElement>();
- export async function open(){if(!active)return;opened=true;onchange(true);await tick();field?.focus();}
+ export async function open(){if(!active)return;opened=true;onchange(true);await tick();focusGame(field);}
  function close(){opened=false;onchange(false);}
  function send(event:SubmitEvent){event.preventDefault();if(text.trim()){room.sendChat(text);text='';}close();}
  $effect(()=>{if(!active&&opened)close();});
