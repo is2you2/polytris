@@ -112,3 +112,47 @@ All Polytris multiplayer host surfaces now use `remoteResolution`, the same 640�
 ### Module server selection
 
 When a module opens a room, Ember reads the shared `servers.value` registry in `global.svelte.ts`. An explicit module `server` parameter takes precedence; otherwise online, non-draft registered servers are checked in registry order before local-runtime and browser-origin fallbacks. Each candidate must expose Remote Play v1 at `/api/remote-play`; unavailable candidates are skipped. The selected origin is returned as `context.serverOrigin` and used for signaling and invitation discovery. Account tokens and saved credentials are never sent to the module or reused for the anonymous Remote Play socket. Selection is a snapshot at room creation; an active room does not migrate when registry status changes.
+
+### Shared-memory modules
+
+For a top-level page with `emberIsolation=1`, Ember serves COOP `same-origin` and COEP `credentialless` from its Node server; other pages retain their existing embedding behavior. CORP is `cross-origin`. Add `emberIsolation=required` to a header-enabled module URL to enter this mode automatically. Its existing service worker adds isolation headers for same-origin static responses explicitly requesting `emberIsolation=1`, preserving push/offline/ZIP VFS behavior. On a secure first load without isolation the client performs at most one worker-bootstrap reload. Cross-origin module iframes delegate `cross-origin-isolated`; modules must provide compatible COEP. CORS policy remains independently controlled by OPENCORS.
+
+For a static module origin without custom response headers, the explicit module URL query `emberIsolation=credentialless` enables a credentialless iframe so that a module's own COI worker can bootstrap. This uses ephemeral module storage and must not be used for games requiring persistent local saves; use a header-enabled origin or a same-origin ZIP/VFS module instead. Ordinary modules retain their existing storage context. Validate actual `crossOriginIsolated` before starting shared-memory WASM. HTTP LAN IP origins cannot bootstrap secure service workers; use HTTPS or loopback for the emulator host. Stream-only guests do not require shared memory.
+
+Modules may request `view:fullscreen` through the MessagePort API in response to a user gesture. Ember requests fullscreen on the top-level `document.documentElement`, including the module and shared chat overlay. While the module slot is active, fullscreen pins `isCleanScreen=true` and `isMenuExpanded=shrink`; it restores the previous values on exit independently of input focus. The browser still enforces fullscreen user activation.
+
+A module may bootstrap its own service worker while the parent is still unisolated, then request `view:require-isolation`. Ember reloads its own isolated top-level URL and preserves the module URL/server selection. The module iframe returns with `emberIsolation=required`; its already-active worker can now supply COEP before the navigation is checked. This supports headerless static module hosting without switching to ephemeral credentialless storage. mGBA uses this bootstrap automatically.
+
+### Module slot and remote controller layout
+
+Remote receivers occupy the same `SubAct=iframe` content slot as ordinary modules. A live remote invitation selects the receiver; otherwise the module address form/viewer is shown. Switching content tabs preserves the connection but releases held inputs, pauses audio and disables remote keyboard/gamepad handlers. Right-clicking the module tab closes the current module or remote connection. Closing a receiver clears its invitation parameters and does not launch a remembered game iframe. Shared remote chat logs use 16px in both orientations.
+
+Invitation links use Ember's configured shared page base (`QRCodeHeader`, including a custom `rootAddress`) and preserve its path, independently from the signaling server in the `server` parameter. Reachable registered server addresses are not replaced by automatically discovered NIC addresses. A configured server `EXTERNAL` address explicitly overrides the advertised backend; discovery is otherwise used to replace loopback for LAN guests. Existing module/room/fragment parameters are removed before constructing the receiver invitation.
+
+### Display policy
+
+A module may declare `display: { mode: 'fixed' | 'adaptive', scaling?: 'integer' | 'fit', pixelated?: boolean }` in its RemoteDescriptor. Missing/unknown policies default to adaptive for compatibility with existing clients such as Polytris.
+
+For `fixed`, Ember keeps the received video's actual native raster, fits it proportionally into the module width/height and anchors it to the top, matching the legacy mGBA receiver. Portrait viewports use the full available width. Explicit integer scaling remains available in physical display pixels. GBA (240×160), GB (160×144) and live source-resolution changes are detected from decoded frames, not hard-coded metadata. Resizing only changes CSS placement and never requests host viewport reconstruction. mGBA advertises fixed/fit/pixelated explicitly.
+
+For `adaptive`, Ember sends the visible viewport at join and resize, and maintains the existing capped receiver raster. The host owns responsive layout and its transmission-resolution limit. `pixelated` defaults to true for both policies; `scaling: 'fit'` allows proportional fractional scaling for fixed streams. Pointer coordinates are normalized against the displayed canvas image, excluding surrounding margins. Both policies keep the latest-frame drain and separate audio path.
+
+Shared game overlays provide a fullscreen toggle beside the chat button on both host and receiver. The toggle targets the top-level document and uses the common menu-state snapshot/restore logic. In embedded mGBA, the native touch controller hides its legacy chat bubble so that only Ember's shared overlay is visible; standalone mGBA retains its own chat control.
+
+`view:enter-fullscreen` enters page fullscreen without toggling an already fullscreen page off. Module start gestures should use it; the shared overlay button uses `view:fullscreen`-equivalent toggle behavior.
+
+### Host input settings
+
+Modules supporting Ember-managed host bindings declare `inputSettings:true` in RemoteDescriptor. Ember shows a host settings button and uses the exact same bindings component as the receiver: gamepad selection, keyboard buttons, pad buttons and optional axes; unsupported controls remain disabled. Bindings persist on Ember's origin as `ember.remote-input.<gameId>`.
+
+The module receives `{type:'input-configuration',config:{keys,pads,axes,padIndex}}` on room creation and on every change, plus `{type:'input-settings',open:true|false}` when the shared editor opens/closes. `keys` maps control IDs to KeyboardEvent.code, `pads` to Gamepad button indices, `axes` to axis indices; `padIndex:-1` means all connected gamepads. The module applies these to its local host controller, releases and suppresses host input while the editor is open, and leaves remote controllers active. Closing the editor restores iframe focus; unloading the module removes the capability. Embedded modules should hide their own input editor; standalone operation can retain it.
+
+The module iframe also allows sandbox modals (`allow-modals`); browser restrictions for cross-origin native dialogs can still apply.
+
+### Keyboard ownership and membership notices
+
+Ember app-level shortcuts yield to module iframe focus and remote/host input overlays, and to game events that have already been handled (`defaultPrevented`). Game keyboard handlers keep receiving their own events. Returning focus to ordinary Ember controls restores the app shortcuts.
+
+Ember owns default membership logs. The anonymous signaling server broadcasts `rp:participant-joined` and `rp:participant-left` with `{peerId,role,playerNumber}` to the host and participants; joining clients also receive the current room roster. Host is P1, and the lowest free participant number is reused. Each Ember client renders localized System entries (`P2 joined` / `P2 left`, or the selected language) in the shared chat overlay and history. Duplicate events are suppressed, and state resets with the room. These logs work even when `descriptor.chat` is false or omitted; that flag controls custom game chat input only.
+
+Modules must not publish their own membership chat messages. mGBA only releases/reuses controller slots and held inputs. RTC state and game admission remain module responsibilities; the default notices describe signaling room membership. A host leaving emits its departure event before closing the room.

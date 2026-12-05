@@ -5,7 +5,8 @@ export function connectEmberModule(timeoutMs=8000){
  if(window.parent===window)return Promise.reject(Error('Open this game as an Ember module'));
  return new Promise<ReturnType<typeof session>>((resolve,reject)=>{
   const nonce=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16)).join('');
-  const target=(()=>{try{return new URL(document.referrer).origin;}catch{return '*';}})();
+  // An iframe's own service-worker reload can replace referrer with its own URL.
+  const target=(()=>{try{const ancestor=location.ancestorOrigins?.[0];if(ancestor)return new URL(ancestor).origin;const origin=new URL(document.referrer).origin;return origin===location.origin?'*':origin;}catch{return '*';}})();
   const announce=()=>window.parent.postMessage({scope:'ember.remote-play',version:1,type:'ready',nonce},target);
   const timer=setTimeout(()=>{cleanup();reject(Error('Ember remote-play API is unavailable'));},timeoutMs),retry=setInterval(announce,250);
   function cleanup(){clearTimeout(timer);clearInterval(retry);window.removeEventListener('message',receive);}
