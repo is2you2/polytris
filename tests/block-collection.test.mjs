@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shapeKey,collectBlock,validBlock } from '../src/lib/services/block-collection.ts';
@@ -29,12 +30,12 @@ test('the game collects active/held shapes and excludes unseen queue entries',()
  let state=newGame(random);assert.equal(state.collection.maxCells,4);assert.equal(state.collection.shapes.length,1);
  state=receiveAttack(state,8,44);assert.equal(state.collection.maxCells,4);
  state=act(state,'hold',random);assert.equal(state.active.cells.length,8);assert.equal(state.collection.maxCells,8);assert.equal(state.collection.shapes.length,1);
- state=act({...state,board:blank()},'drop',random);assert.equal(state.collection.maxCells,8);
+ state=forceDrop({...state,board:blank()},random);assert.equal(state.collection.maxCells,8);
  state=act(state,'hold',random);assert.equal(state.collection.shapes.length,1);
 });
 test('even a large piece blocked at spawn is retained as the ending candidate',()=>{
  let state=newGame(random);state=receiveAttack(state,9,12);const board=blank();const shape=state.incoming[0],spawnX=Math.floor((10-Math.max(...shape.cells.map(c=>c.x))-1)/2),cell=shape.cells[0];board[cell.y][spawnX+cell.x]='blue';
- state={...state,board,active:{...l,x:0,y:15}};state=act(state,'drop',random);assert.equal(state.status,'over');assert.equal(state.collection.maxCells,9);
+ state={...state,board,active:{...l,x:0,y:15}};state=forceDrop(state,random);assert.equal(state.status,'over');assert.equal(state.collection.maxCells,9);
 });
 test('Steam shape details round-trip exactly within 64 integers, with mirrors preserved',()=>{
  for(const block of [l,mirror,complexShape(20,random)]){

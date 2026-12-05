@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAttackPressure } from '../src/lib/services/attack-pressure.ts';
@@ -16,7 +17,7 @@ test('pause freezes pressure, dequeueing below the threshold cancels it and arri
  const pressure=createAttackPressure(2);let s=queued(2);pressure.tick(s,1000);
  pressure.tick({...s,status:'paused'},5000);assert.equal(pressure.state.remainingMs,2000);
  s=receiveAttack(s,5,33,1);pressure.tick(s,500);assert.equal(pressure.state.remainingMs,1500);
- s=act(s,'drop');pressure.sync(s);assert.equal(pressure.state.remainingMs,3000);
+ s=forceDrop(s);pressure.sync(s);assert.equal(pressure.state.remainingMs,3000);
  s=act(s,'hold');pressure.sync(s);assert.equal(s.incoming.length,1);assert.equal(pressure.state.remainingMs,null);
 });
 test('host match forces one real placement and activates the attack via the existing action path',()=>{
@@ -28,7 +29,7 @@ test('host match forces one real placement and activates the attack via the exis
 
 test('a voluntary placement gives the newly spawned piece its own full countdown',()=>{
  const pressure=createAttackPressure(2);let s=queued(3);pressure.tick(s,2900);assert.equal(pressure.state.remainingMs,100);
- s=act(s,'drop');pressure.sync(s);assert.equal(s.incoming.length,2);assert.equal(pressure.state.remainingMs,3000);
+ s=forceDrop(s);pressure.sync(s);assert.equal(s.incoming.length,2);assert.equal(pressure.state.remainingMs,3000);
  assert.equal(pressure.tick(s,100),false);assert.equal(pressure.state.remainingMs,2900);
 });
 

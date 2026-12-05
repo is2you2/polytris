@@ -1,5 +1,5 @@
 import { createAttackPressure } from './attack-pressure.ts';
-import { newGame, act, advance, receiveAttack, attackExperience, attackSize, gameDifficulty, adjustExperience, type Action, type GameState } from './game-rules.ts';
+import { newGame, act, advance, forceDrop, receiveAttack, attackExperience, attackSize, gameDifficulty, adjustExperience, type Action, type GameState } from './game-rules.ts';
 import { mixSeed } from './game-random.ts';
 export type AttackDelivery={id:number;from:number;to:number;cells:number;experience:number;seed:number};
 /** Future host-side match coordinator; renderers and WebRTC peers never advance their own copy. */
@@ -35,12 +35,16 @@ export function createVersusSession(playerCount:number,seed:number,rows=20){
    const before=states;
    states=states.map((state,index)=>index===playerId?act(state,action):state);resolveAttacks(before,states);
   },
+  forceDrop(playerId:number){
+   if(!states[playerId])throw new RangeError('Unknown player');
+   const before=states;states=states.map((state,index)=>index===playerId?forceDrop(state):state);resolveAttacks(before,states);
+  },
   tick(elapsed:number){
    const before=states;
    states=states.map(state=>advance(state,elapsed));
    resolveAttacks(before,states);
    const forced=states.flatMap((state,i)=>pressure[i].tick(state,elapsed)?[i]:[]),previous=states;
-   states=states.map((state,i)=>forced.includes(i)?act(state,'drop'):state);resolveAttacks(previous,states);
+   states=states.map((state,i)=>forced.includes(i)?forceDrop(state):state);resolveAttacks(previous,states);
    forced.forEach(i=>pressure[i].afterDrop(states[i]));
   },
   drainAttacks(){const result=deliveries;deliveries=[];return result;}

@@ -1,9 +1,10 @@
+import {forcePlayerDrop} from './drop-control.ts';
 import { createAttackPressure } from './attack-pressure.ts';
 import type { Action } from './game-rules.ts';
 import { mixSeed } from './game-random.ts';
 import { attackExperience, attackSize, gameDifficulty, type GameState } from './game-rules.ts';
 export type MatchResult='WIN'|'LOSE'|'DRAW';
-export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number,experience?:number):void;adjustExperience(delta:number):void;end():void;act(action:Action):void};
+export type MatchPlayer={readonly state:GameState;receive(cells:number,seed:number,from?:number,experience?:number):void;adjustExperience(delta:number):void;end():void;act(action:Action):void;forceDrop?():void};
 /** One host owns both boards; gifts preserve base indices while transferring difficulty XP. */
 export function createVersusMatch(players:MatchPlayer[],seed:number,activeIds=players.map((_,i)=>i)){
  if(players.length<2||players.length>4)throw new RangeError('Versus requires 2–4 players');
@@ -16,7 +17,7 @@ export function createVersusMatch(players:MatchPlayer[],seed:number,activeIds=pl
   tick(elapsed:number){
    this.resolve();if(result)return;
    const forced=players.flatMap((player,i)=>pressure[i].tick(player.state,elapsed)?[i]:[]);
-   forced.forEach(i=>players[i].act('drop'));
+   forced.forEach(i=>forcePlayerDrop(players[i]));
    this.resolve();forced.forEach(i=>pressure[i].afterDrop(players[i].state));
   },
   resolve(){

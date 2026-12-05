@@ -24,6 +24,7 @@ export function createPieceMotion(){
      offsetY:before.active.y+old.height/2-after.active.y-next.height/2+(rotation?.offsetY??0)*residual};
    }else if(action==='drop'){
     const y=landingY??ghostY(before);
+    if(y<=before.active.y)return;
     drops=[...drops.slice(-3),{age:0,piece:{...before.active,y},fromY:before.active.y,distance:y-before.active.y}];rotation=null;
    }else if(action==='hold')rotation=null;
   },

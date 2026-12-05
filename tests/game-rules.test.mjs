@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, advance, fits, rotate, normalize, clearRows, ghostY, difficulty, complexShape, WIDTH, HEIGHT, FALL_MS, LOCK_MS } from '../src/lib/services/game-rules.ts';
@@ -18,7 +19,7 @@ test('new game has an empty board, three previews, valid spawn and four-cell pie
 });
 test('seven-bag supplies all seven distinct tetrominoes before repeating',()=>{
  let s=newGame(random);const seen=new Set();
- for(let i=0;i<7;i++) { seen.add(JSON.stringify(s.active.cells));s=act({...s,board:emptyBoard()},'drop',random); }
+ for(let i=0;i<7;i++) { seen.add(JSON.stringify(s.active.cells));s=forceDrop({...s,board:emptyBoard()},random); }
  assert.equal(seen.size,7);
 });
 test('movement stops at walls and settled cells',()=>{
@@ -37,7 +38,7 @@ test('four rotations restore a shape; wall kicks keep rotations inside board',()
 test('soft drop scores; ghost matches hard-drop placement and new piece spawns',()=>{
  let s=stateWith();s=act(s,'down',random);assert.equal(s.active.y,1);assert.equal(s.score,1);
  const y=ghostY(s);assert.equal(y,18);assert.ok(!fits(s.board,{...s.active,y:y+1}));
- const next=act(s,'drop',random);assert.equal(next.pieces,1);assert.equal(next.board[18][4],'mint');assert.equal(next.board[19][5],'mint');
+ const next=forceDrop(s,random);assert.equal(next.pieces,1);assert.equal(next.board[18][4],'mint');assert.equal(next.board[19][5],'mint');
  assert.equal(next.score,35);assert.equal(next.active.y,0);
 });
 test('gravity is fixed, with a separate lock delay',()=>{
@@ -52,11 +53,11 @@ test('grounded movements cannot reset the lock delay indefinitely',()=>{
  assert.equal(s.lockResets,12);assert.equal(advance(s,LOCK_MS,random).pieces,1);
 });
 test('multiple rows clear together, combo increases, empty placements break it',()=>{
- let s=act(almostClear(stateWith()),'drop',random);
+ let s=forceDrop(almostClear(stateWith()),random);
  assert.equal(s.lines,2);assert.equal(s.combo,2);assert.equal(s.lastClear,2);assert.ok(s.board.every(r=>r.every(c=>!c)));
- const before=s.score;s=act(almostClear(s),'drop',random);
+ const before=s.score;s=forceDrop(almostClear(s),random);
  assert.equal(s.lines,4);assert.equal(s.combo,4);assert.equal(s.bestCombo,4);assert.equal(s.score-before,636);
- s=act({...s,active:square},'drop',random);assert.equal(s.combo,0);assert.equal(s.bestCombo,4);
+ s=forceDrop({...s,active:square},random);assert.equal(s.combo,0);assert.equal(s.bestCombo,4);
 });
 test('cleared rows compact remaining cells down without mutating the source',()=>{
  const b=emptyBoard();b[19]=Array(10).fill('mint');b[18][3]='blue';
@@ -67,19 +68,19 @@ test('blocked spawn and locking above ceiling end the game',()=>{
  const board=emptyBoard();for(const c of next.cells) board[c.y][x+c.x]='blue';
  // Lock a separate square at the floor, preserving the obstruction at spawn.
  s={...s,board,active:{...square,x:0,y:18}};
- assert.equal(act(s,'drop',random).status,'over');
+ assert.equal(forceDrop(s,random).status,'over');
  const blocked=emptyBoard();blocked[0][4]='blue';blocked[0][5]='blue';
- s={...stateWith({...square,y:-2}),board:blocked};assert.equal(act(s,'drop',random).status,'over');
+ s={...stateWith({...square,y:-2}),board:blocked};assert.equal(forceDrop(s,random).status,'over');
 });
 test('paused and ended games ignore actions and time',()=>{
- for(const status of ['paused','over']) { const s={...stateWith(),status};assert.equal(act(s,'drop',random),s);assert.equal(advance(s,10000,random),s); }
+ for(const status of ['paused','over']) { const s={...stateWith(),status};assert.equal(forceDrop(s,random),s);assert.equal(advance(s,10000,random),s); }
 });
 test('difficulty grows complexity while retaining majority four-cell blocks',()=>{
  assert.deepEqual(difficulty(0),{level:1,maxCells:4,complexChance:0,remaining:5,experience:0,progress:0});
  assert.equal(difficulty(5).maxCells,5);assert.equal(difficulty(10).maxCells,6);assert.equal(difficulty(100).maxCells,12);
  assert.ok(difficulty(1000).complexChance<.5);
- let s={...stateWith(),lines:40};s=act(s,'drop',()=>0);assert.equal(s.next.at(-1).cells.length,12);
- s=act({...s,board:emptyBoard()},'drop',()=>.99);assert.equal(s.next.at(-1).cells.length,4);
+ let s={...stateWith(),lines:40};s=forceDrop(s,()=>0);assert.equal(s.next.at(-1).cells.length,12);
+ s=forceDrop({...s,board:emptyBoard()},()=>.99);assert.equal(s.next.at(-1).cells.length,4);
 });
 test('generated polyominoes contain unique, connected cells and fit the board',()=>{
  let seed=12345;const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2**32;};
@@ -105,7 +106,7 @@ test('first hold stores the active block, advances queue once, and preserves sco
 });
 test('locking unlocks hold; swapping occupied hold does not consume the queue or bag',()=>{
  let s=act(stateWith(),'hold',random);const stored=s.held;
- s=act(s,'drop',random);assert.equal(s.holdUsed,false);
+ s=forceDrop(s,random);assert.equal(s.holdUsed,false);
  const oldActive=s.active;const next=s.next;const bag=s.bag;
  const swapped=act(s,'hold',()=>{throw Error('swap must not draw randomness');});
  assert.deepEqual(swapped.active.cells,stored.cells);assert.equal(swapped.active.y,0);
@@ -117,7 +118,7 @@ test('hold restores original orientation of a rotated complex block',()=>{
  let s={...stateWith(),active:{...shape,spawnCells:shape.cells,x:3,y:5}};
  s=act(s,'rotate',random);assert.notDeepEqual(s.active.cells,shape.cells);
  s=act(s,'hold',random);assert.deepEqual(s.held.cells,shape.cells);
- s=act(s,'drop',random);s=act(s,'hold',random);
+ s=forceDrop(s,random);s=act(s,'hold',random);
  assert.deepEqual(s.active.cells,shape.cells);assert.equal(s.active.cells.length,5);assert.equal(s.active.y,0);
 });
 test('holding into a blocked spawn ends the game; paused/over hold is ignored',()=>{

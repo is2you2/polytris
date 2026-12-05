@@ -1,3 +1,4 @@
+import {forcePlayerDrop} from '../src/lib/services/drop-control.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createComputerMatch, createVersusMatch } from '../src/lib/services/computer-match.ts';
@@ -11,10 +12,10 @@ test('offline match uses matching seed sequences and applies each combo attack o
  assert.deepEqual(a.state.next,b.state.next);
  const board=a.state.board.map(row=>[...row]);for(let y=18;y<20;y++)board[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
  a.set({...a.state,board,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});
- a.act('drop');match.resolve();assert.equal(b.state.incoming.length,0);a.act('drop');match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);assert.equal(b.state.incoming[0].attackFrom,0);
+ forcePlayerDrop(a);match.resolve();assert.equal(b.state.incoming.length,0);forcePlayerDrop(a);match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.incoming[0].cells.length,5);assert.equal(b.state.incoming[0].attackFrom,0);
  const queue=structuredClone(b.state.next);match.resolve();assert.equal(b.state.incoming.length,1);assert.deepEqual(b.state.next,queue);
  const second=b.state.board.map(row=>[...row]);for(let y=18;y<20;y++)second[y]=Array.from({length:10},(_,x)=>x===4||x===5?'':'blue');
- b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});b.act('drop');match.resolve();assert.equal(a.state.incoming.length,0);b.act('drop');match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(a.state.incoming[0].attackFrom,1);
+ b.set({...b.state,board:second,active:{x:4,y:0,color:'mint',cells:[{x:0,y:0},{x:1,y:0},{x:0,y:1},{x:1,y:1}]}});forcePlayerDrop(b);match.resolve();assert.equal(a.state.incoming.length,0);forcePlayerDrop(b);match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(a.state.incoming[0].attackFrom,1);
 });
 test('match settles wins, losses and draws and freezes both players',()=>{
  for(const [over,result] of [[[false,true],'WIN'],[[true,false],'LOSE'],[[true,true],'DRAW']]){
@@ -26,7 +27,7 @@ test('bot input executes legally with gravity advancing between inputs',()=>{
  const cpu=player(7);let placements=0;
  for(let turn=0;turn<12&&cpu.state.status==='running';turn++){
   const plan=planBot(cpu.state,'normal');assert.ok(plan);
-  for(const action of plan.actions){cpu.act(action);cpu.tick(30);if(cpu.state.status==='over')break;}
+  for(const action of plan.actions){if(action==='drop')forcePlayerDrop(cpu);else cpu.act(action);cpu.tick(30);if(cpu.state.status==='over')break;}
   placements=cpu.state.pieces;
  }
  assert.ok(placements>=8);

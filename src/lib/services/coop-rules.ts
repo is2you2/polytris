@@ -5,7 +5,7 @@ export type CoopPlayer={id:number;game:GameState;waiting:boolean};
 export type CoopState={team:GameState;players:CoopPlayer[]};
 const playerColors=['cyan','pink','yellow','mint'];
 function randomFor(game:GameState){return seededRandom(mixSeed(game.seed,game.nextBaseIndex));}
-function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0,game.legacy);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0,game.legacy);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0,dropPending:false,dropDepth:undefined};}
 function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
 export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
  if(!fits(state.team.board,piece))return false;
@@ -64,14 +64,16 @@ export function coopAct(before:CoopState,id:number,action:Action):CoopState{
  if(action==='hold'){
   if(game.holdUsed)return before;
   const held={cells:active.spawnCells??active.cells,color:active.color};
-  player.game=game.held?{...game,active:spawn(game.held,0),fallMs:0,lockMs:0,lockResets:0}:next(game,state.team.lines);
+  player.game=game.held?{...game,active:spawn(game.held,0),fallMs:0,lockMs:0,lockResets:0,dropPending:false,dropDepth:undefined}:next(game,state.team.lines);
   player.game.held=held;player.game.holdUsed=true;player.waiting=true;placeSpawn(state,player);return refresh(state);
  }
  if(action==='drop'){
-  const y=coopGhostY(state,id);game.active={...active,y};state.team.score+=(y-active.y)*2;
-  // A live controller is an obstacle, not settled ground. A player underneath can still move away.
-  if(!coopFits(state,id,{...game.active,y:y+1},true))return settle(state,player);
-  game.fallMs=0;return refresh(state);
+  const y=coopGhostY(state,id),grounded=!coopFits(state,id,{...active,y:y+1},true);
+  if(game.dropPending&&y===active.y&&grounded)return settle(state,player);
+  const depth=Math.max(active.y,game.dropDepth??active.y);
+  game.active={...active,y};state.team.score+=Math.max(0,y-depth)*2;
+  game.dropDepth=Math.max(depth,y);if(!game.dropPending)game.lockMs=0;
+  game.dropPending=true;game.fallMs=0;return refresh(state);
  }
  let candidate:Piece|undefined;
  if(action==='rotate'||action==='rotateBack'){

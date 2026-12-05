@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, advance, receiveAttack } from '../src/lib/services/game-rules.ts';
@@ -12,10 +13,10 @@ test('accepted controls sound once; blocked controls, repeats, and automatic gra
  const held=act(initial,'hold');assert.deepEqual(kinds(held,act(held,'hold'),'hold'),[]);
  const wall={...initial,active:{...initial.active,x:0}};assert.deepEqual(kinds(wall,act(wall,'left'),'left'),[]);
  assert.deepEqual(kinds(initial,advance(initial,800)),[]);
- const paused={...initial,status:'paused'};assert.deepEqual(kinds(initial,paused),['pause']);assert.deepEqual(kinds(paused,initial),['resume']);assert.deepEqual(kinds(paused,act(paused,'drop'),'drop'),[]);
+ const paused={...initial,status:'paused'};assert.deepEqual(kinds(initial,paused),['pause']);assert.deepEqual(kinds(paused,initial),['resume']);assert.deepEqual(kinds(paused,forceDrop(paused),'drop'),[]);
 });
 test('land, multi-line clears, chain combos and single-player losses use game outcomes',()=>{
- const before=newGame({seed:42});const drop=act(before,'drop');assert.deepEqual(kinds(before,drop,'drop'),['land']);
+ const before=newGame({seed:42});const drop=forceDrop(before);assert.deepEqual(kinds(before,drop,'drop'),['land']);
  const clear={...drop,lines:6,lastClear:6,combo:6,chain:1};assert.deepEqual(transitionSounds(before,clear,'drop'),[{kind:'land'},{kind:'clear',value:6}]);
  const combo={...clear,combo:9,chain:2};assert.deepEqual(transitionSounds(before,combo,'drop'),[{kind:'land'},{kind:'clear',value:6},{kind:'combo',value:9}]);
  assert.deepEqual(kinds(combo,{...combo,status:'over'}),['lose']);

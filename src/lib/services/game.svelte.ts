@@ -1,4 +1,4 @@
-import { act, advance, newGame, type Action, type GameOptions, gameDifficulty, adjustExperience, receiveAttack } from './game-rules.js';
+import { act, advance, newGame, forceDrop, type Action, type GameOptions, gameDifficulty, adjustExperience, receiveAttack } from './game-rules.js';
 
 import { browserStorage, saveRun, newRunId, steamBridge, submitSteamRun } from './leaderboard.ts';
 import { createAttackEffects } from './attack-effects.ts';
@@ -46,6 +46,7 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
   bestScore = state.score;
   try { browserStorage()?.setItem('polytris-best-score', String(bestScore)); } catch { /* Session record remains available. */ }
  }
+ function control(action:Action,immediate=false){const before=state;state=immediate?forceDrop(state):act(state,action);motion.consume(before,state,action);feedback(before,action);effects.consume(state.lastEvent);record();finishRun();}
  return {
   get state() { return state; },
   receive(cells:number,seed:number,from?:number,experience=0){state=receiveAttack(state,cells,seed,from,experience);},
@@ -66,7 +67,8 @@ export function createGame(options?:GameOptions,recordRuns=true,sound?:(cue:Soun
   loadRecord() {
    try { const saved = Number(browserStorage()?.getItem('polytris-best-score')); if (Number.isFinite(saved) && saved > 0) bestScore = saved; } catch { /* Use the session record. */ }
   },
-  act(action: Action) { const before=state;state = act(state, action);motion.consume(before,state,action);feedback(before,action); effects.consume(state.lastEvent); record(); finishRun(); },
+  act(action:Action){control(action);},
+  forceDrop(){control('drop',true);},
   tick(elapsed: number) { if(state.status==='running'){effects.tick(elapsed);motion.tick(elapsed);attacks.tick(elapsed);} const before=state;state = advance(state, elapsed);feedback(before); effects.consume(state.lastEvent); if (state.status === 'over') {record();finishRun();} },
   pause() { const before=state;if (state.status === 'running') state = { ...state, status: 'paused' };feedback(before); },
   togglePause() { const before=state;if (state.status !== 'over') state = { ...state, status: state.status === 'paused' ? 'running' : 'paused' };feedback(before); },

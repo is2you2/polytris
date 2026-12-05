@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, advance, ghostY, clearRows, difficulty, draw, versusPieceAt, complexShape, fits } from '../src/lib/services/game-rules.ts';
@@ -11,7 +12,7 @@ test('expanded boards preserve their height through collision, clearing and grav
  for(const rows of [24,28,32]){
   const state=newGame({rows,seed:42});assert.equal(state.board.length,rows);
   const floor=ghostY(state);assert.ok(floor>16);
-  const after=act(state,'drop');assert.equal(after.board.length,rows);assert.equal(after.pieces,1);
+  const after=forceDrop(state);assert.equal(after.board.length,rows);assert.equal(after.pieces,1);
   const blank=Array.from({length:rows},()=>Array(10).fill(''));for(let y=rows-6;y<rows;y++)blank[y].fill('mint');
   const cleared=clearRows(blank);assert.equal(cleared.count,6);assert.equal(cleared.board.length,rows);assert.equal(cleared.rows[0].y,rows-6);
   assert.ok(fits(state.board,state.active));assert.ok(!fits(state.board,{...state.active,y:rows}));
@@ -31,7 +32,7 @@ test('all modes naturally unlock 12-cell pieces at level nine without incoming a
  }
  assert.deepEqual([...seen].sort((a,b)=>a-b),[4,5,6,7,8,9,10,11,12]);
  let state={...newGame({seed:1}),lines:40},seenSingle=false;
- for(let i=0;i<5;i++){state=act({...state,board:Array.from({length:20},()=>Array(10).fill(''))},'drop',()=>0);if(state.next.some(shape=>shape.cells.length===12))seenSingle=true;}
+ for(let i=0;i<5;i++){state=forceDrop({...state,board:Array.from({length:20},()=>Array(10).fill(''))},()=>0);if(state.next.some(shape=>shape.cells.length===12))seenSingle=true;}
  assert.ok(seenSingle);
 });
 test('left-side game UI releases the vertical playfield for all supported board profiles',()=>{
@@ -49,5 +50,5 @@ test('left-side game UI releases the vertical playfield for all supported board 
 test('computer player evaluates and legally places a 12-cell block on a 32-row board',()=>{
  const state=newGame({mode:'versus',seed:1,rows:32}),shape=complexShape(12,seededRandom(17));state.active={...shape,x:Math.floor((10-Math.max(...shape.cells.map(c=>c.x))-1)/2),y:0};
  const plan=planBot(state,'hard');assert.ok(plan);assert.equal(plan.truncated,false);
- const after=plan.actions.reduce((s,a)=>act(s,a,()=>.5),state);assert.equal(after.pieces,1);assert.equal(after.board.length,32);
+ const after=plan.actions.reduce((s,a)=>a==='drop'?forceDrop(s,()=>.5):act(s,a,()=>.5),state);assert.equal(after.pieces,1);assert.equal(after.board.length,32);
 });

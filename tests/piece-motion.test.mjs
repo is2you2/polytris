@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, ghostY, dimensions } from '../src/lib/services/game-rules.ts';
@@ -19,7 +20,7 @@ test('rotation starts at the old geometry, finishes quickly, and never changes g
 test('blocked rotations produce no animation and hard drops retain the landing geometry',()=>{
  const motion=createPieceMotion(),before=newGame(()=>.5);
  motion.consume(before,before,'rotate');assert.equal(motion.rotation,null);
- const after=act(before,'drop',()=>.5);motion.consume(before,after,'drop');
+ const after=forceDrop(before,()=>.5);motion.consume(before,after,'drop');
  assert.equal(motion.drops[0].piece.y,ghostY(before));
  assert.equal(motion.drops[0].distance,ghostY(before)-before.active.y);
  assert.deepEqual(motion.drops[0].piece.cells,before.active.cells);
@@ -33,7 +34,7 @@ test('canvas renders rotation, drop, and clear timelines in both motion settings
   return target[key]??(()=>{});
  },set(target,key,value){target[key]=value;return true;}});
  const before=newGame(()=>.5),motion=createPieceMotion(),after=act(before,'rotate',()=>.5);motion.consume(before,after,'rotate');
- const dropped=act(after,'drop',()=>.5);motion.consume(after,dropped,'drop');
+ const dropped=forceDrop(after,()=>.5);motion.consume(after,dropped,'drop');
  const event={id:dropped.pieces,rows:[{y:19,colors:Array(10).fill('mint')}],count:1,combo:1,chain:1,scoreGain:100,levelBefore:1,levelAfter:1,attackCells:0};
  for(const reducedMotion of [false,true])for(const age of [0,80,160,280,400,800]){
   renderArena(ctx,800,600,{state:dropped,bestScore:0,ghost:true,mode:'single',playerId:0,playerCount:1,menuIndex:0,rotation:motion.rotation,drops:motion.drops.map(d=>({...d,age})),effects:[{event,age,duration:1650}],reducedMotion});

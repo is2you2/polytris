@@ -1,3 +1,5 @@
+import {forcePlayerDrop} from '../src/lib/services/drop-control.ts';
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, receiveAttack, adjustExperience, attackExperience, gameDifficulty, versusPieceAt } from '../src/lib/services/game-rules.ts';
@@ -30,15 +32,15 @@ test('all held XP is halved without per-attack, net-shift or recipient caps',()=
 test('received XP can be returned, without duplication on hold or deployment',()=>{
  let a=base(10),b=base();[a,b]=transfer(a,b);assert.equal(xp(b),10);
  const before=xp(a)+xp(b);[b,a]=transfer(b,a);assert.equal(xp(a)+xp(b),before);assert.equal(xp(b),5);
- let state=receiveAttack(base(),8,12,1,4);const initial=xp(state);state=act(state,'drop');assert.equal(xp(state),initial);assert.equal(state.active.attackExperience,4);
- state=act(state,'hold');assert.equal(state.held.attackExperience,4);state=act(state,'drop');state=act(state,'hold');assert.equal(xp(state),initial);assert.equal(state.active.attackExperience,4);
+ let state=receiveAttack(base(),8,12,1,4);const initial=xp(state);state=forceDrop(state);assert.equal(xp(state),initial);assert.equal(state.active.attackExperience,4);
+ state=act(state,'hold');assert.equal(state.held.attackExperience,4);state=forceDrop(state);state=act(state,'hold');assert.equal(xp(state),initial);assert.equal(state.active.attackExperience,4);
 });
 test('seed rolls agree at equal XP, while XP gifts actually change newly generated complexity',()=>{
  let high=adjustExperience(base(),20),low=base(),complex=0;
  for(let i=0;i<100;i++){
   assert.deepEqual(versusPieceAt(42,i,20),versusPieceAt(42,i,20));
   const board=()=>Array.from({length:28},()=>Array(10).fill(''));
-  high=act({...high,board:board()},'drop');low=act({...low,board:board()},'drop');
+  high=forceDrop({...high,board:board()});low=forceDrop({...low,board:board()});
   if(high.next.at(-1).cells.length>4)complex++;
   assert.equal(low.next.at(-1).cells.length,4);
  }
@@ -47,12 +49,12 @@ test('seed rolls agree at equal XP, while XP gifts actually change newly generat
 });
 test('computer match transfers half once, including to already burdened targets',()=>{
  const player=state=>({state,act(a){this.state=act(this.state,a);},adjustExperience(d){this.state=adjustExperience(this.state,d);},receive(c,s,f,e){this.state=receiveAttack(this.state,c,s,f,e);},end(){this.state={...this.state,status:'over'};}});
- const a=player(ready(base(4))),b=player(base()),match=createComputerMatch([a,b],42);a.act('drop');match.resolve();assert.equal(b.state.incoming.length,0);a.act('drop');const total=xp(a.state)+xp(b.state);match.resolve();assert.equal(a.state.experienceShift,-7);assert.equal(b.state.experienceShift,7);assert.equal(xp(a.state)+xp(b.state),total);match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.experienceShift,7);
- const c=player(ready(base(4))),d=player(adjustExperience(base(),20)),full=createComputerMatch([c,d],42);c.act('drop');full.resolve();assert.equal(d.state.incoming.length,0);c.act('drop');full.resolve();assert.equal(c.state.experienceShift,-7);assert.equal(d.state.experienceShift,27);assert.equal(d.state.incoming.length,1);
+ const a=player(ready(base(4))),b=player(base()),match=createComputerMatch([a,b],42);forcePlayerDrop(a);match.resolve();assert.equal(b.state.incoming.length,0);forcePlayerDrop(a);const total=xp(a.state)+xp(b.state);match.resolve();assert.equal(a.state.experienceShift,-7);assert.equal(b.state.experienceShift,7);assert.equal(xp(a.state)+xp(b.state),total);match.resolve();assert.equal(b.state.incoming.length,1);assert.equal(b.state.experienceShift,7);
+ const c=player(ready(base(4))),d=player(adjustExperience(base(),20)),full=createComputerMatch([c,d],42);forcePlayerDrop(c);full.resolve();assert.equal(d.state.incoming.length,0);forcePlayerDrop(c);full.resolve();assert.equal(c.state.experienceShift,-7);assert.equal(d.state.experienceShift,27);assert.equal(d.state.incoming.length,1);
 });
 test('host session moves XP with its gift and does not redeliver the event',()=>{
  const session=createVersusSession(3,42,28);const source=session.states[0];const prepared=ready(source);source.board.splice(0,source.board.length,...prepared.board);Object.assign(source.active,prepared.active);
- session.act(0,'drop');assert.deepEqual(session.drainAttacks(),[]);session.act(0,'drop');const gift=session.drainAttacks();assert.equal(gift.length,1);assert.equal(gift[0].experience,3);assert.equal(session.states[0].experienceShift,-3);assert.equal(session.states[1].experienceShift,3);assert.equal(session.states[2].experienceShift,0);
+ session.forceDrop(0);assert.deepEqual(session.drainAttacks(),[]);session.forceDrop(0);const gift=session.drainAttacks();assert.equal(gift.length,1);assert.equal(gift[0].experience,3);assert.equal(session.states[0].experienceShift,-3);assert.equal(session.states[1].experienceShift,3);assert.equal(session.states[2].experienceShift,0);
  session.tick(1);assert.deepEqual(session.drainAttacks(),[]);
 });
 
@@ -64,7 +66,7 @@ test('fractional XP is preserved exactly and a receiver can pass that gift on',(
 const player=state=>({state,act(a){this.state=act(this.state,a);},adjustExperience(d){this.state=adjustExperience(this.state,d);},receive(c,s,f,e){this.state=receiveAttack(this.state,c,s,f,e);},end(){this.state={...this.state,status:'over'};}});
 test('simultaneous attacks use pre-transfer XP, with no player-number advantage',()=>{
  const a=player(ready(base(48))),b=player(ready(base(48))),match=createComputerMatch([a,b],42);
- a.act('drop');b.act('drop');match.resolve();assert.equal(a.state.incoming.length,0);assert.equal(b.state.incoming.length,0);a.act('drop');b.act('drop');assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);match.resolve();
+ forcePlayerDrop(a);forcePlayerDrop(b);match.resolve();assert.equal(a.state.incoming.length,0);assert.equal(b.state.incoming.length,0);forcePlayerDrop(a);forcePlayerDrop(b);assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);match.resolve();
  assert.equal(xp(a.state),102);assert.equal(xp(b.state),102);assert.equal(a.state.incoming[0].attackExperience,51);assert.equal(b.state.incoming[0].attackExperience,51);
  match.resolve();assert.equal(a.state.incoming.length,1);assert.equal(b.state.incoming.length,1);
 });

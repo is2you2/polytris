@@ -1,3 +1,4 @@
+import {forceDrop} from '../src/lib/services/game-rules.ts';
 import test from 'node:test';
 import {tr} from '../src/lib/services/i18n.ts';
 import assert from 'node:assert/strict';
@@ -11,17 +12,17 @@ import { duelResolution } from '../src/lib/services/canvas-resolution.ts';
 test('attack feedback starts on activation, retains its sender, and does not repeat on movement',()=>{
  const effects=createAttackEffects(),base=newGame({mode:'versus',seed:42}),queued=receiveAttack(base,8,7,1);
  effects.consume(base,queued);assert.equal(effects.current,null);assert.equal(queued.incoming[0].attackFrom,1);
- const active=act(queued,'drop');effects.consume(queued,active);
+ const active=forceDrop(queued);effects.consume(queued,active);
  assert.equal(effects.current.from,1);assert.equal(effects.current.cells,8);const id=effects.current.id;
  effects.tick(100);const moved=act(active,'right');effects.consume(active,moved);assert.equal(effects.current.id,id);assert.equal(effects.current.age,100);
  effects.tick(1600);assert.equal(effects.current,null);
  assert.throws(()=>receiveAttack(base,8,7,10),RangeError);
 });
 test('holding an attack preserves the sender without replaying its introduction',()=>{
- const effects=createAttackEffects();let state=act(receiveAttack(newGame({mode:'versus',seed:42}),5,7,1),'drop');
+ const effects=createAttackEffects();let state=forceDrop(receiveAttack(newGame({mode:'versus',seed:42}),5,7,1));
  const stored=act(state,'hold');effects.consume(state,stored);assert.equal(stored.held.attackFrom,1);assert.equal(effects.current,null);
- state=act(stored,'drop');const retrieved=act(state,'hold');effects.consume(state,retrieved);assert.equal(retrieved.active.attackFrom,1);assert.equal(effects.current,null);
- const normal=act(retrieved,'drop');effects.consume(retrieved,normal);assert.equal(effects.current,null);
+ state=forceDrop(stored);const retrieved=act(state,'hold');effects.consume(state,retrieved);assert.equal(retrieved.active.attackFrom,1);assert.equal(effects.current,null);
+ const normal=forceDrop(retrieved);effects.consume(retrieved,normal);assert.equal(effects.current,null);
 });
 test('short portrait layouts reserve space for the CPU board above the footer',()=>{
  for(const width of [280,300,320,360,390,480,540])for(const height of [280,300,320,360,400,440,480,540,568,640,844,960]){
