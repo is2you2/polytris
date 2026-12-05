@@ -240,8 +240,8 @@
    {:else if id>0}<span class="connection">{localIds.includes(id)||room.peers[id]==='ready'?tr("준비 완료"):tr("연결 중")}</span>{/if}</div>
   </article>{/each}</div>
   {#if joinError}<p role="alert">{tr(joinError)}</p>{/if}
-  </div><div class="social-column"><div class="invitation">{#if creating}<p role="status">{tr("서버 연결 중")}</p>{:else if failure}<p class="offline">{tr("로컬 플레이")}</p><p class="connection-error" role="alert">{failure}</p><button class="small" onclick={createRoom}>{tr("QR 초대 연결")}</button>{:else}<LanInvitation {room} />{/if}</div>
-  {#if !room.managedChat}<LanChat {room} onfocus={releaseLocalInputs} />{/if}</div></div>
+  </div><div class="social-column" class:with-chat={room.connected&&!room.managedChat}><div class="invitation">{#if creating}<p role="status">{tr("서버 연결 중")}</p>{:else if failure}<p class="offline">{tr("로컬 플레이")}</p><p class="connection-error" role="alert">{failure}</p><button class="small" onclick={createRoom}>{tr("QR 초대 연결")}</button>{:else}<LanInvitation {room} />{/if}</div>
+  {#if room.connected&&!room.managedChat}<LanChat {room} onfocus={releaseLocalInputs} />{/if}</div></div>
   {#if room.error&&room.connected}<p role="alert">{tr(room.error)}</p>{/if}
  </section>{/if}
 </div>
@@ -250,4 +250,5 @@
  @media(max-width:650px){.lobby-columns{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start;gap:12px}.slots{gap:8px}.slot{height:auto;min-height:112px}.slot-title{min-height:28px;margin-bottom:6px}.slot-title>span{font-size:15px}.join-options{gap:5px}.join-options>.small{padding:5px 8px}.slot-actions{min-height:24px}.controllers{gap:8px}.social-column{grid-template-rows:auto 180px;gap:12px}.social-column :global(.chat){flex:none;height:180px}.room-panel{padding:16px}.slot{padding:10px}.invitation :global(.invitation){flex-direction:row;gap:12px;width:100%}.invitation :global(.qr svg){width:104px}.invitation :global(.addresses){flex:1 1 0;width:0}.social-column :global(.chat){min-height:160px}.social-column :global(.messages){min-height:60px}.local-screens.split:not(.four){grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}}
  @media(max-height:650px){.room-panel{gap:12px;padding:16px}h1{font-size:30px}.slot{height:186px;padding:10px}.slot-title{margin-bottom:6px}.social-column :global(.chat){min-height:210px}.social-column :global(.messages){min-height:110px}.room-panel .start-button{padding:10px}.lobby-columns{gap:16px}}
  @media(max-width:650px) and (max-height:650px){.slot{height:auto;min-height:112px}.social-column :global(.chat){min-height:160px}.social-column :global(.messages){min-height:60px}}
+ .social-column:not(.with-chat){grid-template-rows:auto;align-content:start}
 </style>
