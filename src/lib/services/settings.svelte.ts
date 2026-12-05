@@ -6,9 +6,11 @@ export function createSettings() {
 	let keyboards=$state<KeyboardBindings[]>(defaultKeyboards());
  let players=$state(defaultPlayers());
  let soundVolume=$state(1);
+ let legacy=$state(false);
  let ghost = $state(true);
 	let reducedMotion = $state(false);
 	return {
+  get legacy(){return legacy;},set legacy(value:boolean){legacy=Boolean(value);},
   get soundVolume(){return soundVolume;},set soundVolume(value:number){if(Number.isFinite(value))soundVolume=Math.max(0,Math.min(1,value));},
   get keyboards(){return keyboards;},get players(){return players;},
   get keyboard(){return keyboards[0];},get gamepad(){return players[0].bindings;},
@@ -44,12 +46,13 @@ export function createSettings() {
      let chord=keyboards[slot][id];if(seen.has(chord)){let n=1;do{chord=`F${n++}`;}while(seen.has(chord)||keyboards.some(keys=>Object.values(keys).includes(chord)));keyboards[slot][id]=chord;}seen.add(chord);
     }
     if(typeof data?.soundVolume==='number'&&Number.isFinite(data.soundVolume))soundVolume=Math.max(0,Math.min(1,data.soundVolume));
+    if(typeof data?.legacy==='boolean')legacy=data.legacy;
     if (typeof data?.ghost === 'boolean') ghost = data.ghost;
 				if (typeof data?.reducedMotion === 'boolean') reducedMotion = data.reducedMotion;
 			} catch { /* Use defaults when storage is unavailable. */ }
 		},
 		save() {
-			try { clientStorage()?.setItem('polytris-settings', JSON.stringify({ soundVolume, ghost, reducedMotion, keyboards, players, keyboard:keyboards[0], gamepad:players[0].bindings })); }
+			try { clientStorage()?.setItem('polytris-settings', JSON.stringify({ legacy, soundVolume, ghost, reducedMotion, keyboards, players, keyboard:keyboards[0], gamepad:players[0].bindings })); }
 			catch { /* Keep settings in memory for this session. */ }
 		}
 	};

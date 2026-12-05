@@ -28,7 +28,7 @@
   function start(next:DemoMode){
    bots.forEach(bot=>bot.dispose());sound.stop();observed=0;mode=next;roundAge=0;endAge=0;
    const seed=Math.floor(Math.random()*4294967296)>>>0;
-   games=Array.from({length:mode==='single'?1:4},(_,i)=>createGame({mode,seed,rows:24},false,cue=>{if(i===observed)sound.play(cue);}));
+   games=Array.from({length:mode==='single'?1:4},(_,i)=>createGame({mode,seed,rows:24,legacy:settings.legacy},false,cue=>{if(i===observed)sound.play(cue);}));
    bots=games.map((game,i)=>createBotController(game,i===1?'normal':'hard'));
    match=mode==='versus'?createVersusMatch(games,seed):undefined;
   }

@@ -14,7 +14,7 @@
  import InputController from './InputController.svelte';
  import { createControllerInput, type ControllerMessage } from '#lib/services/controller-input.js';
  let { app, settings, audio }: { app:App; settings:Settings;audio:GameAudio } = $props();
- const options={rows:24};
+ const options={rows:24,legacy:untrack(()=>settings.legacy)};
  const sounds=untrack(()=>audio.player(0));
  const game=createGame(options,true,cue=>sounds.play(cue));
  const input=createCanvasInput(game,()=>app.open('home'));

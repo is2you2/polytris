@@ -286,5 +286,8 @@
   "콤보가 끊기면 모은 줄 수로 커다란 공격 블록을 보냅니다.": "When a clear streak ends, its accumulated lines become one giant attack piece.",
   "외부 접속 주소": "External address",
   "저장됨 · 즉시 적용": "Saved · Applied immediately",
-  "호스트 시작 대기": "Waiting for host"
+  "호스트 시작 대기": "Waiting for host",
+  "레거시 모드": "LEGACY MODE",
+  "레벨이 오르면 블록이 더 빨리 내려옵니다.": "Blocks fall faster as you level up.",
+  "일반 블록은 4칸으로 유지됩니다.": "Regular blocks always have four cells."
 }

@@ -35,3 +35,8 @@ test('320-edge streams retain complete pause, result and paged block-selection m
   for(const target of layout.targets)assert.ok(target.width>0&&target.height>0&&target.x>=0&&target.y>=0&&target.x+target.width<=width+.01&&target.y+target.height<=height+.01,JSON.stringify({width,height,status,target}));
  }
 });
+
+test('co-op draws only the observed player hold/next, without other controller previews',()=>{
+ const {ctx,labels}=context(),state=newGame({mode:'coop',seed:2,rows:24});renderArena(ctx,960,540,{state,mode:'coop',localVersus:true,humanPlayers:true,playerId:0,playerCount:2,bestScore:0,ghost:false,menuIndex:0,coopPlayers:[0,1].map(playerId=>({playerId,state,waiting:false,ghostY:10}))});
+ assert.equal(labels.filter(s=>/^(H|HOLD)$/.test(s)).length,1,JSON.stringify(labels));assert.equal(labels.filter(s=>/^(N|NEXT)$/.test(s)).length,1);assert.ok(labels.includes('P2'));
+});

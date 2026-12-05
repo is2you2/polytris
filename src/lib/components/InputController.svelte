@@ -3,11 +3,15 @@
  import { onMount } from 'svelte';
  import { type ControllerButton, type ControllerMessage } from '#lib/services/controller-input.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
+ import { createTouchClickGuard } from '#lib/services/touch-click.js';
  import { createTouchDpad } from '#lib/services/touch-dpad.js';
  import { createLocalInput } from '#lib/services/local-input.js';
  let { send=()=>{}, sendPlayer, settings, playerCount=1, touchPlayer=0, onchat, onpadjoin, onpaddisconnect }: { send?:(message:ControllerMessage)=>void;sendPlayer?:(player:number,message:ControllerMessage)=>void;settings:Settings;playerCount?:number;touchPlayer?:number;onchat?:()=>void;onpadjoin?:(index:number)=>void;onpaddisconnect?:(index:number)=>void } = $props();
  let touch=$state(false),pressed=$state(new Set<ControllerButton>());
  let root:HTMLDivElement;
+ const clicks=createTouchClickGuard();
+ function capture(element:HTMLElement,id:number){try{element.setPointerCapture(id);}catch{/* Window pointer-up still releases touches on older WebKit. */}}
+ function releaseCapture(element:HTMLElement,id:number){try{if(element.hasPointerCapture(id))element.releasePointerCapture(id);}catch{/* A cancelled WebKit pointer may no longer exist. */}}
  const captures=new Map<number,HTMLElement>();
  const input=createLocalInput(()=>({keyboards:settings.keyboards,players:settings.players}),(player,message)=>{
   pressed=input.buttons(touchPlayer);
@@ -21,7 +25,7 @@
   const rect=element.getBoundingClientRect();dpad.update(event.pointerId,event.clientX-rect.x,event.clientY-rect.y,rect.width,rect.height);
  }
  function dpadDown(event:PointerEvent){
-  event.preventDefault();const element=event.currentTarget as HTMLElement;dpadCaptures.set(event.pointerId,element);element.setPointerCapture(event.pointerId);dpadMove(event);
+  event.preventDefault();const element=event.currentTarget as HTMLElement;input.sync();dpadCaptures.set(event.pointerId,element);capture(element,event.pointerId);dpadMove(event);
  }
  function dpadUp(event:PointerEvent){dpadCaptures.delete(event.pointerId);dpad.release(event.pointerId);}
 
@@ -30,13 +34,13 @@
   {button:'right',icon:'▶',label:tr("오른쪽")}, {button:'down',icon:'▼',label:tr("아래")}
  ];
  function releaseAll(){
-  for(const [id,element] of captures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
-  for(const [id,element] of dpadCaptures)if(element.hasPointerCapture(id))element.releasePointerCapture(id);
+  for(const [id,element] of captures)releaseCapture(element,id);
+  for(const [id,element] of dpadCaptures)releaseCapture(element,id);
   dpadCaptures.clear();dpad.releaseAll();captures.clear();touchButtons.clear();input.releaseAll();pressed=new Set();
  }
  function pointerdown(event:PointerEvent,button:ControllerButton){
   event.preventDefault();const element=event.currentTarget as HTMLElement;
-  captures.set(event.pointerId,element);touchButtons.set(event.pointerId,button);element.setPointerCapture(event.pointerId);input.press(touchPlayer,`touch-${event.pointerId}`,button);
+  clicks.pointer(button,performance.now());input.sync();captures.set(event.pointerId,element);touchButtons.set(event.pointerId,button);capture(element,event.pointerId);input.press(touchPlayer,`touch-${event.pointerId}`,button);
  }
  function pointermove(event:PointerEvent){
   if(!captures.has(event.pointerId))return;
@@ -46,21 +50,21 @@
   input.release(`touch-${event.pointerId}`);touchButtons.delete(event.pointerId);
   if(button){touchButtons.set(event.pointerId,button);input.press(touchPlayer,`touch-${event.pointerId}`,button);}
  }
- function pointerup(event:PointerEvent){captures.delete(event.pointerId);touchButtons.delete(event.pointerId);input.release(`touch-${event.pointerId}`);}
- function activate(event:MouseEvent,button:ControllerButton){if(event.detail!==0)return;input.press(touchPlayer,'accessible',button);input.release('accessible');}
+ function pointerup(event:PointerEvent){const button=touchButtons.get(event.pointerId);if(button)clicks.pointer(button,performance.now());captures.delete(event.pointerId);touchButtons.delete(event.pointerId);input.release(`touch-${event.pointerId}`);}
+ function activate(event:MouseEvent,button:ControllerButton){if(!clicks.allow(button,event.detail,performance.now()))return;input.sync();input.press(touchPlayer,'accessible',button);input.release('accessible');}
  onMount(()=>{
   const media=window.matchMedia('(pointer: coarse)');
-  const update=()=>{releaseAll();touch=media.matches||navigator.maxTouchPoints>0;};
-  update();media.addEventListener('change',update);window.addEventListener('resize',update);
+  const update=()=>{const next=media.matches||navigator.maxTouchPoints>0;if(touch!==next)releaseAll();touch=next;};
+  update();media.addEventListener('change',update);window.addEventListener('orientationchange',releaseAll);
   let frame=0;const connectedPads=new Set<number>(),joiningPads=new Set<number>();
   function poll(){let pads:readonly (Gamepad|null)[]=[];try{pads=navigator.getGamepads?.()??[];}catch{/* Other inputs remain available. */}for(const pad of pads)if(pad?.connected){connectedPads.add(pad.index);if(pad.buttons[9]?.pressed&&!joiningPads.has(pad.index)){joiningPads.add(pad.index);onpadjoin?.(pad.index);}if(!pad.buttons[9]?.pressed)joiningPads.delete(pad.index);}
    for(const index of [...connectedPads])if(!pads.some(p=>p?.connected&&p.index===index)){connectedPads.delete(index);joiningPads.delete(index);onpaddisconnect?.(index);}
    input.poll(pads);frame=requestAnimationFrame(poll);}
   frame=requestAnimationFrame(poll);
-  return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('resize',update);releaseAll();};
+  return ()=>{cancelAnimationFrame(frame);media.removeEventListener('change',update);window.removeEventListener('orientationchange',releaseAll);releaseAll();};
  });
 </script>
-<svelte:window onkeydown={(event)=>{if(event.target instanceof HTMLElement&&event.target.closest('input,textarea,select,[contenteditable]'))return;input.keydown(event);}}  onkeyup={(event)=>input.keyup(event)} onblur={releaseAll} />
+<svelte:window onkeydown={(event)=>{if(event.target instanceof HTMLElement&&event.target.closest('input,textarea,select,[contenteditable]'))return;input.keydown(event);}}  onkeyup={(event)=>input.keyup(event)} onblur={releaseAll} onpointerup={(event)=>{pointerup(event);dpadUp(event);}} onpointercancel={(event)=>{pointerup(event);dpadUp(event);}} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseAll();}} />
 <div class="input-controller" bind:this={root}>
  {#if touch}

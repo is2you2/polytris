@@ -16,7 +16,7 @@
  import { canvasPoint, hitTest } from '#lib/services/canvas-layout.js';
  import InputController from './InputController.svelte';
  let {app,settings,audio}:{app:App;settings:Settings;audio:GameAudio}=$props();
- const count=untrack(()=>app.playerCount),options={mode:'versus' as const,seed:1,rows:24};
+ const count=untrack(()=>app.playerCount),options={mode:'versus' as const,seed:1,rows:24,legacy:untrack(()=>settings.legacy)};
  const sounds=Array.from({length:count},(_,i)=>untrack(()=>audio.player(i)));
  const games=sounds.map(sound=>createGame(options,true,cue=>sound.play(cue)));
  let match=createVersusMatch(games,options.seed),paused=false;

@@ -4,8 +4,8 @@ import { createPieceMotion } from './piece-motion.ts';
 import { transitionSounds, type SoundCue } from './game-sounds.ts';
 import { gameDifficulty, type Action } from './game-rules.ts';
 import { browserStorage, saveRun, newRunId } from './leaderboard.ts';
-export function createCoopGame(playerIds:number[],seed:number,rows:number,sound:(cue:SoundCue)=>void){
- let state=$state(newCoop(playerIds,seed,rows)),selectionPending=$state(false),selectedBlockIndex=$state(0),recorded=false;
+export function createCoopGame(playerIds:number[],seed:number,rows:number,sound:(cue:SoundCue)=>void,legacy=false){
+ let state=$state(newCoop(playerIds,seed,rows,legacy)),selectionPending=$state(false),selectedBlockIndex=$state(0),recorded=false;
  const effects=createGameEffects(),motions=Array.from({length:4},()=>createPieceMotion());
  function update(next:typeof state,id?:number,action?:Action){
   const before=state;state=next;
@@ -36,6 +36,6 @@ export function createCoopGame(playerIds:number[],seed:number,rows:number,sound:
   tick(elapsed:number){if(state.team.status==='running'){effects.tick(elapsed);motions.forEach(m=>m.tick(elapsed));}update(coopAdvance(state,elapsed));},
   pause(){if(state.team.status==='running')update({...state,team:{...state.team,status:'paused'}});},
   togglePause(){if(state.team.status!=='over')update({...state,team:{...state.team,status:state.team.status==='paused'?'running':'paused'}});},
-  restart(){if(selectionPending)return;state=newCoop(playerIds,seed,rows);recorded=false;selectedBlockIndex=0;effects.clear();motions.forEach(m=>m.clear());sound({kind:'start'});}
+  restart(){if(selectionPending)return;state=newCoop(playerIds,seed,rows,legacy);recorded=false;selectedBlockIndex=0;effects.clear();motions.forEach(m=>m.clear());sound({kind:'start'});}
  };
 }

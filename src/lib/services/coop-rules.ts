@@ -1,11 +1,11 @@
 import { collectBlock } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
-import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, FALL_MS, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
+import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, fallInterval, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
 export type CoopPlayer={id:number;game:GameState;waiting:boolean};
 export type CoopState={team:GameState;players:CoopPlayer[]};
 const playerColors=['cyan','pink','yellow','mint'];
 function randomFor(game:GameState){return seededRandom(mixSeed(game.seed,game.nextBaseIndex));}
-function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0,game.legacy);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
 function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
 export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
  if(!fits(state.team.board,piece))return false;
@@ -28,10 +28,10 @@ function refresh(state:CoopState){
  for(const player of state.players)if(player.waiting&&state.team.status==='running')placeSpawn(state,player);
  return state;
 }
-export function newCoop(playerIds:number[],seed:number,rows=24):CoopState{
+export function newCoop(playerIds:number[],seed:number,rows=24,legacy=false):CoopState{
  if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>3)||playerIds.length<2||playerIds.length>4||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–4 distinct players');
- const team=newGame({mode:'coop',seed,rows});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(playerIds.length*6).fill(''));
- const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows});game.active.color=playerColors[id];game.next=game.next.map(shape=>({...shape,color:playerColors[id]}));return {id,game,waiting:true};});
+ const team=newGame({mode:'coop',seed,rows,legacy});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(playerIds.length*6).fill(''));
+ const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows,legacy});game.active.color=playerColors[id];game.next=game.next.map(shape=>({...shape,color:playerColors[id]}));return {id,game,waiting:true};});
  const state={team,players};players.forEach(player=>placeSpawn(state,player));return refresh(state);
 }
 export function coopProjection(state:CoopState,id:number):GameState{
@@ -93,7 +93,8 @@ export function coopAdvance(before:CoopState,elapsed:number):CoopState{
   const ids=[...state.players].sort((a,b)=>b.game.active.y-a.game.active.y).map(p=>p.id);
   for(const id of ids){const player=state.players.find(p=>p.id===id)!;if(player.waiting)continue;
    const game=player.game;game.fallMs+=step;
-   if(game.fallMs>=FALL_MS){game.fallMs-=FALL_MS;const piece={...game.active,y:game.active.y+1};if(coopFits(state,id,piece))game.active=piece;}
+   const interval=fallInterval(state.team);
+   if(game.fallMs>=interval){game.fallMs-=interval;const piece={...game.active,y:game.active.y+1};if(coopFits(state,id,piece))game.active=piece;}
    if(!coopFits(state,id,{...game.active,y:game.active.y+1},true)){game.lockMs+=step;if(game.lockMs>=LOCK_MS)state=settle(state,player);}else game.lockMs=0;
    if(state.team.status==='over')break;
   }

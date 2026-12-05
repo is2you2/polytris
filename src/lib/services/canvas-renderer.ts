@@ -163,10 +163,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   if(showCount)text(ctx,`${shape.garbage?'! ':''}${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,14,shape.garbage?'#ff92a6':'#c0a5ca','center');
  });ctx.globalAlpha=1;
  if(s.incoming.length)text(ctx,l.next.width<76?'!':`!${s.incoming.length}`,l.next.x+l.next.width-5,l.next.y+9,14,'#ff92a6','right');
- if(view.coopPlayers){
-  const others=view.coopPlayers.filter(p=>p.playerId!==view.playerId),x=b.x+b.width+8,w=Math.max(24,width-x-8),h=Math.min(130,(height-16)/Math.max(1,others.length));
-  others.forEach((p,i)=>{const y=8+i*(h+4);label(ctx,`P${p.playerId+1}`,x,y);label(ctx,'NEXT',x,y+20);preview(ctx,p.state.next[0],{x,y:y+38,width:w,height:Math.max(8,h*.42)});label(ctx,'HOLD',x,y+h-26);if(p.state.held)preview(ctx,p.state.held,{x:x+Math.min(44,w/2),y:y+h-32,width:Math.max(8,w-44),height:30});});
- }
+
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
  opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true));
  if(view.chat?.length)renderChatOverlay(ctx,b,view.chat);

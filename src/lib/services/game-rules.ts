@@ -11,13 +11,14 @@ export type Shape = { cells: Cell[]; color: string; garbage?: boolean; attackFro
 export type ClearEvent = { id:number; rows:{y:number;colors:string[]}[]; count:number; combo:number; chain:number; scoreGain:number; levelBefore:number; levelAfter:number; attackCells:number;experienceGain?:number };
 /** cells is the base size; the coordinator adds the recipient level bonus on delivery. */
 export type AttackEvent={id:number;lines:number;combo:number;cells:number};
-export type GameOptions = { mode?:'single'|'versus'|'coop'; seed?:number; rows?:number };
+export type GameOptions = { mode?:'single'|'versus'|'coop'; seed?:number; rows?:number; legacy?:boolean };
 export const XP_PER_LINE = 2;
 export const XP_PER_LEVEL = 10;
 export const MAX_GARBAGE_CELLS = 20;
 export const VERSUS_PIECES_PER_LEVEL = 12;
 export type Piece = Shape & { x: number; y: number; spawnCells?: Cell[] };
 export type GameState = {
+ legacy?:boolean;
  experienceShift:number;
  experienceBonus?:number;
  board: string[][];
@@ -57,13 +58,15 @@ const tetrominoes = [
  [[0,0],[0,1],[1,1],[2,1]],
  [[2,0],[0,1],[1,1],[2,1]]
 ];
-export function difficulty(lines: number,mode:'single'|'versus'|'coop'='single',shift=0,bonus=0) {
+export function difficulty(lines: number,mode:'single'|'versus'|'coop'='single',shift=0,bonus=0,legacy=false) {
  const experience = Math.max(0,lines * XP_PER_LINE+bonus+(mode==='versus'?shift:0));
  const level = 1 + Math.floor(experience / XP_PER_LEVEL);
  const progress = experience % XP_PER_LEVEL / XP_PER_LEVEL;
- return { level, maxCells: Math.min(12, level + 3), complexChance: Math.min(.45, (level - 1) * .08), remaining: Math.ceil((XP_PER_LEVEL - experience % XP_PER_LEVEL) / XP_PER_LINE), experience, progress };
+ return { level, maxCells: legacy?4:Math.min(12, level + 3), complexChance: legacy?0:Math.min(.45, (level - 1) * .08), remaining: Math.ceil((XP_PER_LEVEL - experience % XP_PER_LEVEL) / XP_PER_LINE), experience, progress };
 }
-export function gameDifficulty(state:Pick<GameState,'lines'|'mode'|'experienceShift'|'experienceBonus'>){return difficulty(state.lines,state.mode,state.experienceShift??0,state.experienceBonus??0);}
+export function gameDifficulty(state:Pick<GameState,'lines'|'mode'|'experienceShift'|'experienceBonus'|'legacy'>){return difficulty(state.lines,state.mode,state.experienceShift??0,state.experienceBonus??0,Boolean(state.legacy));}
+/** Legacy escalates gravity; regular Polytris deliberately keeps its relaxed speed. */
+export function fallInterval(state:Pick<GameState,'lines'|'mode'|'experienceShift'|'experienceBonus'|'legacy'>){return state.legacy?Math.max(80,FALL_MS*.85**(gameDifficulty(state).level-1)):FALL_MS;}
 /** Base 2 XP/line, +50% per extra simultaneous line, +25% per prior combo line. */
 export function clearExperience(cleared:number,combo:number){
  if(cleared<=0)return 0;
@@ -105,8 +108,8 @@ export function complexShape(size: number, random: Random): Shape {
  }
  return { cells: normalize(cells), color: colors[(size - 2) % colors.length] };
 }
-export function draw(lines: number, bag: number[], random: Random,mode:'single'|'versus'|'coop'='single',bonus=0): { shape: Shape; bag: number[] } {
- const { maxCells, complexChance } = difficulty(lines,mode,0,bonus);
+export function draw(lines: number, bag: number[], random: Random,mode:'single'|'versus'|'coop'='single',bonus=0,legacy=false): { shape: Shape; bag: number[] } {
+ const { maxCells, complexChance } = difficulty(lines,mode,0,bonus,legacy);
  if (maxCells > 4 && random() < complexChance) {
   // Smaller additions are more common; 4-cell pieces always remain the majority.
   let size = 5;
@@ -127,10 +130,10 @@ function spawn(shape: Shape): Piece {
  return { ...shape, spawnCells: shape.cells, x: Math.floor((WIDTH - dimensions(shape.cells).width) / 2), y: 0 };
 }
 /** Seed + base index fix the random roll; effective XP controls its complexity tier. */
-export function versusPieceAt(seed:number,index:number,experience?:number):Shape {
+export function versusPieceAt(seed:number,index:number,experience?:number,legacy=false):Shape {
  const random=seededRandom(mixSeed(seed,index));
  const lines=Math.floor(index/VERSUS_PIECES_PER_LEVEL)*(XP_PER_LEVEL/XP_PER_LINE);
- const diff=difficulty(experience===undefined?lines:experience/XP_PER_LINE,'versus');
+ const diff=difficulty(experience===undefined?lines:experience/XP_PER_LINE,'versus',0,0,legacy);
  if(diff.maxCells>4 && random()<diff.complexChance){
   let size=5;while(size<diff.maxCells&&random()<.45)size++;
   return complexShape(size,random);
@@ -149,14 +152,14 @@ export function newGame(source:Random|GameOptions = Math.random):GameState {
  const random=typeof source==='function'?source:seededRandom(seed);
  let bag:number[]=[];const shapes:Shape[]=[];
  for(let i=0;i<4;i++){
-  if(mode==='versus')shapes.push(versusPieceAt(seed,i));
-  else {const drawn=draw(0,bag,random,mode);bag=drawn.bag;shapes.push(drawn.shape);}
+  if(mode==='versus')shapes.push(versusPieceAt(seed,i,undefined,options.legacy));
+  else {const drawn=draw(0,bag,random,mode,0,options.legacy);bag=drawn.bag;shapes.push(drawn.shape);}
  }
- return { experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,attackEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
+ return { legacy:Boolean(options.legacy),experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,attackEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
 }
 function takeNext(state:GameState,lines:number,random:Random){
  if(state.incoming.length)return {active:spawn(state.incoming[0]),incoming:state.incoming.slice(1),next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex};
- const drawn=state.mode==='versus'?{shape:versusPieceAt(state.seed,state.nextBaseIndex,difficulty(lines,state.mode,state.experienceShift??0,state.experienceBonus??0).experience),bag:state.bag}:draw(lines,state.bag,random,state.mode,state.experienceBonus??0);
+ const drawn=state.mode==='versus'?{shape:versusPieceAt(state.seed,state.nextBaseIndex,difficulty(lines,state.mode,state.experienceShift??0,state.experienceBonus??0).experience,state.legacy),bag:state.bag}:draw(lines,state.bag,random,state.mode,state.experienceBonus??0,state.legacy);
  return {active:spawn(state.next[0]),incoming:state.incoming,next:[...state.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:state.nextBaseIndex+1};
 }
 export function previewQueue(state:GameState):Shape[]{return [...state.incoming,...state.next].slice(0,3);}
@@ -248,8 +251,9 @@ export function advance(state: GameState, elapsed: number, random: Random = Math
   elapsed -= step;
   const grounded = !fits(current.board, { ...current.active, y: current.active.y + 1 });
   current = { ...current, fallMs: current.fallMs + step };
-  if (current.fallMs >= FALL_MS) {
-   current = { ...current, fallMs: current.fallMs - FALL_MS };
+  const interval=fallInterval(current);
+  if (current.fallMs >= interval) {
+   current = { ...current, fallMs: current.fallMs - interval };
    const active = { ...current.active, y: current.active.y + 1 };
    if (fits(current.board, active)) current = { ...current, active };
   }
