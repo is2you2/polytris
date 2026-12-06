@@ -41,5 +41,5 @@ test('shared canvas renders every controller label and a wide grid without oppon
  for(const p of ['P1','P2','P3','P4'])assert.ok(labels.includes(p));assert.equal(layout.opponents.length,0);assert.equal(layout.board.width/24,layout.board.height/28);assert.ok(rects.length>24*28);
 });
 
-// Existing row/XP tests explicitly confirm placement; drop-grace tests cover the pause.
-function placeCoop(state,id){return coopAct(coopAct(state,id,'drop'),id,'drop');}
+// Row/XP tests place using hard drop; soft-drop tests cover the lock delay.
+function placeCoop(state,id){return coopAct(state,id,'drop');}

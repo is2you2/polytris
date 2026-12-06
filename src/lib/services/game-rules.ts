@@ -19,8 +19,6 @@ export const VERSUS_PIECES_PER_LEVEL = 12;
 export type Piece = Shape & { x: number; y: number; spawnCells?: Cell[] };
 export type GameState = {
  legacy?:boolean;
- dropPending?:boolean;
- dropDepth?:number;
  experienceShift:number;
  experienceBonus?:number;
  board: string[][];
@@ -157,7 +155,7 @@ export function newGame(source:Random|GameOptions = Math.random):GameState {
   if(mode==='versus')shapes.push(versusPieceAt(seed,i,undefined,options.legacy));
   else {const drawn=draw(0,bag,random,mode,0,options.legacy);bag=drawn.bag;shapes.push(drawn.shape);}
  }
- return { legacy:Boolean(options.legacy),experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,attackEvent:null,held:null,holdUsed:false,dropPending:false,dropDepth:undefined,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
+ return { legacy:Boolean(options.legacy),experienceShift:0,experienceBonus:0,collection:collectBlock({maxCells:4,shapes:[]},shapes[0]),board:Array.from({length:rows},()=>Array<string>(WIDTH).fill('')),active:spawn(shapes[0]),next:shapes.slice(1),incoming:[],mode,seed,nextBaseIndex:4,chain:0,lastEvent:null,attackEvent:null,held:null,holdUsed:false,bag,status:'running',lines:0,score:0,combo:0,bestCombo:0,pieces:0,lastClear:0,fallMs:0,lockMs:0,lockResets:0 };
 }
 function takeNext(state:GameState,lines:number,random:Random){
  if(state.incoming.length)return {active:spawn(state.incoming[0]),incoming:state.incoming.slice(1),next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex};
@@ -211,15 +209,13 @@ function lock(state: GameState, random: Random): GameState {
  const attackEvent:AttackEvent|null=cells?{id:state.pieces+1,lines:state.combo,combo:state.combo,cells}:state.attackEvent??null;
  const queued=takeNext({...state,experienceBonus},lines,random);
  const event:ClearEvent|null=cleared.count?{id:state.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(state).level,levelAfter:difficulty(lines,state.mode,state.experienceShift??0,experienceBonus).level,attackCells:0}:state.lastEvent;
- return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,experienceBonus,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,attackEvent,holdUsed:false,dropPending:false,dropDepth:undefined,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
+ return {...state,...queued,collection:collectBlock(used,queued.active),board:cleared.board,lines,experienceBonus,combo,chain,bestCombo:Math.max(state.bestCombo,combo),pieces:state.pieces+1,score:state.score+scoreGain,lastClear:cleared.count,lastEvent:event,attackEvent,holdUsed:false,fallMs:0,lockMs:0,lockResets:0,status:fits(cleared.board,queued.active)?'running':'over'};
 }
-function dropToBottom(state:GameState,y=ghostY(state)):GameState{
- const depth=Math.max(state.active.y,state.dropDepth??state.active.y);
- return {...state,active:{...state.active,y},score:state.score+Math.max(0,y-depth)*2,dropDepth:Math.max(depth,y),fallMs:0};
-}
-/** Pressure and completed CPU plans commit explicitly; player drop input gets a grace period. */
+/** Hard drop fixes the piece immediately, including pressure and CPU placements. */
 export function forceDrop(state:GameState,random:Random=Math.random):GameState{
- return state.status==='running'?lock(dropToBottom(state),random):state;
+ if(state.status!=='running')return state;
+ const y=ghostY(state);
+ return lock({...state,active:{...state.active,y},score:state.score+(y-state.active.y)*2},random);
 }
 export function act(state: GameState, action: Action, random: Random = Math.random): GameState {
  if (state.status !== 'running') return state;
@@ -227,13 +223,9 @@ export function act(state: GameState, action: Action, random: Random = Math.rand
   if (state.holdUsed) return state;
   const held:Shape={cells:state.active.spawnCells??normalize(state.active.cells),color:state.active.color,...(state.active.garbage?{garbage:true}:{}),...(state.active.attackFrom!==undefined?{attackFrom:state.active.attackFrom}:{}),...(state.active.attackExperience?{attackExperience:state.active.attackExperience}:{})};
   const queued=state.held?{active:spawn(state.held),incoming:state.incoming,next:state.next,bag:state.bag,nextBaseIndex:state.nextBaseIndex}:takeNext(state,state.lines,random);
-  return {...state,...queued,collection:collectBlock(collectBlock(state.collection,state.active),queued.active),held,holdUsed:true,dropPending:false,dropDepth:undefined,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
+  return {...state,...queued,collection:collectBlock(collectBlock(state.collection,state.active),queued.active),held,holdUsed:true,fallMs:0,lockMs:0,lockResets:0,status:fits(state.board,queued.active)?'running':'over'};
  }
- if (action === 'drop') {
-  const y=ghostY(state);
-  if(state.dropPending&&y===state.active.y)return forceDrop(state,random);
-  return {...dropToBottom(state,y),dropPending:true,lockMs:state.dropPending?state.lockMs:0};
- }
+ if (action === 'drop') return forceDrop(state,random);
  let active = { ...state.active };
  const wasGrounded = !fits(state.board, { ...active, y: active.y + 1 });
  if (action === 'rotate' || action === 'rotateBack') {

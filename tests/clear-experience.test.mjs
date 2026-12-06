@@ -37,5 +37,5 @@ test('co-op shares six-line bonus XP and synchronizes each controller queue diff
  for(const player of state.players){assert.equal(player.game.experienceBonus,30);assert.equal(gameDifficulty(coopProjection(state,player.id)).experience,42);}
 });
 
-// Existing row/XP tests explicitly confirm placement; drop-grace tests cover the pause.
-function placeCoop(state,id){return coopAct(coopAct(state,id,'drop'),id,'drop');}
+// Row/XP tests place using hard drop; soft-drop tests cover the lock delay.
+function placeCoop(state,id){return coopAct(state,id,'drop');}
