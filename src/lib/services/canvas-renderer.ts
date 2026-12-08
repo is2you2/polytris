@@ -35,8 +35,10 @@ function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=1
  ctx.font=`${weight} ${Math.max(10,size)}px ${font}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';pixelText(ctx,value,x,y);
 }
 function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,14,'#c5a9c9','left',600);}
+const coopPlayerColors=['#78b9ff','#ff85b8','#a0f5bc','#ffe66d'];
+function coopPlayerColor(id:number){return coopPlayerColors[id%coopPlayerColors.length];}
 function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false,rotation?:{x:number;y:number;angle:number}){
- if(ghost){box(ctx,r,'#ffe2a414','#ffe2a4',0);return;}
+ if(ghost){const tint=color||'#ffe2a4';box(ctx,r,tint+'14',tint,0);return;}
  const fill=palette[color];if(!fill)return;
  function paint(x:number,y:number,width:number,height:number,color:string){
   ctx.fillStyle=color;
@@ -119,14 +121,14 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  for(const player of live){
   if(player.waiting)continue;
   const active=player.state.active,gy=player.ghostY;
-  for(const c of active.cells){const x=active.x+c.x,y=gy+c.y;if(view.ghost&&y>=0&&y<s.board.length&&!s.board[y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},'',true);}
+  for(const c of active.cells){const x=active.x+c.x,y=gy+c.y;if(view.ghost&&y>=0&&y<s.board.length&&!s.board[y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},view.coopPlayers?coopPlayerColor(player.playerId):'',true);}
   const rotation=!view.reducedMotion&&player.rotation?.piece===player.state.pieces?player.rotation:null;
   const size=dimensions(active.cells),cx=active.x+size.width/2,cy=active.y+size.height/2,ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
   const center={x:b.x+(cx+(rotation?.offsetX??0)*ease)*cell,y:b.y+(cy+(rotation?.offsetY??0)*ease)*cell,angle:(rotation?.angle??0)*ease};
   for(const c of active.cells)block(ctx,{x:center.x+(c.x-size.width/2)*cell+1,y:center.y+(c.y-size.height/2)*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},active.color,false,center);
 
  }
- if(view.coopPlayers)for(const player of live){if(player.waiting)continue;const a=player.state.active,d=dimensions(a.cells),x=b.x+(a.x+d.width/2)*cell,y=b.y+Math.min(b.height-16,a.y>=1?Math.max(0,a.y*cell-16):(a.y+d.height)*cell+2);text(ctx,`P${player.playerId+1}`,x+1,y+1,14,'#100d1c','center',800);text(ctx,`P${player.playerId+1}`,x,y,14,palette[a.color],'center',800);}
+ if(view.coopPlayers)for(const player of live){if(player.waiting)continue;const a=player.state.active,d=dimensions(a.cells),x=b.x+(a.x+d.width/2)*cell,y=b.y+Math.min(b.height-16,a.y>=1?Math.max(0,a.y*cell-16):(a.y+d.height)*cell+2);text(ctx,`P${player.playerId+1}`,x+1,y+1,14,'#100d1c','center',800);text(ctx,`P${player.playerId+1}`,x,y,14,coopPlayerColor(player.playerId),'center',800);}
  for(const drop of view.drops??[]){
   const fade=Math.max(0,1-drop.age/460),impact=1-(1-Math.min(1,drop.age/380))**3;
   ctx.save();ctx.globalAlpha=fade;
