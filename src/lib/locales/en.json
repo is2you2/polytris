@@ -290,5 +290,7 @@
   "레거시 모드": "LEGACY MODE",
   "레벨이 오르면 블록이 더 빨리 내려옵니다.": "Blocks fall faster as you level up.",
   "일반 블록은 4칸으로 유지됩니다.": "Regular blocks always have four cells.",
-  "키보드 1에서 사용 중인 키입니다.": "This key is already used by Keyboard 1."
+  "키보드 1에서 사용 중인 키입니다.": "This key is already used by Keyboard 1.",
+  "제작자": "Credits",
+  "도움주신 분들": "Special thanks"
 }

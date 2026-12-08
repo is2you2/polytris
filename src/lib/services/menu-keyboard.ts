@@ -15,7 +15,7 @@ export function menuKey(event:MenuKey,editing=false):MenuAction|null{
 /** Prefer the focused menu button. A primary selector supplies the unfocused default. */
 export function confirmMenu(container:HTMLElement|null,primary?:string){
  if(!container)return;
- const focused=document.activeElement?.closest('button');
+ const focused=document.activeElement?.closest('button,a[href]');
  const button=focused&&container.contains(focused)?focused:container.querySelector<HTMLButtonElement>(primary??'button:not(:disabled)');
- if(button instanceof HTMLButtonElement&&!button.disabled)button.click();
+ if(button instanceof HTMLAnchorElement||button instanceof HTMLButtonElement&&!button.disabled)button.click();
 }

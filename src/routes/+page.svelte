@@ -8,6 +8,7 @@
  import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
 	import PixelText from '#lib/components/PixelText.svelte';
 	import { onMount } from 'svelte';
+	import CreditsScreen from '#lib/components/CreditsScreen.svelte';
 	import MainMenu from '#lib/components/MainMenu.svelte';
 	import MultiplayerSetup from '#lib/components/MultiplayerSetup.svelte';
  import { createTutorialHistory } from '#lib/services/tutorial-history.js';
@@ -48,6 +49,6 @@
 }} />
 <div class="app-shell" class:menu-screen={!participantRoom&&app.screen === 'home'} class:in-game={Boolean(participantRoom)||app.screen === 'game'} class:reduced-motion={settings.reducedMotion}>
  <div class="ambient" aria-hidden="true"></div>
- <main bind:this={content} tabindex="-1">{#key $language}{#if participantRoom}<RemotePlayer roomId={participantRoom} {settings} {tutorials} onleave={()=>{participantRoom=null;history.replaceState(null,'',location.pathname);}} />{:else if app.screen === 'home'}<MainMenu {app} {settings} {audio} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} {room} {tutorials} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} bind:tab={optionsTab} />{/if}{/key}</main>
+ <main bind:this={content} tabindex="-1">{#key $language}{#if participantRoom}<RemotePlayer roomId={participantRoom} {settings} {tutorials} onleave={()=>{participantRoom=null;history.replaceState(null,'',location.pathname);}} />{:else if app.screen === 'home'}<MainMenu {app} {settings} {audio} />{:else if app.screen === 'setup'}<MultiplayerSetup {app} {settings} />{:else if app.screen === 'game'}<GameScreen {app} {settings} {audio} {room} {tutorials} />{:else if app.screen === 'credits'}<CreditsScreen {app} />{:else if app.screen === 'leaderboard'}<LeaderboardScreen {app} />{:else}<OptionsScreen {app} {settings} bind:tab={optionsTab} />{/if}{/key}</main>
  {#if !participantRoom&&app.screen !== 'game' && app.screen !== 'home'}<div class="system-bar"><span><PixelText text={tr("↑ ↓ 선택 · Enter 확인 · Esc 돌아가기")} /></span><span><PixelText text="POLYTRIS" /></span></div>{/if}
 </div>

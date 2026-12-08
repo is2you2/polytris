@@ -1,6 +1,6 @@
 import {focusGame} from './focus.ts';
 import type {PadMenuAction} from './menu-gamepad.ts';
-function targets(root:HTMLElement){return [...root.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(element=>element.getClientRects().length>0&&!element.closest('[hidden],[aria-hidden="true"]'));}
+function targets(root:HTMLElement){return [...root.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(element=>element.getClientRects().length>0&&!element.closest('[hidden],[aria-hidden="true"]'));}
 export function menuNavigate(root:HTMLElement,action:PadMenuAction,back:()=>void,primary?:string){
  if(action==='back'){back();return;}
  const focused=document.activeElement instanceof HTMLElement&&root.contains(document.activeElement)?document.activeElement:null;

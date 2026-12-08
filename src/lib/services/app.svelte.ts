@@ -1,4 +1,4 @@
-export type Screen = 'home' | 'game' | 'options' | 'leaderboard' | 'setup';
+export type Screen = 'home' | 'game' | 'options' | 'leaderboard' | 'setup' | 'credits';
 export type Mode = 'single' | 'versus' | 'coop';
 export function createApp() {
 	let screen = $state<Screen>('home');

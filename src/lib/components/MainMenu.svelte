@@ -31,7 +31,6 @@
   },200);
   return ()=>{clearInterval(timer);for(const type of events)window.removeEventListener(type,activity,true);document.removeEventListener('visibilitychange',visibility);};
  });
- function quitGame() { window.polytrisDesktop?.quit(); }
 </script>
 
 <section class="main-menu" data-attract-demo={demo?true:undefined}>
@@ -44,7 +43,7 @@
   <button class="latin-menu" onclick={() => app.configure('coop')}><PixelText text="CO-OP" /></button>
   <button onclick={() => app.open('leaderboard')}><PixelText text={tr("기록")} /></button>
   <button onclick={() => app.open('options')}><PixelText text={tr("옵션")} /></button>
-  <button onclick={quitGame}><PixelText text={tr("게임 종료")} /></button>
+  <button onclick={() => app.open('credits')}><PixelText text={tr("제작자")} /></button>
  </nav>
  <button class="legacy-toggle" role="switch" aria-checked={settings.legacy} onclick={()=>{settings.legacy=!settings.legacy;settings.save();}}><PixelText text={tr("레거시 모드")} /><span>{settings.legacy?'ON':'OFF'}</span></button>
 </section>
