@@ -12,24 +12,29 @@ Ember must include the Remote Play v1 implementation. There is no fallback from 
 
 ## Public module SDK
 
-`src/lib/services/ember-module.ts` is the typed SDK; Ember publishes the equivalent ESM at `/pwa/remote-play-sdk.js`. Bundle the SDK into the game's HTTPS deployment; do not import it at runtime from an HTTP LAN address. Import `connectEmberModule()` and call it once when opening multiplayer. The parent and iframe authenticate their window/origin relationship and transfer a dedicated MessagePort. No account token is exposed.
+`src/lib/services/ember-module.ts` is the typed SDK; Ember publishes the equivalent ESM at `/pwa/remote-play-sdk.js`. Bundle the SDK into the game's HTTPS deployment; do not import it at runtime from an HTTP LAN address. Import `connectEmberModule()` and call it once for the module page lifetime, including offline play. The parent and iframe authenticate their window/origin relationship and transfer a dedicated MessagePort. No account token is exposed.
 
 ```js
 const ember = await connectEmberModule();
 ember.onEvent(event => { /* rp:data, rp:peer-left, rp:closed, configuration */ });
+const descriptor = {
+  version: 1, id: 'my-game', title: 'My Game', inputSettings: true,
+  controls: [{ id: 'a', label: 'A' }, { id: 'x', label: 'C', binding: 'c' }]
+};
+// Publish immediately: no room, server discovery or network connection required.
+await ember.request('describe', { descriptor });
 const info = await ember.request('open', {
   roomId: '012345abcdef', // 12 random hexadecimal characters; host generates
-  descriptor: {
-    version: 1, id: 'my-game', title: 'My Game', layout: 'buttons',
-    controls: [{ id: 'a', label: 'A' }, { id: 'x', label: 'C', binding: 'c' }]
-  }
+  descriptor
 });
 // info: peerId, hostId, descriptor, rtcConfiguration, joinUrls
 ember.send(remotePeerId, { /* application message */ });
-ember.dispose(); // closes only this module's anonymous room
+await ember.request('close'); // leave the room; keep offline controls and mappings
+// Only when unloading the module page:
+ember.dispose();
 ```
 
-Available requests: `open`, `configuration`, `close`. `send(to, data)` relays small signaling/metadata packets through Ember. Host-to-participant is targeted; participant-to-participant messages are never relayed. Each socket has a distinct anonymous ID, including multiple localhost connections. Missing-room joins fail instead of creating a room.
+Available requests: `describe`, `open`, `configuration`, `close`. `describe` registers the game descriptor and immediately publishes its stored input configuration without opening a room. Reuse the same SDK connection for later rooms; `close` restores the offline descriptor, while `dispose` ends the page session. `send(to, data)` relays small signaling/metadata packets through Ember. Host-to-participant is targeted; participant-to-participant messages are never relayed. Each socket has a distinct anonymous ID, including multiple localhost connections. Missing-room joins fail instead of creating a room.
 
 ## Receiver wire contract
 
@@ -145,14 +150,12 @@ Shared game overlays provide a fullscreen toggle beside the chat button on both 
 
 Modules supporting Ember-managed host bindings declare `inputSettings:true` in RemoteDescriptor. Ember shows a host settings button and uses the exact same bindings component as the receiver: gamepad selection, keyboard buttons, pad buttons and optional axes; unsupported controls remain disabled. Bindings persist on Ember's origin as `ember.remote-input.<gameId>`.
 
-The module receives `{type:'input-configuration',config:{keys,pads,axes,padIndex}}` on room creation and on every change, plus `{type:'input-settings',open:true|false}` when the shared editor opens/closes. `keys` maps control IDs to KeyboardEvent.code, `pads` to Gamepad button indices, `axes` to axis indices; `padIndex:-1` means all connected gamepads. The module applies these to its local host controller, releases and suppresses host input while the editor is open, and leaves remote controllers active. Closing the editor restores iframe focus; unloading the module removes the capability. Embedded modules should hide their own input editor; standalone operation can retain it.
+The module receives `{type:'input-configuration',config:{keys,pads,axes,padIndex}}` after `describe`, on room creation and on every change, plus `{type:'input-settings',open:true|false}` when the shared editor opens/closes. `keys` maps control IDs to KeyboardEvent.code, `pads` to Gamepad button indices, `axes` to axis indices; `padIndex:-1` means all connected gamepads. The module applies these to its local host controller, releases and suppresses host input while the editor is open, and leaves remote controllers active. Closing the editor restores iframe focus; unloading the module removes the capability. Polytris applies Ember mappings to primary keyboard/gamepad input in both gameplay and menus. Its own options retain only the PC Keyboard 2 editor; parent mappings are never written into the game’s saved primary bindings.
 
 The module iframe also allows sandbox modals (`allow-modals`); browser restrictions for cross-origin native dialogs can still apply.
 
-### Keyboard ownership and membership notices
+### Keyboard ownership and departure notices
 
 Ember app-level shortcuts yield to module iframe focus and remote/host input overlays, and to game events that have already been handled (`defaultPrevented`). Game keyboard handlers keep receiving their own events. Returning focus to ordinary Ember controls restores the app shortcuts.
 
-Ember owns default membership logs. The anonymous signaling server broadcasts `rp:participant-joined` and `rp:participant-left` with `{peerId,role,playerNumber}` to the host and participants; joining clients also receive the current room roster. Host is P1, and the lowest free participant number is reused. Each Ember client renders localized System entries (`P2 joined` / `P2 left`, or the selected language) in the shared chat overlay and history. Duplicate events are suppressed, and state resets with the room. These logs work even when `descriptor.chat` is false or omitted; that flag controls custom game chat input only.
-
-Modules must not publish their own membership chat messages. mGBA only releases/reuses controller slots and held inputs. RTC state and game admission remain module responsibilities; the default notices describe signaling room membership. A host leaving emits its departure event before closing the room.
+Modules publish controller departure notices through the existing authoritative chat API. mGBA releases the departed slot and broadcasts one System chat entry (`P2 left the game.`, etc.) to the host and remaining controllers. WebSocket departure and RTC disconnect share the same slot removal, preventing duplicate notices; a newly joined controller may reuse the free slot.

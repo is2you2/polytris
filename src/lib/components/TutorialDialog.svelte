@@ -5,7 +5,7 @@
  import { onMount } from 'svelte';
  import type { Mode } from '#lib/services/app.svelte.js';
  import type { Settings } from '#lib/services/settings.svelte.js';
- import { keyLabel } from '#lib/services/control-bindings.js';
+ import { activePadControls,padTokens,keyLabel } from '#lib/services/control-bindings.js';
  import PixelText from './PixelText.svelte';
  let {mode,settings,oncomplete}:{mode:Mode;settings:Settings;oncomplete:()=>void}=$props();
  let step=$state(0),panel:HTMLElement,nextButton:HTMLButtonElement;
@@ -36,8 +36,9 @@
   let frame=0,previousPads=new Set<string>(),initialized=false;
   function poll(){
    const current=new Set<string>();let pads:readonly (Gamepad|null)[]=[];try{pads=navigator.getGamepads?.()??[];}catch{/* Keyboard and touch remain available. */}
-   for(const pad of pads)if(pad)for(const id of [0,9,14,15])if(pad.buttons[id]?.pressed)current.add(`${pad.index}:${id}`);
-   if(initialized)for(const token of current)if(!previousPads.has(token)){const id=Number(token.split(':')[1]);if(id===14)step=Math.max(0,step-1);else next();break;}
+   const primary=settings.players[0];for(const pad of pads)if(pad?.connected&&(primary.gamepad===null||primary.gamepad===-1||primary.gamepad===pad.index))for(const id of activePadControls(primary.bindings,padTokens(pad)))current.add(`${pad.index}:${id}`);
+   if(settings.inputSuspended){previousPads=current;initialized=false;frame=requestAnimationFrame(poll);return;}
+   if(initialized)for(const token of current)if(!previousPads.has(token)){const id=token.split(':')[1];if(id==='left'||id==='up')step=Math.max(0,step-1);else if(id==='b')oncomplete();else if(id==='right'||id==='down'||id==='a'||id==='start')next();break;}
    previousPads=current;initialized=true;frame=requestAnimationFrame(poll);
   }
   frame=requestAnimationFrame(poll);

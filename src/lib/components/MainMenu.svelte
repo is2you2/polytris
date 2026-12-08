@@ -34,7 +34,7 @@
  function quitGame() { window.polytrisDesktop?.quit(); }
 </script>
 
-<section class="main-menu">
+<section class="main-menu" data-attract-demo={demo?true:undefined}>
  {#if demo}<DemoPlay initialMode={demo} {settings} {audio} />{/if}
  {#if !demo}<TitleBackdrop {settings} />{/if}
  <h1 class="game-logo"><PixelText text="POLY" /><span><PixelText text="TRIS" /></span><i><PixelText text="." /></i></h1>

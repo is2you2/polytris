@@ -29,8 +29,8 @@ export function createLocalInput(config:()=>Config,send:(player:number,message:C
    sync();const {players}=config();const active=new Set<string>();
    for(let player=0;player<count();player++){
     const assigned=players[player];if(!assigned||assigned.gamepad===null)continue;
-    const pad=pads.find(p=>p?.connected&&p.index===assigned.gamepad);if(!pad)continue;
-    for(const button of activePadControls(assigned.bindings,padTokens(pad))){const source=`pad-${pad.index}-${button}`;active.add(source);press(player,source,button);}
+    const selected=pads.filter(p=>p?.connected&&(assigned.gamepad===-1?!players.some((other,i)=>i!==player&&other.gamepad===p.index):p.index===assigned.gamepad));
+    for(const pad of selected)if(pad)for(const button of activePadControls(assigned.bindings,padTokens(pad))){const source=`pad-${pad.index}-${button}`;active.add(source);press(player,source,button);}
    }
    for(const source of [...sources.keys()])if(source.startsWith('pad-')&&!active.has(source))release(source);
   }

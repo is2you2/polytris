@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {menuNavigate} from '#lib/services/menu-navigation.js';
  import { focusGame } from '#lib/services/focus.js';
  import { tr, type Locale } from '#lib/services/i18n.js';
  import { menuKey,editingMenuTarget,confirmMenu } from '#lib/services/menu-keyboard.js';
@@ -118,7 +119,7 @@
   }catch(error){joinError=error instanceof Error?error.message:tr("연결을 해제하지 못했습니다");}
  }
  function joinPad(index:number){
-  knownPads.add(index);
+  knownPads.add(index);if(settings.players[0].gamepad===-1&&knownPads.size===1&&!settings.players.slice(1).some(p=>p.gamepad===index))return;
   let profile=settings.players.findIndex(p=>p.gamepad===index);
   if(profile<0){profile=settings.players.findIndex((p,i)=>i>0&&localSeats[i]===null&&p.gamepad===null);if(profile<0)return;settings.assignGamepad(profile,index);settings.save();}
   if(localSeats[profile]===null)claim(profile,undefined,false);
@@ -133,10 +134,13 @@
  },()=>visibleState(i).status));
  function receive(player:number,message:ControllerMessage){if(started&&activeIds.includes(player))receivers[player]?.(message);}
  function localReceive(profile:number,message:ControllerMessage){
-  if(tutorialDone!==true)return;
+  if(tutorialDone!==true||settings.inputSuspended&&message.type==='press')return;
   if(message.type==='press'){if(message.source.startsWith('key-'))keyboardProfiles.add(profile);const pad=message.source.match(/^pad-(\d+)-/);if(pad)knownPads.add(Number(pad[1]));}
   const seat=localSeats[profile];if(seat===null){if(message.type==='press')claim(profile,undefined,message.source.startsWith('key-'));return;}
-  if(!started){if(profile===0&&message.type==='press'&&message.button==='start')requestStart();return;}
+  if(!started||showRoom){if(profile===0&&message.type==='press'){
+   const action=message.button==='a'||message.button==='start'?'confirm':message.button==='b'?'back':['up','down','left','right'].includes(message.button)?message.button:null;
+   const panel=root.querySelector<HTMLElement>('.room-panel');if(action&&panel)menuNavigate(panel,action as import('#lib/services/menu-gamepad.js').PadMenuAction,()=>started?showRoom=false:app.open('home'),'.start-button:not(:disabled)');
+  }return;}
   if((showRoom||chatOpen)&&message.type==='press')return;receive(seat,message);
  }
  function openChat(){if(!room.openChat())void chat?.open();}
@@ -163,7 +167,7 @@
   updatePointer();pointerMedia.addEventListener('change',updatePointer);
   tutorialDone=tutorials.has(mode);
   function lobbyKey(event:KeyboardEvent){
-   if(tutorialDone!==true)return;
+   if(tutorialDone!==true||settings.inputSuspended)return;
    if(room.managedChat&&event.key==='Enter'&&!editingMenuTarget(event.target)){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)openChat();return;}
    if(tutorialDone!==true||started&&!showRoom)return;
    const action=menuKey(event,editingMenuTarget(event.target));if(!action)return;
@@ -213,7 +217,7 @@
   frame=requestAnimationFrame(loop);
   return ()=>{disposed=true;pointerMedia.removeEventListener('change',updatePointer);window.removeEventListener('keydown',lobbyKey,true);cancelAnimationFrame(frame);observer.disconnect();unsubscribe();remote?.dispose();botControllers.forEach(bot=>bot.dispose());room.leave();host?.dispose();sounds.forEach(sound=>sound.stop());};
  });
- function profileName(profile:number,includeKeyboard=true){const p=settings.players[profile];return [!includeKeyboard||p.keyboard===null?'':tr("키보드 {0}",[p.keyboard+1]),p.gamepad===null?'':tr("패드 {0}",[p.gamepad+1])].filter(Boolean).join(' + ');}
+ function profileName(profile:number,includeKeyboard=true){const p=settings.players[profile];return [!includeKeyboard||p.keyboard===null?'':tr("키보드 {0}",[p.keyboard+1]),p.gamepad===null?'':p.gamepad===-1?tr("게임패드"):tr("패드 {0}",[p.gamepad+1])].filter(Boolean).join(' + ');}
  function slotOwner(id:number){if(bots[id])return tr("컴퓨터");if(id===0)return profileName(0)||tr("호스트");const profile=localSeats.indexOf(id);return profile>=0?profileName(profile):room.room?.slots[id]?.connected?tr("리모트 컨트롤러"):tr("참가 대기");}
 </script>
 <svelte:window onblur={releaseLocalInputs} />

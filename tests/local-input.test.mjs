@@ -43,3 +43,8 @@ test('human local arenas render a playfield and human sender labels, never the L
  const state=newGame({mode:'versus',seed:42,rows:28});renderArena(ctx,640,360,{state,mode:'versus',localVersus:true,humanPlayers:true,heading:'P4',playerId:3,playerCount:4,bestScore:0,ghost:true,menuIndex:0,attack:{id:1,age:100,duration:1600,from:2,cells:8,experience:50}});
  assert.ok(rects.length>280);assert.ok(labels.includes('P4'));assert.ok(labels.includes('P3 · +50 XP'));assert.ok(!labels.some(t=>t.includes('준비 중')||t.includes('CPU')));
 });
+
+test('Ember all-pad selection excludes pads claimed by another local controller',()=>{
+ const f=fixture();f.config.players[0].gamepad=-1;f.config.players[1].gamepad=1;f.input.sync();f.messages.length=0;f.input.poll([pad(0,[0]),pad(1,[1])]);
+ assert.ok(f.messages.some(m=>m.player===0&&m.source==='pad-0-a'));assert.ok(f.messages.some(m=>m.player===1&&m.source==='pad-1-b'));assert.equal(f.messages.some(m=>m.player===0&&m.source.startsWith('pad-1-')),false);
+});

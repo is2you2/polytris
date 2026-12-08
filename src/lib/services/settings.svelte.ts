@@ -1,3 +1,4 @@
+import {emberBindings} from './ember-controls.ts';
 import { clientStorage } from './client-storage.ts';
 import { defaultPad, validKeyboard, validPad, type KeyboardBindings } from './control-bindings.ts';
 import { defaultKeyboards, defaultPlayers, validPlayers, assignDevice } from './local-controls.ts';
@@ -7,20 +8,27 @@ export function createSettings() {
  let players=$state(defaultPlayers());
  let soundVolume=$state(1);
  let legacy=$state(false);
+ let ember=$state<ReturnType<typeof emberBindings>>(null),inputSuspended=$state(false);
  let ghost = $state(true);
 	let reducedMotion = $state(false);
+ function reconcileKeyboard2(){if(!ember)return;const used=new Set(Object.values(ember.keyboard));let fallback=13;
+  for(const id of Object.keys(keyboards[1]) as ControllerButton[]){if(used.has(keyboards[1][id])){if(id==='start'&&!used.has('Enter'))keyboards[1][id]='Enter';else{while(used.has(`F${fallback}`))fallback++;keyboards[1][id]=`F${fallback++}`;}}used.add(keyboards[1][id]);}
+ }
 	return {
+  applyEmberInput(value:unknown){ember=emberBindings(value);reconcileKeyboard2();},
+  get inputSuspended(){return inputSuspended;},set inputSuspended(value:boolean){inputSuspended=value;},
   get legacy(){return legacy;},set legacy(value:boolean){legacy=Boolean(value);},
   get soundVolume(){return soundVolume;},set soundVolume(value:number){if(Number.isFinite(value))soundVolume=Math.max(0,Math.min(1,value));},
-  get keyboards(){return keyboards;},get players(){return players;},
-  get keyboard(){return keyboards[0];},get gamepad(){return players[0].bindings;},
+  get keyboards(){return ember?[ember.keyboard,keyboards[1]]:keyboards;},get players(){return ember?players.map((p,i)=>i===0?{...p,keyboard:0 as const,gamepad:ember!.gamepad,bindings:ember!.bindings}:{...p,keyboard:p.keyboard===0?null:p.keyboard}):players;},
+  get keyboard(){return ember?.keyboard??keyboards[0];},get gamepad(){return ember?.bindings??players[0].bindings;},
   assignKeyboard(player:number,slot:number|null){players=assignDevice(players,player,'keyboard',slot);},
   assignGamepad(player:number,index:number|null){players=assignDevice(players,player,'gamepad',index);},
   bindKey(control:ControllerButton,chord:string,slot=0){
-   if(!keyboards[slot])return;
+   if(!keyboards[slot])return false;
+   if(slot===1&&Object.values(ember?.keyboard??keyboards[0]).includes(chord))return false;
    const previous=keyboards[slot][control];
-   for(let k=0;k<2;k++)for(const id of Object.keys(keyboards[k]) as ControllerButton[])if((k!==slot||id!==control)&&keyboards[k][id]===chord)keyboards[k][id]=previous;
-   keyboards[slot][control]=chord;
+   for(let k=0;k<2;k++)for(const id of Object.keys(keyboards[k]) as ControllerButton[])if((slot!==1||k===1)&&(k!==slot||id!==control)&&keyboards[k][id]===chord)keyboards[k][id]=previous;
+   keyboards[slot][control]=chord;return true;
   },
   bindPad(control:ControllerButton,tokens:string[],player=0){
    if(!players[player])return;
@@ -28,6 +36,7 @@ export function createSettings() {
    const duplicate=Object.entries(gamepad).find(([id,bindings])=>id!==control&&bindings.some(chord=>[...chord].sort().join('|')===signature));
    if(duplicate)gamepad[duplicate[0] as ControllerButton]=previous;gamepad[control]=[[...tokens]];
   },
+  resetKeyboard2(){const primary=Object.values(ember?.keyboard??keyboards[0]);const next=defaultKeyboards()[1];let fallback=13;for(const control of Object.keys(next) as ControllerButton[])if(primary.includes(next[control])){while(primary.includes(`F${fallback}`)||Object.values(next).includes(`F${fallback}`))fallback++;next[control]=`F${fallback++}`;}keyboards[1]=next;},
   resetBindings(player=0){const slot=players[player]?.keyboard;if(slot!==null&&slot!==undefined){
    for(const [id,chord] of Object.entries(defaultKeyboards()[slot]))this.bindKey(id as ControllerButton,chord,slot);
   }if(players[player])players[player].bindings=structuredClone(defaultPad);},

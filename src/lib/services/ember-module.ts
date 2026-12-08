@@ -1,6 +1,7 @@
 /** Ember Remote Play API v1. No account state or WebSocket URL leaks into the game. */
-export type ModuleEvent={type:string;peerId?:string;from?:string;data?:any;rtcConfiguration?:RTCConfiguration;reason?:string;open?:boolean;text?:string};
-export type RemoteDescriptor={version:1;id:string;title:string;controls:{id:string;label:string;binding?:string}[];layout?:'buttons'|'classic'|'dual-stick';chat?:boolean};
+export type ModuleEvent={type:string;config?:{keys:Record<string,string>;pads:Record<string,number>;axes:Record<string,number>;padIndex:number};peerId?:string;from?:string;playerNumber?:number;data?:any;rtcConfiguration?:RTCConfiguration;reason?:string;open?:boolean;text?:string;name?:string};
+export type RemoteDisplayPolicy={mode:'fixed'|'adaptive';scaling?:'integer'|'fit';pixelated?:boolean};
+export type RemoteDescriptor={version:1;id:string;title:string;controls:{id:string;label:string;binding?:string}[];layout?:'buttons'|'classic'|'dual-stick';chat?:boolean;inputSettings?:boolean;display?:RemoteDisplayPolicy};
 export function connectEmberModule(timeoutMs=8000){
  if(window.parent===window)return Promise.reject(Error('Open this game as an Ember module'));
  return new Promise<ReturnType<typeof session>>((resolve,reject)=>{

@@ -73,7 +73,7 @@
  {#if status==='idle'||status==='disconnected'}<button class="start-button" onclick={join}>{status==='idle'?tr("참가"):tr("다시 연결")}</button>{/if}
 
  {#if room.connected}<LanChat {room} onfocus={release} />{/if}
- <div class="actions">{#if playing}<button class="secondary" onclick={()=>showChat=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={leave}>{tr("나가기")}</button></div>
+ <div class="actions">{#if playing}<button class="secondary" data-menu-back onclick={()=>showChat=false}>{tr("게임으로")}</button>{/if}<button class="secondary" data-menu-back={!playing?true:undefined} onclick={leave}>{tr("나가기")}</button></div>
  </section>{/if}
 </div>
 <style>
