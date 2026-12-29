@@ -5,15 +5,15 @@ export type BotPlan={actions:Action[];score:number;placements:number;nodes:numbe
 type Candidate={piece:Piece;board:string[][];cleared:number;score:number;actions:Action[]};
 type Node={state:GameState;orientation:number;parent:number;action:Action|null};
 function boardValue(board:string[][],cleared:number,combo:number){
- const heights=Array<number>(WIDTH).fill(0);let holes=0,covered=0;
- for(let x=0;x<WIDTH;x++){let above=0;for(let y=0;y<board.length;y++){if(board[y][x]){if(!heights[x])heights[x]=board.length-y;above++;}else if(above){holes++;covered+=above;}}}
+ const heights=Array<number>(board[0].length).fill(0);let holes=0,covered=0;
+ for(let x=0;x<board[0].length;x++){let above=0;for(let y=0;y<board.length;y++){if(board[y][x]){if(!heights[x])heights[x]=board.length-y;above++;}else if(above){holes++;covered+=above;}}}
  const total=heights.reduce((a,b)=>a+b,0),peak=Math.max(...heights);
  const roughness=heights.slice(1).reduce((sum,h,i)=>sum+Math.abs(h-heights[i]),0);
  return cleared*cleared*18+(cleared?combo*4:0)-holes*32-covered*1.2-total*.85-roughness*2.5-peak*peak*.6;
 }
 function spawnNext(state:GameState,candidate:Candidate):GameState{
  const shape=previewQueue(state)[0];
- const active={...shape,x:Math.floor((WIDTH-dimensions(shape.cells).width)/2),y:0};
+ const active={...shape,x:Math.floor((state.board[0].length-dimensions(shape.cells).width)/2),y:0};
  return {...state,board:candidate.board,active,incoming:state.incoming.length?state.incoming.slice(1):state.incoming,next:state.incoming.length?state.next:state.next.slice(1),lines:state.lines+candidate.cleared,combo:candidate.cleared?state.combo+candidate.cleared:0,status:fits(candidate.board,active)?'running':'over'};
 }
 /** Prototype: exact input transitions, including kicks, descents and both rotation directions.
@@ -59,7 +59,7 @@ function placements(state:GameState,maxNodes:number){
  candidates.sort((a,b)=>b.score-a.score||a.actions.length-b.actions.length);
  return {candidates,nodes:cursor,truncated:cursor<nodes.length};
 }
-export function planBot(state:GameState,level:BotLevel='normal',maxNodes=Math.max(1200,(state.board.length+4)*WIDTH*4+80)):BotPlan|null{
+export function planBot(state:GameState,level:BotLevel='normal',maxNodes=Math.max(1200,(state.board.length+4)*state.board[0].length*4+80)):BotPlan|null{
  if(state.status!=='running'||!fits(state.board,state.active))return null;
  if(!Number.isInteger(maxNodes)||maxNodes<1)throw new RangeError('Invalid search budget');
  const profile=botProfiles[level],first=placements(state,maxNodes);

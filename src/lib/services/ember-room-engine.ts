@@ -39,7 +39,7 @@ export function createEmberRoomEngine(roomId:string,mode:'versus'|'coop',count:n
    for(const s of room.slots)s.team??=defaultTeam(s.playerId);emit({type:'controller-configured',requestId:m.requestId,playerId:0,generation:0});state();return;
   }
   if(m.type==='set-team'){
-   const s=room.slots[m.playerId];if(room.match||!room.teamMode||!s||!['A','B'].includes(m.team)){error(undefined,m,'ROOM_FULL');return;}s.team=m.team;emit({type:'controller-configured',requestId:m.requestId,playerId:s.playerId,generation:s.generation});state();return;
+   const s=room.slots[m.playerId];if(room.match||!room.teamMode||!s||!['A','B','C','D'].includes(m.team)){error(undefined,m,'ROOM_FULL');return;}s.team=m.team;emit({type:'controller-configured',requestId:m.requestId,playerId:s.playerId,generation:s.generation});state();return;
   }
   if(m.type==='start'){if(room.match||room.slots.filter(s=>s.connected).length<2)return;if(room.teamMode&&new Set(room.slots.filter(s=>s.connected).map(s=>s.team??defaultTeam(s.playerId))).size<2)return;const data=crypto.getRandomValues(new Uint32Array(2));room.match={id:data[0].toString(16),seed:data[1],sequenceVersion:1,startedAt:new Date().toISOString(),playerIds:room.slots.filter(s=>s.connected).map(s=>s.playerId),...(room.teamMode?{teams:Object.fromEntries(room.slots.filter(s=>s.connected).map(s=>[s.playerId,s.team??defaultTeam(s.playerId)]))}:{})};publish({type:'match-start',match:room.match});state();return;}
   if(m.type==='drop-peer'){const target=[...remotes].find(([,id])=>id===m.to&&room.slots[id].generation===m.generation);if(target){deliver(target[0],{type:'room-closed',reason:'controller-disconnected'});left(target[0]);}return;}

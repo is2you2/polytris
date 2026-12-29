@@ -16,7 +16,7 @@ test('attack feedback starts on activation, retains its sender, and does not rep
  assert.equal(effects.current.from,1);assert.equal(effects.current.cells,8);const id=effects.current.id;
  effects.tick(100);const moved=act(active,'right');effects.consume(active,moved);assert.equal(effects.current.id,id);assert.equal(effects.current.age,100);
  effects.tick(1600);assert.equal(effects.current,null);
- assert.throws(()=>receiveAttack(base,8,7,10),RangeError);
+ assert.throws(()=>receiveAttack(base,8,7,64),RangeError);assert.equal(receiveAttack(base,8,7,63).incoming[0].attackFrom,63);
 });
 test('holding an attack preserves the sender without replaying its introduction',()=>{
  const effects=createAttackEffects();let state=forceDrop(receiveAttack(newGame({mode:'versus',seed:42}),5,7,1));

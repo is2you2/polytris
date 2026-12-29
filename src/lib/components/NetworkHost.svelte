@@ -1,5 +1,5 @@
 <script lang="ts">
- import {MAX_ROOM_PLAYERS,RECOMMENDED_ROOM_PLAYERS,ROOM_CAPACITIES,defaultTeam,playerTint,type Team} from '#lib/services/multiplayer-limits.js';
+ import {MAX_ROOM_PLAYERS,RECOMMENDED_ROOM_PLAYERS,ROOM_CAPACITIES,TEAM_IDS,defaultTeam,playerTint,type Team} from '#lib/services/multiplayer-limits.js';
  import {MAX_LOCAL_PLAYERS} from '#lib/services/local-controls.js';
  import {menuNavigate} from '#lib/services/menu-navigation.js';
  import { focusGame } from '#lib/services/focus.js';
@@ -15,6 +15,7 @@
  import { createBotController } from '#lib/services/bot-controller.js';
  import type { BotLevel } from '#lib/services/bot-planner.js';
  import { createGame } from '#lib/services/game.svelte.js';
+ import {createTeamBattle} from '#lib/services/team-battle.js';
  import { createCoopGame } from '#lib/services/coop-game.svelte.js';
  import { createVersusMatch } from '#lib/services/computer-match.js';
  import { createCanvasInput } from '#lib/services/canvas-input.js';
@@ -43,6 +44,7 @@
  const sounds=Array.from({length:MAX_ROOM_PLAYERS},(_,i)=>untrack(()=>audio.player(i)));
  function soundCue(id:number,cue:import('#lib/services/game-sounds.js').SoundCue){if(isCoop||localSeats.includes(id))sounds[id].play(cue);if(isCoop){for(const slot of room.room?.slots??[])if(slot.owner==='remote')remote?.sound(slot.playerId,cue);}else remote?.sound(id,cue);}
  const games=sounds.map((sound,i)=>createGame(options,true,cue=>soundCue(i,cue)));
+ let teamBattle=$state.raw<ReturnType<typeof createTeamBattle>|undefined>(undefined);
  let match=createVersusMatch(games,1),coop=createCoopGame([0,1],1,24,cue=>soundCue(0,cue),options.legacy),paused=false;
  let activeIds=$state<number[]>([0]),localSeats=$state<(number|null)[]>([0,null,null,null]);
  let root:HTMLDivElement,panels:HTMLDivElement[]=[];let canvas=$state<HTMLCanvasElement>(null!);
@@ -60,16 +62,25 @@
  let botControllers:ReturnType<typeof createBotController>[]=[];
  const localIds=$derived(localSeats.filter((seat):seat is number=>seat!==null));
  const splitCoop=$derived(isCoop&&started&&activeIds.length>4&&localIds.length>1);
+ const localViewProfiles=$derived.by(()=>{const seen=new Set<Team>();return localSeats.flatMap((seat,profile)=>{if(seat===null)return [];if(isCoop)return !splitCoop&&profile!==0?[]:[profile];if(teamBattle){const group=teamBattle.group(seat);if(group.members.length<=4){if(seen.has(group.team))return [];seen.add(group.team);}}return [profile];});});
+
  const occupiedIds=$derived(room.connected&&room.room?room.room.slots.filter(s=>s.connected).map(s=>s.playerId):[...localIds,...Object.keys(bots).map(Number)]);
  const ready=$derived(tutorialDone===true&&!creating&&!savingLobby&&pendingBots.size===0&&occupiedIds.length>=2&&(!teamMode||new Set(occupiedIds.map(teamFor)).size>=2)&&(!room.connected||room.room!.slots.every(s=>!s.connected||s.owner==='local'||s.owner==='computer'||room.peers[s.playerId]==='ready')));
  function teamFor(id:number):Team{return room.room?.slots[id]?.team??teams[id]??defaultTeam(id);}
- const pending=()=>isCoop?coop.selectionPending:activeIds.some(id=>!bots[id]&&games[id].selectionPending);
+ function battleResults():Readonly<Record<number,import('#lib/services/computer-match.js').MatchResult>>|null{return teamBattle?teamBattle.results:match.results;}
+ function sharedGame(id:number){return isCoop?coop:teamBattle&&activeIds.includes(id)?teamBattle.group(id).game:undefined;}
+ function controllerState(id:number){return sharedGame(id)?.playerState(id)??games[id].state;}
+ function inputFor(id:number){const shared=sharedGame(id);return inputs[shared&&shared.state.status!=='running'?shared.playerIds[0]:id];}
+ function teamSound(team:Team,cue:import('#lib/services/game-sounds.js').SoundCue){let played=false;for(const id of activeIds.filter(id=>teamFor(id)===team)){if(localIds.includes(id)&&!played){sounds[id].play(cue);played=true;}remote?.sound(id,cue);}}
+ const pending=()=>isCoop?coop.selectionPending:teamBattle?teamBattle.groups.some(g=>g.game.selectionPending):activeIds.some(id=>!bots[id]&&games[id].selectionPending);
+
  // Selection belongs to the completed run, not a controller that may return later.
  function discardDisconnectedRecord(id:number){
+  if(teamBattle){const group=teamBattle.groups.find(g=>g.members.includes(id));if(group&&group.game.state.status==='over'&&!group.members.some(member=>!bots[member]&&occupiedIds.includes(member)))group.game.discardRecord();return;}
   if(started&&!isCoop&&id!==0&&activeIds.includes(id)&&games[id].state.status==='over')games[id].discardRecord();
  }
  function discardAbsentRecords(){
-  if(!started||isCoop||!match.results)return;
+  if(!started||isCoop||!battleResults())return;
   for(const id of activeIds)if(!occupiedIds.includes(id))discardDisconnectedRecord(id);
  }
  function releaseInputs(){inputs.forEach(input=>input.dispatch({type:'releaseAll'},performance.now()));}
@@ -78,15 +89,17 @@
   if(started&&pending())return;
   options.seed=seed??Math.floor(Math.random()*4294967296)>>>0;activeIds=[...roster];
   options.rows=chooseBoardRows(host?.surfaces[0].renderWidth??LANDSCAPE_RESOLUTION.width,host?.surfaces[0].renderHeight??LANDSCAPE_RESOLUTION.height,true,isCoop?activeIds.length*6:10);
+  teamBattle=undefined;
   if(isCoop){coop=createCoopGame(activeIds,options.seed,options.rows,cue=>soundCue(0,cue),options.legacy);soundCue(0,{kind:'start'});}
-  else{games.forEach((game,i)=>{game.restart();if(!activeIds.includes(i))game.end();});match=createVersusMatch(games,options.seed,activeIds,matchTeams??(teamMode?Object.fromEntries(activeIds.map(id=>[id,teamFor(id)])):undefined));}
+  else if(teamMode){const assignments=matchTeams??Object.fromEntries(activeIds.map(id=>[id,teamFor(id)]));teamBattle=createTeamBattle(activeIds,assignments,options.seed,(members,seed,team)=>createCoopGame(members,seed,options.rows,cue=>teamSound(team,cue),options.legacy,'versus'));for(const g of teamBattle.groups){if(g.members.every(id=>bots[id]))g.game.discardRecord();teamSound(g.team,{kind:'start'});}}
+  else{games.forEach((game,i)=>{game.restart();if(!activeIds.includes(i))game.end();});match=createVersusMatch(games,options.seed,activeIds);}
   botControllers.forEach(bot=>bot.dispose());botControllers=[];
-  if(!isCoop)for(const id of activeIds)if(bots[id]){games[id].discardRecord();botControllers.push(createBotController(games[id],bots[id]));}
+  if(!isCoop)for(const id of activeIds)if(bots[id]){if(teamBattle){botControllers.push(createBotController({get state(){const group=teamBattle!.group(id),state=group.game.playerState(id),board=state.board.map(row=>[...row]);for(const p of group.game.players)if(p.playerId!==id&&!p.waiting)for(const c of p.state.active.cells){const x=p.state.active.x+c.x,y=p.state.active.y+c.y;if(board[y]?.[x]==='')board[y][x]='garbage';}return {...state,board};},act:action=>teamBattle!.group(id).game.act(id,action),forceDrop:()=>teamBattle!.group(id).game.act(id,'drop')},bots[id]));}else{games[id].discardRecord();botControllers.push(createBotController(games[id],bots[id]));}}
   paused=false;releaseInputs();
  }
- function togglePause(){if(isCoop){coop.togglePause();return;}if(match.results)return;paused=!paused;activeIds.forEach(i=>{const game=games[i];if(paused)game.pause();else if(game.state.status==='paused')game.togglePause();});}
- function pause(){if(isCoop)coop.pause();else if(started&&!paused&&!match.results)togglePause();}
- function visibleState(i:number){if(isCoop)return coop.playerState(i);const state=games[i].state;if(!match.results&&paused)return {...state,status:'paused' as const};if(!match.results&&state.status==='over')return {...state,status:'running' as const};return state;}
+ function togglePause(){if(isCoop){coop.togglePause();return;}if(battleResults())return;if(teamBattle){paused=!paused;teamBattle.togglePause();return;}paused=!paused;activeIds.forEach(i=>{const game=games[i];if(paused)game.pause();else if(game.state.status==='paused')game.togglePause();});}
+ function pause(){if(isCoop)coop.pause();else if(started&&!paused&&!battleResults())togglePause();}
+ function visibleState(i:number){if(isCoop)return coop.playerState(i);const state=controllerState(i);if(!battleResults()&&paused)return {...state,status:'paused' as const};if(!battleResults()&&state.status==='over')return {...state,status:'running' as const};return state;}
  function exit(){if(!pending())app.open('home');}
  function requestStart(){if(!ready)return;audio.unlock();if(room.connected)room.start();else{reset(undefined,occupiedIds);started=true;showRoom=false;resize();}}
  async function createRoom(){
@@ -141,13 +154,13 @@
  }
  function padDisconnected(index:number){knownPads.delete(index);const profile=settings.players.findIndex(p=>p.gamepad===index);if(profile>0&&!keyboardProfiles.has(profile)){const seat=localSeats[profile];if(seat!==null)void disconnect(seat);}}
  const inputs=games.map((game,i)=>createCanvasInput({
-  get state(){return visibleState(i);},get selectionPending(){return isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending);},get selectedBlockIndex(){return isCoop?coop.selectedBlockIndex:game.selectedBlockIndex;},
-  act:a=>isCoop?coop.act(i,a):game.act(a),moveSelection:n=>isCoop?coop.moveSelection(n):game.moveSelection(n),selectBlock:n=>isCoop?coop.selectBlock(n):game.selectBlock(n),confirmSelection:()=>isCoop?coop.confirmSelection():game.confirmSelection(),togglePause,pause,restart:()=>reset()
+  get state(){return visibleState(i);},get selectionPending(){return isCoop?coop.selectionPending:Boolean(battleResults()&&(sharedGame(i)?.selectionPending??game.selectionPending));},get selectedBlockIndex(){return sharedGame(i)?.selectedBlockIndex??game.selectedBlockIndex;},
+  act:a=>sharedGame(i)?sharedGame(i)!.act(i,a):game.act(a),moveSelection:n=>sharedGame(i)?sharedGame(i)!.moveSelection(n):game.moveSelection(n),selectBlock:n=>sharedGame(i)?sharedGame(i)!.selectBlock(n):game.selectBlock(n),confirmSelection:()=>sharedGame(i)?sharedGame(i)!.confirmSelection():game.confirmSelection(),togglePause,pause,restart:()=>reset()
  },()=>{if(i===0||isCoop)exit();else if(localIds.includes(i))void disconnect(i);else{const generation=room.room?.slots[i]?.generation;if(generation!==undefined)room.send({type:'drop-peer',to:i,generation});}}));
  const receivers=inputs.map((input,i)=>createControllerInput(message=>{
-  const menu=isCoop&&coop.state.status!=='running'?inputs[0]:input;menu.dispatch(message,performance.now());
+  const menu=sharedGame(i)&&sharedGame(i)!.state.status!=='running'?inputs[sharedGame(i)!.playerIds[0]]:input;menu.dispatch(message,performance.now());
  },()=>visibleState(i).status));
- function receive(player:number,message:ControllerMessage){if(started&&activeIds.includes(player)){if(isCoop&&localIds.includes(player)&&message.type==='press')cameraPlayerId=player;receivers[player]?.(message);}}
+ function receive(player:number,message:ControllerMessage){if(started&&activeIds.includes(player)){if((isCoop||teamBattle)&&localIds.includes(player)&&message.type==='press')cameraPlayerId=player;receivers[player]?.(message);}}
  function localReceive(profile:number,message:ControllerMessage){
   if(tutorialDone!==true||settings.inputSuspended&&message.type==='press')return;
   if(message.type==='press'){if(message.source.startsWith('key-'))keyboardProfiles.add(profile);const pad=message.source.match(/^pad-(\d+)-/);if(pad)knownPads.add(Number(pad[1]));}
@@ -161,10 +174,10 @@
  function openChat(){if(!room.openChat())void chat?.open();}
  function chatChanged(open:boolean){chatOpen=open;releaseLocalInputs();}
  function pointer(player:number,x:number,y:number){
-  const index=player,surface=host?.surfaces[localSeats.indexOf(index)],input=inputs[isCoop?0:player];
+  const index=player,surface=host?.surfaces[localSeats.indexOf(index)],input=inputFor(player);
   if(!started||(showRoom||chatOpen)&&localIds.includes(player)||!surface?.layout||!input.ready(performance.now()))return;
   const target=hitTest(surface.layout.targets,(x*surface.width-surface.offsetX)/surface.scale,(y*surface.height-surface.offsetY)/surface.scale);
-  if(target?.command==='pick-shape'&&target.selectionIndex!==undefined){if(isCoop)coop.selectBlock(target.selectionIndex);else games[player].selectBlock(target.selectionIndex);}
+  if(target?.command==='pick-shape'&&target.selectionIndex!==undefined){if(sharedGame(player))sharedGame(player)!.selectBlock(target.selectionIndex);else games[player].selectBlock(target.selectionIndex);}
   else if(target)input.dispatch({type:'command',command:target.command},performance.now());
  }
  function pointerdown(player:number,event:PointerEvent){event.preventDefault();const element=event.currentTarget as HTMLCanvasElement;focusGame(element);const r=element.getBoundingClientRect();pointer(localSeats[player]??0,(event.clientX-r.x)/r.width,(event.clientY-r.y)/r.height);}
@@ -196,7 +209,7 @@
   resize=()=>{
    if(!host)return;
    host.surfaces.forEach((surface,i)=>{
-    const visible=isCoop&&!splitCoop?i===0:localSeats[i]!==null;surface.canvas.className=visible?'local-surface':'participant-surface';surface.canvas.setAttribute('aria-hidden',String(!visible));
+    const visible=localViewProfiles.includes(i);surface.canvas.className=visible?'local-surface':'participant-surface';surface.canvas.setAttribute('aria-hidden',String(!visible));
     if(!visible){syncHiddenSurface(i);return;}Object.assign(panels[i].style,{width:'',height:''});const r=panels[i].getBoundingClientRect();if(!r.width||!r.height)return;
     host!.resize(i,r.width,r.height,window.devicePixelRatio);presentCanvas(surface.canvas,r,window.devicePixelRatio,surface);
    });
@@ -205,8 +218,8 @@
   const observer=new ResizeObserver(resize);panels.forEach(panel=>observer.observe(panel));resize();
   remote=createStateHost(room,receive,(player,command,index)=>{
    if(!started||!activeIds.includes(player))return;
-   const input=inputs[isCoop?0:player];if(!input.ready(performance.now()))return;
-   if(command==='pick-shape'&&Number.isInteger(index)&&index!>=0&&index!<(isCoop?coop.state:games[player].state).collection.shapes.length){if(isCoop)coop.selectBlock(index!);else games[player].selectBlock(index!);}
+   const input=inputFor(player);if(!input.ready(performance.now()))return;
+   if(command==='pick-shape'&&Number.isInteger(index)&&index!>=0&&index!<controllerState(player).collection.shapes.length){if(sharedGame(player))sharedGame(player)!.selectBlock(index!);else games[player].selectBlock(index!);}
    else if(['confirm-shape','previous-shapes','next-shapes','pause','resume','restart','exit'].includes(command))input.dispatch({type:'command',command:command as import('#lib/services/canvas-layout.js').CanvasCommand},performance.now());
   });
   const unsubscribe=room.onEvent(event=>{if(event.type==='chat-focus')chatChanged(Boolean(event.open));if(event.type==='peer-left'&&event.playerId!==undefined)discardDisconnectedRecord(event.playerId);if(event.type==='room-state')discardAbsentRecords();if(event.type==='match-start'&&event.match){reset(event.match.seed,event.match.playerIds,event.match.teams);started=true;showRoom=false;void tick().then(resize);}if((event.type==='closed'||event.type==='room-closed')&&started){pause();showRoom=true;}});
@@ -214,22 +227,30 @@
   let frame=0,last=performance.now(),clock=0,endAge=0;const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   function loop(now:number){
    const elapsed=Math.min(100,now-last);last=now;if(started)inputs.forEach(input=>input.tick(now));
-   if(started){clock+=elapsed;if(isCoop)coop.tick(elapsed);else if(!paused&&!match.results){activeIds.forEach(i=>games[i].tick(elapsed));botControllers.forEach(bot=>bot.tick(elapsed));match.tick(elapsed);if(match.results)activeIds.forEach(i=>soundCue(i,{kind:match.results![i]==='WIN'?'win':match.results![i]==='LOSE'?'lose':'draw'}));}}
+   if(started){clock+=elapsed;if(isCoop)coop.tick(elapsed);else if(!paused&&!battleResults()){if(teamBattle){botControllers.forEach(bot=>bot.tick(elapsed));teamBattle.tick(elapsed);}else{activeIds.forEach(i=>games[i].tick(elapsed));botControllers.forEach(bot=>bot.tick(elapsed));match.tick(elapsed);}if(battleResults())activeIds.forEach(i=>soundCue(i,{kind:battleResults()![i]==='WIN'?'win':battleResults()![i]==='LOSE'?'lose':'draw'}));}}
    discardAbsentRecords();
    const coopPlayers=isCoop?coop.players:undefined,coopDrops=isCoop?coop.drops:undefined;
    const coopCounts=coopPlayers?.map(p=>tr("P{0} {1}개 배치",[p.playerId+1,p.state.pieces])).join(' · ');
-   const pressures=isCoop?undefined:match.pressures;
+   const pressures=isCoop?undefined:teamBattle?teamBattle.pressures:match.pressures;
+   const teamFrames=teamBattle?new Map(teamBattle.groups.map(group=>[group.team,group.game.players])):undefined;
    const chatMessages=(room.managedChat?[]:room.chats).slice(-3).map(message=>({...message,age:Date.now()-Date.parse(message.timestamp)}));
-   const finished=isCoop?coopPlayers![0].state.status==='over':Boolean(match.results);endAge=finished?endAge+elapsed:0;
+   const finished=isCoop?coopPlayers![0].state.status==='over':Boolean(battleResults());endAge=finished?endAge+elapsed:0;
    const texts:string[]=[...status];
    const remoteIds=room.room?.slots.filter(slot=>slot.owner==='remote').map(slot=>slot.playerId)??[];
    const viewFor=(i:number)=>{
-    const game=games[i],state=coopPlayers?.find(p=>p.playerId===i)?.state??visibleState(i),selection=isCoop?coop.selectionPending:Boolean(match.results&&game.selectionPending),eliminated=!isCoop&&!match.results&&!paused&&game.state.status==='over',input=inputs[isCoop?0:i];
-    const view:CanvasView={lobby:started?undefined:{playerId:i,mode,connected:occupiedIds.length,capacity},state,coopPlayers,cameraPlayerId:isCoop&&!splitCoop&&i===0?cameraPlayerId:i,localCoopPlayers:isCoop&&!splitCoop&&i===(localSeats[0]??0)?localIds.filter(id=>activeIds.includes(id)):undefined,opponents:isCoop?[]:activeIds.filter(id=>id!==i).sort((a,b)=>Number(games[a].state.status==='over')-Number(games[b].state.status==='over')||(teamMode?Number(teamFor(a)===teamFor(i))-Number(teamFor(b)===teamFor(i)):0)||((a-i+MAX_ROOM_PLAYERS)%MAX_ROOM_PLAYERS)-((b-i+MAX_ROOM_PLAYERS)%MAX_ROOM_PLAYERS)).slice(0,3).flatMap(id=>id===i?[]:[{playerId:id,name:teamMode?`${teamFor(id)} · P${id+1}`:bots[id]?`CPU ${id+1}`:undefined,state:games[id].state,result:match.results?.[id]??null}]),chat:chatMessages,bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:teamMode?`P${i+1} · ${teamFor(i)}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(match.results&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:isCoop?coop.selectedBlockIndex:game.selectedBlockIndex,result:isCoop?null:match.results?.[i]??null,effects:isCoop?coop.effects:game.effects,attack:isCoop?null:game.attack,pressure:pressures?.[i],rotation:isCoop?null:game.rotation,drops:isCoop?coopDrops:game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
-    const text=isCoop?tr("CO-OP · {0}인 · {1}행 · {2}열 · {3} · {4}",[coopPlayers!.length,state.board.length,state.board[0].length,coopCounts,state.status]):tr("P{0} · {1}행 · {2}개 배치 · {3}",[i+1,state.board.length,state.pieces,selection?tr("최악의 블록 선택"):match.results?.[i]??(paused?tr("일시정지"):eliminated?tr("탈락"):tr("플레이 중"))]);
-    texts[i]=(!started?`POLYTRIS · ${isCoop?'CO-OP':'VS'} · P${i+1} · ${tr('호스트 시작 대기')}`:text)+(i===0?Object.entries(bots).map(([id,level])=>tr(" · CPU {0} {1} {2}개 배치",[Number(id)+1,level,games[Number(id)].state.pieces])).join(''):'');return view;
+    const game=games[i],shared=sharedGame(i),group=teamBattle&&activeIds.includes(i)?teamBattle.group(i):undefined;
+    const players=group?(teamFrames?.get(group.team)??group.game.players):coopPlayers;
+    const state=players?.find(p=>p.playerId===i)?.state??visibleState(i),selection=isCoop?coop.selectionPending:Boolean(battleResults()&&(shared?.selectionPending??game.selectionPending));
+    const eliminated=!isCoop&&!battleResults()&&!paused&&controllerState(i).status==='over',input=inputFor(i);
+    const localMembers=!localIds.includes(i)?[]:group?(group.members.length<=4?localIds.filter(id=>group.members.includes(id)):[]):isCoop&&!splitCoop?localIds:[];
+    const attack=group?players?.find(p=>p.playerId===i)?.attack:game.attack;
+    const opponentBoards=group?teamBattle!.groups.filter(other=>other.team!==group.team).map(other=>({playerId:other.members[0],name:other.team,state:other.game.state,activePieces:(teamFrames?.get(other.team)??other.game.players).filter(p=>!p.waiting).map(p=>p.state.active),result:battleResults()?.[other.members[0]]??null})):isCoop?[]:activeIds.filter(id=>id!==i).sort((a,b)=>Number(games[a].state.status==='over')-Number(games[b].state.status==='over')||((a-i+MAX_ROOM_PLAYERS)%MAX_ROOM_PLAYERS)-((b-i+MAX_ROOM_PLAYERS)%MAX_ROOM_PLAYERS)).slice(0,3).map(id=>({playerId:id,name:bots[id]?`CPU ${id+1}`:undefined,state:games[id].state,result:battleResults()?.[id]??null}));
+    const view:CanvasView={lobby:started?undefined:{playerId:i,mode,connected:occupiedIds.length,capacity},state,coopPlayers:players,teamNames:teamBattle?.teamNames,cameraPlayerId:localMembers.includes(i)&&localMembers.includes(cameraPlayerId)?cameraPlayerId:i,localCoopPlayers:localMembers.length>1?localMembers:undefined,opponents:opponentBoards,chat:chatMessages,bestScore:0,ghost:settings.ghost,mode,localVersus:true,humanPlayers:true,playerId:i,playerCount:activeIds.length,heading:isCoop?`CO-OP · P${i+1}`:group?`${group.team} · P${i+1}`:`P${i+1}`,menuIndex:input.menuIndex,menuProgress:input.menuProgress(now),menuBlocked:!isCoop&&Boolean(battleResults()&&pending()),eliminated,selectionPending:selection,selectedBlockIndex:shared?.selectedBlockIndex??game.selectedBlockIndex,result:isCoop?null:battleResults()?.[i]??null,effects:shared?.effects??game.effects,attack:isCoop?null:attack?{...attack,toLabel:group?.team,fromLabel:attack.from!==undefined?teamBattle?.teamNames[attack.from]:undefined}:null,pressure:pressures?.[i],rotation:shared?null:game.rotation,drops:shared?.drops??game.drops,reducedMotion:settings.reducedMotion||reduced.matches,time:clock,endAge};
+    const text=isCoop?tr("CO-OP · {0}인 · {1}행 · {2}열 · {3} · {4}",[coopPlayers!.length,state.board.length,state.board[0].length,coopCounts,state.status]):tr("P{0} · {1}행 · {2}개 배치 · {3}",[i+1,state.board.length,state.pieces,selection?tr("최악의 블록 선택"):battleResults()?.[i]??(paused?tr("일시정지"):eliminated?tr("탈락"):tr("플레이 중"))]);
+    const teamText=group?` · ${group.team} · ${players!.map(p=>tr('P{0} {1}개 배치',[p.playerId+1,p.state.pieces])).join(' · ')}`:'';
+    texts[i]=(!started?`POLYTRIS · ${isCoop?'CO-OP':'VS'} · P${i+1} · ${tr('호스트 시작 대기')}`:text+teamText)+(i===0?Object.entries(bots).map(([id,level])=>tr(" · CPU {0} {1} {2}개 배치",[Number(id)+1,level,games[Number(id)].state.pieces])).join(''):'');return view;
    };
-   host?.render(profile=>viewFor(localSeats[profile]??0),isCoop&&!splitCoop?[0]:localSeats.flatMap((seat,profile)=>seat===null?[]:[profile]));
+   host?.render(profile=>viewFor(localSeats[profile]??0),localViewProfiles);
    host?.surfaces.forEach((surface,profile)=>surface.canvas.setAttribute('aria-label',texts[localSeats[profile]??0]));
    remote?.tick(now);
    for(const id of remoteIds)if(remote?.needsView(id,now))remote.view(id,viewFor(id),now);
@@ -243,10 +264,10 @@
 </script>
 <svelte:window onblur={releaseLocalInputs} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseLocalInputs();}} />
-<div class="canvas-game network-host" class:cooperative={isCoop} bind:this={root}>
+<div class="canvas-game network-host" class:cooperative={isCoop||Boolean(teamBattle)} bind:this={root}>
  {#if tutorialDone===false}<TutorialDialog {mode} {settings} oncomplete={completeTutorial} />{/if}
- <div class="local-screens" class:split={(!isCoop||splitCoop)&&localIds.length>1} class:four={(!isCoop||splitCoop)&&localIds.length>2}>
- {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop&&!splitCoop?i!==0:localSeats[i]===null} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>{tr("Canvas가 필요합니다.")}</canvas>{/if}</div>{/each}
+ <div class="local-screens" class:split={localViewProfiles.length>1} class:four={localViewProfiles.length>2}>
+ {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={!localViewProfiles.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>{tr("Canvas가 필요합니다.")}</canvas>{/if}</div>{/each}
  </div>
  <InputController {settings} playerCount={4} sendPlayer={localReceive} onpadjoin={joinPad} onpaddisconnect={padDisconnected} onchat={room.managedChat?undefined:openChat} />
  {#if !room.managedChat}<GameChat {room} bind:this={chat} active={started&&!showRoom} onchange={chatChanged} />{/if}
@@ -258,7 +279,7 @@
   <div class="room-actions">{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text={tr("시작")} /></button>{:else}<button class="secondary" onclick={()=>showRoom=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>{tr("방 나가기")}</button></div>
   <div class="lobby-columns"><div class="controllers"><div class="slots">
   {#each visibleSlots as id}<article class="slot" class:ready={occupiedIds.includes(id)} style:--player={playerTint(id)}>
-   <div class="slot-title"><b>P{id+1}</b><span>{slotOwner(id)}</span>{#if teamMode}<select class="team-select" aria-label={tr("P{0} 팀",[id+1])} disabled={started||creating||savingLobby} value={teamFor(id)} onchange={event=>changeTeam(id,event.currentTarget.value as Team)}><option value="A">A</option><option value="B">B</option></select>{/if}</div>
+   <div class="slot-title"><b>P{id+1}</b><span>{slotOwner(id)}</span>{#if teamMode}<select class="team-select" aria-label={tr("P{0} 팀",[id+1])} disabled={started||creating||savingLobby} value={teamFor(id)} onchange={event=>changeTeam(id,event.currentTarget.value as Team)}>{#each TEAM_IDS as team}<option value={team}>{team}</option>{/each}</select>{/if}</div>
    <div class="slot-actions">{#if bots[id]}
     <select class="small" aria-label={tr("P{0} 컴퓨터 난이도",[id+1])} value={bots[id]} disabled={started||pendingBots.has(id)||creating} onchange={event=>configureComputer(id,event.currentTarget.value as BotLevel)}>{#each levels as level}<option value={level.id}>{level.name}</option>{/each}</select>
     <button class="small" disabled={started||pendingBots.has(id)||creating} onclick={()=>configureComputer(id,null)}>{tr("연결 해제")}</button>

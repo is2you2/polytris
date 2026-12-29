@@ -4,7 +4,7 @@ import {centredBoardSpace} from './board-profile.ts';
 const boards=new WeakMap<string[][],Map<string,string[][]>>();
 /** A pixel-aligned camera changes presentation only, never world collision coordinates. */
 export function projectCoopCamera(view:CanvasView,width:number,height:number):CanvasView{
- if(view.mode!=='coop'||!view.coopPlayers?.length)return view;
+ if(!view.coopPlayers?.length)return view;
  const total=view.state.board[0].length,focus=view.coopPlayers.find(p=>p.playerId===(view.cameraPlayerId??view.playerId))??view.coopPlayers[0],shape=dimensions(focus.state.active.cells);
  const cell=Math.max(8,Math.floor((height-16)/view.state.board.length));
  const columns=Math.min(total,Math.max(8,shape.width+2,Math.floor(centredBoardSpace(width)/cell)));

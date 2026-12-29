@@ -1,12 +1,13 @@
 import {MAX_ROOM_PLAYERS} from './multiplayer-limits.ts';
 import { collectBlock } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
-import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, fallInterval, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
+import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, attackSize,versusPieceAt,fallInterval, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
 export type CoopPlayer={id:number;game:GameState;waiting:boolean};
 export type CoopState={team:GameState;players:CoopPlayer[]};
 const playerColors=['cyan','pink','yellow','mint'];
 function randomFor(game:GameState){return seededRandom(mixSeed(game.seed,game.nextBaseIndex));}
-function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0,game.legacy);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function next(game:GameState,lines:number){const drawn=game.mode==='versus'?{shape:versusPieceAt(game.seed,game.nextBaseIndex,gameDifficulty(game).experience,game.legacy),bag:game.bag}:draw(lines,game.bag,randomFor(game),'coop',game.experienceBonus??0,game.legacy);return {...game,active:spawn(game.next[0],0),next:[...game.next.slice(1),drawn.shape],bag:drawn.bag,nextBaseIndex:game.nextBaseIndex+1,fallMs:0,lockMs:0,lockResets:0};}
+function nextFor(state:CoopState,game:GameState){game={...game,lines:state.team.lines,experienceShift:state.team.experienceShift,experienceBonus:state.team.experienceBonus};const gift=state.team.incoming[0];if(!gift)return next(game,state.team.lines);state.team.incoming=state.team.incoming.slice(1);return {...game,active:spawn(gift,0),fallMs:0,lockMs:0,lockResets:0};}
 function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
 export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
  if(!fits(state.team.board,piece))return false;
@@ -34,14 +35,14 @@ function placeSpawn(state:CoopState,player:CoopPlayer){
  player.waiting=x===undefined;player.game.active={...shape,x:x??ideal,y:x===undefined?-4:0};
 }
 function refresh(state:CoopState){
- for(const player of state.players){player.game.board=state.team.board;player.game.status=state.team.status;player.game.lines=state.team.lines;player.game.experienceBonus=state.team.experienceBonus;}
+ for(const player of state.players){player.game.board=state.team.board;player.game.status=state.team.status;player.game.lines=state.team.lines;player.game.experienceBonus=state.team.experienceBonus;player.game.experienceShift=state.team.experienceShift;}
  for(const player of state.players)if(player.waiting&&state.team.status==='running')placeSpawn(state,player);
  return state;
 }
-export function newCoop(playerIds:number[],seed:number,rows=24,legacy=false):CoopState{
- if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>=MAX_ROOM_PLAYERS)||playerIds.length<2||playerIds.length>MAX_ROOM_PLAYERS||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–64 distinct players');
- const team=newGame({mode:'coop',seed,rows,legacy});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(playerIds.length*6).fill(''));
- const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows,legacy});game.active.color=playerColors[id%playerColors.length];game.next=game.next.map(shape=>({...shape,color:playerColors[id%playerColors.length]}));return {id,game,waiting:true};});
+export function newCoop(playerIds:number[],seed:number,rows=24,legacy=false,mode:'coop'|'versus'='coop'):CoopState{
+ if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>=MAX_ROOM_PLAYERS)||playerIds.length<(mode==='versus'?1:2)||playerIds.length>MAX_ROOM_PLAYERS||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–64 distinct players');
+ const team=newGame({mode,seed,rows,legacy});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(mode==='versus'?Math.max(10,playerIds.length*6):playerIds.length*6).fill(''));
+ const players=playerIds.map((id,ordinal)=>{const game=newGame({mode,seed:mixSeed(seed,(mode==='versus'?ordinal:id)+1),rows,legacy});game.active.color=playerColors[id%playerColors.length];game.next=game.next.map(shape=>({...shape,color:playerColors[id%playerColors.length]}));return {id,game,waiting:true};});
  const state={team,players};players.forEach(player=>placeSpawn(state,player));return refresh(state);
 }
 export function coopProjection(state:CoopState,id:number):GameState{
@@ -56,10 +57,12 @@ function settle(state:CoopState,player:CoopPlayer){
  const cleared=clearRows(board),team=state.team;
  const combo=cleared.count?team.combo+cleared.count:0,chain=cleared.count?team.chain+1:0,lines=team.lines+cleared.count;
  const scoreGain=100*cleared.count**2+50*Math.max(0,combo-cleared.count)*cleared.count;
+ const cells=team.mode==='versus'&&!cleared.count?attackSize(team.combo,team.combo,0):0;
+ const attackEvent=cells?{id:team.pieces+1,lines:team.combo,combo:team.combo,cells}:team.attackEvent;
  const experienceGain=clearExperience(cleared.count,combo),experienceBonus=(team.experienceBonus??0)+experienceGain-cleared.count*XP_PER_LINE;
- state.team={...team,experienceBonus,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(team).level,levelAfter:gameDifficulty({...team,lines,experienceBonus}).level,attackCells:0}:team.lastEvent};
- player.game=next({...player.game,experienceBonus,pieces:player.game.pieces+1,holdUsed:false},lines);
- player.game.active.color=playerColors[player.id%playerColors.length];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id%playerColors.length]}));player.waiting=true;
+ state.team={...team,experienceBonus,attackEvent,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(team).level,levelAfter:gameDifficulty({...team,lines,experienceBonus}).level,attackCells:0}:team.lastEvent};
+ player.game=nextFor(state,{...player.game,experienceBonus,experienceShift:state.team.experienceShift,lines,pieces:player.game.pieces+1,holdUsed:false});
+ if(!player.game.active.garbage)player.game.active.color=playerColors[player.id%playerColors.length];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id%playerColors.length]}));player.waiting=true;
  // Collapsed settled rows can meet a live piece. Lift the live piece without changing its shape.
  for(const other of state.players)if(!other.waiting){
   while(!coopFits(state,other.id,other.game.active)&&other.game.active.y>-4)other.game.active={...other.game.active,y:other.game.active.y-1};
@@ -73,8 +76,8 @@ export function coopAct(before:CoopState,id:number,action:Action):CoopState{
  const state=clone(before),player=state.players.find(p=>p.id===id)!,game=player.game,active=game.active;
  if(action==='hold'){
   if(game.holdUsed)return before;
-  const held={cells:active.spawnCells??active.cells,color:active.color};
-  player.game=game.held?{...game,active:spawn(game.held,0),fallMs:0,lockMs:0,lockResets:0}:next(game,state.team.lines);
+  const {x,y,spawnCells,...shape}=active;const held={...shape,cells:spawnCells??active.cells};
+  player.game=game.held?{...game,active:spawn(game.held,0),fallMs:0,lockMs:0,lockResets:0}:nextFor(state,game);
   player.game.held=held;player.game.holdUsed=true;player.waiting=true;placeSpawn(state,player);return refresh(state);
  }
  if(action==='drop'){

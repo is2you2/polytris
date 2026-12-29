@@ -7,8 +7,8 @@ export function attackNoticeLayout(board:Rect){return {x:board.x+6,y:board.y+Mat
 export function renderAttackNotice(ctx:CanvasRenderingContext2D,board:Rect,effect:AttackEffect|null|undefined,playerId:number,localVersus:boolean,reduced:boolean,target?:Rect,opacity=1){
  if(!effect||effect.age>=effect.duration)return;
  const r=target??attackNoticeLayout(board),taunt=attackTaunt(effect.id),compact=r.width<100;
- const sender=effect.from===undefined?tr('상대'):localVersus?(effect.from===0?'YOU':'CPU'):`P${effect.from+1}`;
- const receiver=localVersus?(playerId===0?'YOU':'CPU'):`P${playerId+1}`;
+ const sender=effect.fromLabel??(effect.from===undefined?tr('상대'):localVersus?(effect.from===0?'YOU':'CPU'):`P${effect.from+1}`);
+ const receiver=effect.toLabel??(localVersus?(playerId===0?'YOU':'CPU'):`P${playerId+1}`);
  const origin=effect.experience?`${sender} · +${Number(effect.experience.toFixed(2))} XP`:compact?sender:`${sender} → ${receiver}`,fade=effect.age>1300?Math.max(0,(effect.duration-effect.age)/300):1;
  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.height);ctx.clip();
  const title=(value:string,y:number,desired:number,color:string)=>{

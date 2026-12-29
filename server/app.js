@@ -108,7 +108,7 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
     const count=message.playerCount;requireValue(Number.isInteger(count)&&count>=2&&count<=64,'INVALID_PLAYER_COUNT','Use 2–64 players.');
     requireValue(!room.slots.some(s=>s.playerId>=count&&(s.peer||s.local)),'ROOM_FULL','An occupied controller cannot be removed.');
     room.slots=Array.from({length:count-1},(_,i)=>room.slots[i]??{playerId:i+1,generation:0,peer:null,local:false,computer:null});room.playerCount=count;room.teamMode=room.mode==='versus'&&message.teamMode===true;
-   }else{requireValue(room.teamMode&&['A','B'].includes(message.team),'INVALID_REQUEST','Invalid team.');if(message.playerId===0)room.hostTeam=message.team;else{const s=room.slots.find(s=>s.playerId===message.playerId);requireValue(s,'INVALID_REQUEST','Unknown controller.');s.team=message.team;}}
+   }else{requireValue(room.teamMode&&['A','B','C','D'].includes(message.team),'INVALID_REQUEST','Invalid team.');if(message.playerId===0)room.hostTeam=message.team;else{const s=room.slots.find(s=>s.playerId===message.playerId);requireValue(s,'INVALID_REQUEST','Unknown controller.');s.team=message.team;}}
    send(peer,{type:'controller-configured',requestId:message.requestId,playerId:message.playerId??0,generation:0});broadcast(room,{type:'room-state',room:publicRoom(room)});return;
   }
   if (message.type === 'configure-computer') {

@@ -9,7 +9,7 @@ import type { AttackPressure } from './attack-pressure.ts';
 import { renderAttackNotice } from './canvas-attack.ts';
 import type { AttackEffect } from './attack-effects.ts';
 import { pixelText, pixelPolygon, pixelEllipse } from './pixel-art.ts';
-import { gameDifficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
+import { gameDifficulty, dimensions, ghostY, previewQueue, type GameState, type Shape,type Piece } from './game-rules.ts';
 import { arenaLayout, opponentPreviewRects, coopPreviewPanels, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 import { renderChatOverlay, type ChatOverlayMessage } from './canvas-chat.ts';
 import { renderClearEffects, renderClearNotice, effectShake } from './canvas-effects.ts';
@@ -18,10 +18,10 @@ import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
  lobby?:LobbyView;
- localCoopPlayers?:number[];cameraPlayerId?:number;camera?:{offset:number;columns:number;total:number;playerId:number};
+ localCoopPlayers?:number[];teamNames?:string[];cameraPlayerId?:number;camera?:{offset:number;columns:number;total:number;playerId:number};
  coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
- opponents?:{playerId:number;name?:string;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
+ opponents?:{playerId:number;name?:string;state:GameState;activePieces?:Piece[];result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
  state:GameState; bestScore:number; ghost:boolean; mode:'single'|'versus'|'coop';
  spectator?:boolean;duelPanel?:boolean;heading?:string;localVersus?:boolean;result?:'WIN'|'LOSE'|'DRAW'|null;opponent?:CanvasView;miniOpponent?:GameState;
  pressure?:AttackPressure;attack?:AttackEffect|null;playerId:number; playerCount:number; menuIndex:number; effects?:ClearEffect[]; rotation?:RotationMotion|null; drops?:DropMotion[]; reducedMotion?:boolean; time?:number; endAge?:number; selectionPending?:boolean; selectedBlockIndex?:number;
@@ -89,9 +89,9 @@ export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:num
 function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
  if(view.opponent)return renderDuel(ctx,width,height,view);
  const s=view.state;const opponents=view.opponents?.slice(0,3)??[];const selection=view.selectionPending&&s.collection.shapes.length?{count:s.collection.shapes.length,selected:view.selectedBlockIndex??0}:undefined;const l=arenaLayout(width,height,s.status,selection,view.duelPanel,Boolean(view.miniOpponent)||opponents.length>0,s.board.length,view.miniOpponent?.board.length??opponents[0]?.state.board.length,s.board[0].length);
- if(opponents.length){l.opponents=opponentPreviewRects(l,opponents.length,s.board.length);l.opponent=l.opponents[0]??null;}
+ if(opponents.length){l.opponents=opponentPreviewRects(l,opponents.length,s.board.length).map((rect,i)=>{if(!opponents[i].activePieces)return rect;const other=opponents[i].state,cell=Math.max(.01,Math.min((rect.width-2)/other.board[0].length,(rect.height-2)/other.board.length)),w=cell*other.board[0].length+2;return {...rect,x:Math.round(rect.x+(rect.width-w)/2),width:w,height:cell*other.board.length+2};});l.opponent=l.opponents[0]??null;}
  if(!arenaRasterCache.draw(ctx,'backdrop',width,height,c=>partyBackdrop(c,width,height)))partyBackdrop(ctx,width,height);
- const sender=s.active.attackFrom===undefined?tr('상대'):view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`;
+ const sender=s.active.attackFrom===undefined?tr('상대'):view.teamNames?.[s.active.attackFrom]??(view.localVersus&&!view.humanPlayers?(s.active.attackFrom===0?'YOU':'CPU'):`P${s.active.attackFrom+1}`);
  text(ctx,s.active.garbage?(l.sidebar.width<64?`${sender}!`:`${sender} 공격`):view.heading?(l.sidebar.width<104?view.heading.split(' · ')[0]:view.heading):(view.mode==='single'?(l.sidebar.width<40?'1P':l.sidebar.width<76?'SOLO':'싱글플레이'):view.mode==='coop'?'CO-OP':'VS'),l.heading.x,l.heading.y,14,s.active.garbage?'#ff92a6':'#c5a9c9','left',600);
  if(view.mode!=='single'&&!view.localVersus&&!view.spectator)return renderWaiting(ctx,l,view);
  // A restrained arcade HUD: the playfield and clear feedback carry the visual emphasis.
@@ -125,7 +125,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  for(const player of live){
   if(player.waiting)continue;
   const active=player.state.active,gy=player.ghostY;
-  ctx.globalAlpha=view.mode==='coop'&&player.playerId!==view.playerId&&!view.localCoopPlayers?.includes(player.playerId)? .5:1;
+  ctx.globalAlpha=Boolean(view.coopPlayers)&&player.playerId!==view.playerId&&!view.localCoopPlayers?.includes(player.playerId)? .5:1;
   for(const c of active.cells){const x=active.x+c.x,y=gy+c.y;if(view.ghost&&y>=0&&y<s.board.length&&!s.board[y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},view.coopPlayers?coopPlayerColor(player.playerId):'',true);}
   ctx.globalAlpha=1;
   const rotation=!view.reducedMotion&&player.rotation?.piece===player.state.pieces?player.rotation:null;
@@ -160,13 +160,13 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
  if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus&&!view.humanPlayers),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
  if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s),diff.level);
- const localPreviews=view.mode==='coop'&&view.localCoopPlayers&&view.localCoopPlayers.length>1?coopPreviewPanels(l,view.localCoopPlayers):[];
+ const localPreviews=view.coopPlayers&&view.localCoopPlayers&&view.localCoopPlayers.length>1?coopPreviewPanels(l,view.localCoopPlayers):[];
  if(localPreviews.length){for(const panel of localPreviews){const player=view.coopPlayers?.find(player=>player.playerId===panel.playerId);if(!player)continue;box(ctx,panel.heading,'#30213f',coopPlayerColor(panel.playerId),0);text(ctx,`P${panel.playerId+1}`,panel.heading.x+panel.heading.width/2,panel.heading.y+3,16,coopPlayerColor(panel.playerId),'center',800);renderPreviews(ctx,player.state,panel.hold,panel.next,coopPlayerColor(panel.playerId));}}
  else renderPreviews(ctx,s,l.hold,l.next);
  if(view.camera){const c=view.camera,y=l.stats[2].y+l.stats[2].height+14;text(ctx,l.sidebar.width>=100?`P${c.playerId+1} · ${c.offset+1}–${c.offset+c.columns}`:`P${c.playerId+1}`,l.sidebar.x,y,12,playerTint(c.playerId));box(ctx,{x:l.sidebar.x,y:y+20,width:l.sidebar.width,height:6},'#30213f');box(ctx,{x:l.sidebar.x+l.sidebar.width*c.offset/c.total,y:y+20,width:Math.max(2,l.sidebar.width*c.columns/c.total),height:6},playerTint(c.playerId));}
 
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
- opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true));
+ opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true,other.activePieces));
  if(view.chat?.length)renderChatOverlay(ctx,b,view.chat);
  if(view.eliminated){text(ctx,'OUT',b.x+b.width/2,b.y+b.height*.4,28,'#ffa9c9','center',900);l.targets=[];return l;}
  if(view.menuBlocked)for(const target of l.targets)if(target.command==='restart'||target.command==='exit'){target.disabled=true;if(target.command==='restart')target.label='선택 대기';}
@@ -233,19 +233,19 @@ function renderDuel(ctx:CanvasRenderingContext2D,width:number,height:number,view
  return renderArena(ctx,width,height,{...view,opponent:undefined,duelPanel:false,miniOpponent:view.opponent!.state});
 }
 
-function renderMiniOpponent(ctx:CanvasRenderingContext2D,l:ArenaLayout,state:GameState,result?:CanvasView['result'],rect?:Rect,name='CPU',direct=false){
+function renderMiniOpponent(ctx:CanvasRenderingContext2D,l:ArenaLayout,state:GameState,result?:CanvasView['result'],rect?:Rect,name='CPU',direct=false,activePieces?:Piece[]){
  const r=rect??l.opponent;if(!r)return;
- const cell=(r.width-2)/10,x=r.x+1,y=r.y+1;
+ const cell=(r.width-2)/state.board[0].length,x=r.x+1,y=r.y+1;
  label(ctx,state.active.garbage?`${name}!`:name,r.x,r.y-20);
  const paintSettled=(c:CanvasRenderingContext2D,x0:number,y0:number)=>{
   box(c,{x:x0-1,y:y0-1,width:r.width,height:r.height},'#141320',state.active.garbage?'#ff5378':'#93729d');
-  c.save();c.beginPath();c.rect(x0,y0,cell*10,cell*state.board.length);c.clip();
-  for(let row=0;row<state.board.length;row++)for(let col=0;col<10;col++)if(state.board[row][col])block(c,{x:x0+col*cell,y:y0+row*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},state.board[row][col]);
+  c.save();c.beginPath();c.rect(x0,y0,cell*state.board[0].length,cell*state.board.length);c.clip();
+  for(let row=0;row<state.board.length;row++)for(let col=0;col<state.board[0].length;col++)if(state.board[row][col])block(c,{x:x0+col*cell,y:y0+row*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},state.board[row][col]);
   c.restore();
  };
  if(!arenaRasterCache.draw(ctx,`mini:${boardRasterId(state.board)}:${state.active.garbage}`,r.width,r.height,c=>paintSettled(c,1,1),r.x,r.y))paintSettled(ctx,x,y);
- ctx.save();ctx.beginPath();ctx.rect(x,y,cell*10,cell*state.board.length);ctx.clip();
- for(const c of state.active.cells)if(state.active.y+c.y>=0)block(ctx,{x:x+(state.active.x+c.x)*cell,y:y+(state.active.y+c.y)*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},state.active.color);
- if(result||state.status==='over')text(ctx,result?(direct?result:result==='DRAW'?'DRAW':result==='WIN'?'LOSE':'WIN'):'OUT',x+cell*5,y+cell*8,16,'#ffe66d','center',900);
+ ctx.save();ctx.beginPath();ctx.rect(x,y,cell*state.board[0].length,cell*state.board.length);ctx.clip();
+ for(const active of activePieces??[state.active])for(const c of active.cells)if(active.y+c.y>=0)block(ctx,{x:x+(active.x+c.x)*cell,y:y+(active.y+c.y)*cell,width:Math.max(1,cell-1),height:Math.max(1,cell-1)},active.color);
+ if(result||state.status==='over')text(ctx,result?(direct?result:result==='DRAW'?'DRAW':result==='WIN'?'LOSE':'WIN'):'OUT',x+cell*state.board[0].length/2,y+cell*8,16,'#ffe66d','center',900);
  ctx.restore();
 }

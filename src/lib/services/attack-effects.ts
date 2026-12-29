@@ -1,5 +1,5 @@
 import type { GameState } from './game-rules.ts';
-export type AttackEffect={id:number;age:number;duration:number;from?:number;cells:number;experience?:number};
+export type AttackEffect={id:number;age:number;duration:number;from?:number;fromLabel?:string;toLabel?:string;cells:number;experience?:number};
 /** A queue delivery is silent; announce only when the attack becomes the active controller piece. */
 export function createAttackEffects(){
  let current:AttackEffect|null=null,serial=0;

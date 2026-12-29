@@ -1,3 +1,4 @@
+import {MAX_ROOM_PLAYERS} from './multiplayer-limits.ts';
 import { collectBlock, type BlockCollection } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
 
@@ -171,7 +172,7 @@ export function attackSize(cleared:number,combo:number,targetLevel=1):number {
 export function receiveAttack(state:GameState,cells:number,seed:number,from?:number,experience=0):GameState {
  if(state.status==='over')return state;
  if(!Number.isInteger(cells)||cells<4||cells>MAX_GARBAGE_CELLS)throw new RangeError('Attack size must be between 4 and 20 cells');
- if(from!==undefined&&(!Number.isInteger(from)||from<0||from>3))throw new RangeError('Invalid attack sender');
+ if(from!==undefined&&(!Number.isInteger(from)||from<0||from>=MAX_ROOM_PLAYERS))throw new RangeError('Invalid attack sender');
  if(!Number.isFinite(experience)||experience<0)throw new RangeError('Invalid attack experience');
  const adjusted=adjustExperience(state,experience),accepted=(adjusted.experienceShift??0)-(state.experienceShift??0);
  const shape={...(accepted?{attackExperience:accepted}:{}),...complexShape(cells,seededRandom(seed)),color:'garbage',garbage:true,...(from!==undefined?{attackFrom:from}:{})};
