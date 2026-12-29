@@ -2,14 +2,15 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {newGame,act} from '../src/lib/services/game-rules.ts';
 import {newCoop,coopProjection,coopGhostY} from '../src/lib/services/coop-rules.ts';
 import {createStateEncoder,createStateDecoder,packView,unpackView} from '../src/lib/services/state-protocol.ts';
+const renderedActive=piece=>{const {spawnCells,...rest}=piece;return rest;};
 const view=state=>({state,bestScore:0,ghost:true,mode:'versus',playerId:1,playerCount:4,menuIndex:0,time:0});
 test('local rendering round trips board, menu and co-op collision ghosts without duplicating the team board',()=>{
  const coop=newCoop([0,1,2,3],123,28),v={...view(coopProjection(coop,1)),mode:'coop',coopPlayers:coop.players.map(p=>({playerId:p.id,state:coopProjection(coop,p.id),waiting:p.waiting,ghostY:coopGhostY(coop,p.id)}))};
  const packed=packView(v),decoded=unpackView(packed);assert.deepEqual(decoded.state.board,v.state.board);assert.equal(packed.coopPlayers[0].state.board,undefined);
- for(let i=0;i<4;i++){assert.deepEqual(decoded.coopPlayers[i].state.board,v.state.board);assert.deepEqual(decoded.coopPlayers[i].state.active,v.coopPlayers[i].state.active);assert.equal(decoded.coopPlayers[i].ghostY,v.coopPlayers[i].ghostY);}
+ for(let i=0;i<4;i++){assert.deepEqual(decoded.coopPlayers[i].state.board,v.state.board);assert.deepEqual(decoded.coopPlayers[i].state.active,renderedActive(v.coopPlayers[i].state.active));assert.equal(decoded.coopPlayers[i].ghostY,v.coopPlayers[i].ghostY);}
 });
 test('lossy snapshots recover without waiting for a missing prior delta and stale frames cannot roll state back',()=>{
- const encoder=createStateEncoder(),decoder=createStateDecoder();let state=newGame({mode:'versus',seed:42});const initial=view(state),baseline=encoder.encode(initial,0);assert.deepEqual(decoder.accept(baseline).state.active,state.active);
+ const encoder=createStateEncoder(),decoder=createStateDecoder();let state=newGame({mode:'versus',seed:42});const initial=view(state),baseline=encoder.encode(initial,0);assert.deepEqual(decoder.accept(baseline).state.active,renderedActive(state.active));
  state=act(state,'left');const lost=encoder.encode({...view(state),time:50},50);state=act(state,'drop');const latest=encoder.encode({...view(state),time:100},100),decoded=decoder.accept(latest);
  assert.equal(decoded.state.pieces,1);assert.deepEqual(decoded.state.board,state.board);assert.equal(decoder.accept(lost),null);
  const replacement=encoder.encode(view(state),2100),next=encoder.encode({...view(act(state,'right')),time:2150},2150);assert.equal(decoder.accept(next),null);assert.ok(decoder.accept(replacement));assert.ok(decoder.accept(next));

@@ -22,7 +22,7 @@ export function createRooms({ maxRooms = 64, pendingRoomMs = 60_000 } = {}) {
   },
   create({ mode, playerCount }) {
    requireValue(mode === 'versus' || mode === 'coop', 'INVALID_MODE', 'mode must be versus or coop.');
-   requireValue(Number.isInteger(playerCount) && playerCount >= 2 && playerCount <= 4, 'INVALID_PLAYER_COUNT', 'playerCount includes the host and must be 2–4.');
+   requireValue(Number.isInteger(playerCount) && playerCount >= 2 && playerCount <= 64, 'INVALID_PLAYER_COUNT', 'playerCount includes the host and must be 2–64.');
    requireValue(rooms.size < maxRooms, 'ROOM_LIMIT', 'Room limit reached.', 503);
    let id;
    do { id = randomBytes(6).toString('hex'); } while (rooms.has(id));
@@ -40,8 +40,8 @@ export function createRooms({ maxRooms = 64, pendingRoomMs = 60_000 } = {}) {
 }
 export function roomSnapshot(room) {
  return {
-  roomId: room.id, mode: room.mode, playerCount: room.playerCount, hostConnected: Boolean(room.host), match: room.match,
-  slots: [{ playerId: 0, connected: Boolean(room.host), generation: 0, owner: 'local' }, ...room.slots.map(slot => ({ playerId: slot.playerId, connected: Boolean(slot.peer || slot.local), generation: slot.generation, owner: slot.computer ? 'computer' : slot.local ? 'local' : slot.peer ? 'remote' : null, ...(slot.computer ? {botLevel:slot.computer} : {}) }))]
+  roomId: room.id, mode: room.mode, teamMode: Boolean(room.teamMode), playerCount: room.playerCount, hostConnected: Boolean(room.host), match: room.match,
+  slots: [{ playerId: 0, connected: Boolean(room.host), generation: 0, owner: 'local',team:room.hostTeam??'A' }, ...room.slots.map(slot => ({ playerId: slot.playerId, team:slot.team??(slot.playerId%2?'B':'A'), connected: Boolean(slot.peer || slot.local), generation: slot.generation, owner: slot.computer ? 'computer' : slot.local ? 'local' : slot.peer ? 'remote' : null, ...(slot.computer ? {botLevel:slot.computer} : {}) }))]
  };
 }
 export function validateSignal(signal, role) {

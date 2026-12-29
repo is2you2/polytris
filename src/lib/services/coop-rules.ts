@@ -1,3 +1,4 @@
+import {MAX_ROOM_PLAYERS} from './multiplayer-limits.ts';
 import { collectBlock } from './block-collection.ts';
 import { seededRandom, mixSeed } from './game-random.ts';
 import { newGame, draw, dimensions, rotate, fits, clearRows, gameDifficulty, clearExperience, XP_PER_LINE, fallInterval, LOCK_MS, type GameState, type Piece, type Shape, type Action } from './game-rules.ts';
@@ -9,9 +10,18 @@ function next(game:GameState,lines:number){const drawn=draw(lines,game.bag,rando
 function spawn(shape:Shape,x:number):Piece{return {...shape,spawnCells:shape.cells,x,y:0};}
 export function coopFits(state:CoopState,id:number,piece:Piece,boardOnly=false){
  if(!fits(state.team.board,piece))return false;
- return boardOnly||state.players.every(player=>player.id===id||player.waiting||!player.game.active.cells.some(a=>piece.cells.some(b=>player.game.active.x+a.x===piece.x+b.x&&player.game.active.y+a.y===piece.y+b.y)));
+ return boardOnly||state.players.every(player=>player.id===id||player.waiting||Math.abs(player.game.active.x-piece.x)>player.game.active.cells.length+piece.cells.length||Math.abs(player.game.active.y-piece.y)>player.game.active.cells.length+piece.cells.length||!player.game.active.cells.some(a=>piece.cells.some(b=>player.game.active.x+a.x===piece.x+b.x&&player.game.active.y+a.y===piece.y+b.y)));
 }
 export function coopGhostY(state:CoopState,id:number){const player=state.players.find(p=>p.id===id);if(!player||player.waiting)return -8;let piece=player.game.active;while(coopFits(state,id,{...piece,y:piece.y+1}))piece={...piece,y:piece.y+1};return piece.y;}
+/** Batch ghost computation avoids scanning every other controller for every fall cell. */
+export function coopGhosts(state:CoopState){
+ const occupied=new Map<string,number>(),result=new Map<number,number>();
+ for(const p of state.players)if(!p.waiting)for(const c of p.game.active.cells)occupied.set(`${p.game.active.x+c.x},${p.game.active.y+c.y}`,p.id);
+ for(const p of state.players){if(p.waiting){result.set(p.id,-8);continue;}let piece=p.game.active;
+  const free=(candidate:Piece)=>fits(state.team.board,candidate)&&candidate.cells.every(c=>{const owner=occupied.get(`${candidate.x+c.x},${candidate.y+c.y}`);return owner===undefined||owner===p.id;});
+  while(free({...piece,y:piece.y+1}))piece={...piece,y:piece.y+1};result.set(p.id,piece.y);
+ }return result;
+}
 function clone(state:CoopState):CoopState{return {team:{...state.team},players:state.players.map(player=>({...player,game:{...player.game}}))};}
 function placeSpawn(state:CoopState,player:CoopPlayer){
  state.team.collection=collectBlock(state.team.collection,player.game.active);
@@ -29,9 +39,9 @@ function refresh(state:CoopState){
  return state;
 }
 export function newCoop(playerIds:number[],seed:number,rows=24,legacy=false):CoopState{
- if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>3)||playerIds.length<2||playerIds.length>4||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–4 distinct players');
+ if(playerIds.some(id=>!Number.isInteger(id)||id<0||id>=MAX_ROOM_PLAYERS)||playerIds.length<2||playerIds.length>MAX_ROOM_PLAYERS||new Set(playerIds).size!==playerIds.length)throw new RangeError('Co-op requires 2–64 distinct players');
  const team=newGame({mode:'coop',seed,rows,legacy});team.collection={maxCells:4,shapes:[]};team.board=Array.from({length:rows},()=>Array<string>(playerIds.length*6).fill(''));
- const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows,legacy});game.active.color=playerColors[id];game.next=game.next.map(shape=>({...shape,color:playerColors[id]}));return {id,game,waiting:true};});
+ const players=playerIds.map(id=>{const game=newGame({mode:'coop',seed:mixSeed(seed,id+1),rows,legacy});game.active.color=playerColors[id%playerColors.length];game.next=game.next.map(shape=>({...shape,color:playerColors[id%playerColors.length]}));return {id,game,waiting:true};});
  const state={team,players};players.forEach(player=>placeSpawn(state,player));return refresh(state);
 }
 export function coopProjection(state:CoopState,id:number):GameState{
@@ -49,7 +59,7 @@ function settle(state:CoopState,player:CoopPlayer){
  const experienceGain=clearExperience(cleared.count,combo),experienceBonus=(team.experienceBonus??0)+experienceGain-cleared.count*XP_PER_LINE;
  state.team={...team,experienceBonus,board:cleared.board,collection:collectBlock(team.collection,active),pieces:team.pieces+1,lines,combo,chain,bestCombo:Math.max(team.bestCombo,combo),lastClear:cleared.count,score:team.score+scoreGain,lastEvent:cleared.count?{id:team.pieces+1,rows:cleared.rows,count:cleared.count,combo,chain,scoreGain,experienceGain,levelBefore:gameDifficulty(team).level,levelAfter:gameDifficulty({...team,lines,experienceBonus}).level,attackCells:0}:team.lastEvent};
  player.game=next({...player.game,experienceBonus,pieces:player.game.pieces+1,holdUsed:false},lines);
- player.game.active.color=playerColors[player.id];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id]}));player.waiting=true;
+ player.game.active.color=playerColors[player.id%playerColors.length];player.game.next=player.game.next.map(s=>({...s,color:playerColors[player.id%playerColors.length]}));player.waiting=true;
  // Collapsed settled rows can meet a live piece. Lift the live piece without changing its shape.
  for(const other of state.players)if(!other.waiting){
   while(!coopFits(state,other.id,other.game.active)&&other.game.active.y>-4)other.game.active={...other.game.active,y:other.game.active.y-1};

@@ -48,7 +48,7 @@ test('HTTP APIs expose LAN invitations with room ID and keep the host token priv
  const r=await room(f);assert.match(r.joinUrls[0],new RegExp(`^http://192\\.168\\.10\\.3:8100/\\?room=${r.roomId}$`));assert.ok(r.hostToken);
  const publicRoom=(await f.request(`/api/rooms/${r.roomId}`)).data;assert.equal(publicRoom.hostToken,undefined);assert.equal(publicRoom.slots.length,3);
  assert.equal((await f.request('/api/rooms',post({mode:'solo',playerCount:2}))).status,400);
- assert.equal((await f.request('/api/rooms',post({mode:'coop',playerCount:5}))).status,400);
+ assert.equal((await f.request('/api/rooms',post({mode:'coop',playerCount:65}))).status,400);
  assert.equal((await f.request('/api/rooms',post([]))).status,400);
  assert.equal((await f.request('/api/rooms',{...post({}),body:'{'})).data.error,'INVALID_JSON');
  assert.equal((await f.request('/api/rooms',post({padding:'x'.repeat(5000)}))).status,413);
@@ -255,4 +255,13 @@ test('participants relay only supported language tags to their host',async t=>{
  const f=await fixture(t),r=await room(f),h=await host(t,f,r),p=await participant(t,f,r);
  for(const language of ['ko','en','ja','zh']){p.send({type:'remote-control',control:{type:'language',language}});const message=await h.next('remote-control');assert.equal(message.from,1);assert.equal(message.generation,p.joined.generation);assert.deepEqual(message.control,{type:'language',language});}
  p.send({type:'remote-control',control:{type:'language',language:'../../invalid'}});assert.equal((await p.next('error')).code,'INVALID_CONTROL');
+});
+
+test('room size up to 64 and team assignments are host-only; local controllers remain capped at four',async t=>{
+ const f=await fixture(t),r=(await f.request('/api/rooms',post({mode:'versus',playerCount:64}))).data,h=await host(t,f,r);
+ h.send({type:'configure-room',playerCount:64,teamMode:true,requestId:'size'});await h.next(m=>m.requestId==='size');
+ for(let id=1;id<=3;id++){h.send({type:'claim-local',playerId:id,requestId:String(id)});await h.next(m=>m.requestId===String(id));}
+ h.send({type:'claim-local',playerId:4,requestId:'fifth'});assert.equal((await h.next('error')).code,'ROOM_FULL');
+ const p=await participant(t,f,r);assert.equal(p.joined.playerId,4);p.send({type:'set-team',playerId:0,team:'B',requestId:'bad'});assert.equal((await p.next('error')).code,'HOST_ONLY');
+ h.send({type:'set-team',playerId:2,team:'B',requestId:'team'});await h.next(m=>m.requestId==='team');h.send({type:'start'});const start=await h.next('match-start');assert.equal(start.match.teams[0],'A');assert.equal(start.match.teams[2],'B');assert.equal(start.match.playerIds.length,5);
 });

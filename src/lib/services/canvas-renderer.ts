@@ -1,3 +1,5 @@
+import {projectCoopCamera} from './coop-camera.ts';
+import {playerTint} from './multiplayer-limits.ts';
 import { renderLobby,type LobbyView } from './canvas-lobby.ts';
 import { tr } from './i18n.ts';
 import { arenaRasterCache, boardRasterId } from './raster-cache.ts';
@@ -16,7 +18,7 @@ import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
  lobby?:LobbyView;
- localCoopPlayers?:number[];
+ localCoopPlayers?:number[];cameraPlayerId?:number;camera?:{offset:number;columns:number;total:number;playerId:number};
  coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
  opponents?:{playerId:number;name?:string;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
@@ -37,7 +39,7 @@ function text(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size=1
 }
 function label(ctx:CanvasRenderingContext2D,value:string,x:number,y:number){text(ctx,value,x,y,14,'#c5a9c9','left',600);}
 const coopPlayerColors=['#78b9ff','#ff85b8','#a0f5bc','#ffe66d'];
-function coopPlayerColor(id:number){return coopPlayerColors[id%coopPlayerColors.length];}
+function coopPlayerColor(id:number){return playerTint(id);}
 function block(ctx:CanvasRenderingContext2D,r:Rect,color:string,ghost=false,rotation?:{x:number;y:number;angle:number}){
  if(ghost){const tint=color||'#ffe2a4';box(ctx,r,tint+'14',tint,0);return;}
  const fill=palette[color];if(!fill)return;
@@ -69,6 +71,7 @@ function button(ctx:CanvasRenderingContext2D,t:HitTarget,selected=false){
  ctx.globalAlpha=1;
 }
 export function renderArena(ctx:CanvasRenderingContext2D,width:number,height:number,view:CanvasView):ArenaLayout {
+ view=projectCoopCamera(view,width,height);
  ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
  try{
   if(view.lobby){const layout=arenaLayout(width,height,'running',undefined,false,false,view.state.board.length,undefined,view.state.board[0].length);layout.targets=[];renderLobby(ctx,width,height,view.lobby);return layout;}
@@ -122,7 +125,9 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  for(const player of live){
   if(player.waiting)continue;
   const active=player.state.active,gy=player.ghostY;
+  ctx.globalAlpha=view.mode==='coop'&&player.playerId!==view.playerId&&!view.localCoopPlayers?.includes(player.playerId)? .5:1;
   for(const c of active.cells){const x=active.x+c.x,y=gy+c.y;if(view.ghost&&y>=0&&y<s.board.length&&!s.board[y][x])block(ctx,{x:b.x+x*cell+1,y:b.y+y*cell+1,width:Math.max(1,cell-2),height:Math.max(1,cell-2)},view.coopPlayers?coopPlayerColor(player.playerId):'',true);}
+  ctx.globalAlpha=1;
   const rotation=!view.reducedMotion&&player.rotation?.piece===player.state.pieces?player.rotation:null;
   const size=dimensions(active.cells),cx=active.x+size.width/2,cy=active.y+size.height/2,ease=rotation?Math.max(0,1-rotation.age/140)**3:0;
   const center={x:b.x+(cx+(rotation?.offsetX??0)*ease)*cell,y:b.y+(cy+(rotation?.offsetY??0)*ease)*cell,angle:(rotation?.angle??0)*ease};
@@ -158,6 +163,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  const localPreviews=view.mode==='coop'&&view.localCoopPlayers&&view.localCoopPlayers.length>1?coopPreviewPanels(l,view.localCoopPlayers):[];
  if(localPreviews.length){for(const panel of localPreviews){const player=view.coopPlayers?.find(player=>player.playerId===panel.playerId);if(!player)continue;box(ctx,panel.heading,'#30213f',coopPlayerColor(panel.playerId),0);text(ctx,`P${panel.playerId+1}`,panel.heading.x+panel.heading.width/2,panel.heading.y+3,16,coopPlayerColor(panel.playerId),'center',800);renderPreviews(ctx,player.state,panel.hold,panel.next,coopPlayerColor(panel.playerId));}}
  else renderPreviews(ctx,s,l.hold,l.next);
+ if(view.camera){const c=view.camera,y=l.stats[2].y+l.stats[2].height+14;text(ctx,l.sidebar.width>=100?`P${c.playerId+1} · ${c.offset+1}–${c.offset+c.columns}`:`P${c.playerId+1}`,l.sidebar.x,y,12,playerTint(c.playerId));box(ctx,{x:l.sidebar.x,y:y+20,width:l.sidebar.width,height:6},'#30213f');box(ctx,{x:l.sidebar.x+l.sidebar.width*c.offset/c.total,y:y+20,width:Math.max(2,l.sidebar.width*c.columns/c.total),height:6},playerTint(c.playerId));}
 
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
  opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true));

@@ -1,6 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import ts from 'typescript';import {readFileSync} from 'node:fs';
-const source=ts.transpileModule(readFileSync(new URL('../src/lib/services/ember-room-engine.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {createEmberRoomEngine}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createEmberRoomEngine} from '../src/lib/services/ember-room-engine.ts';
 function fixture(){const host=[],out=[];let config={iceServers:[]};const engine=createEmberRoomEngine('abcdef123456','versus',4,m=>host.push(structuredClone(m)),(peer,m)=>out.push({peer,m:structuredClone(m)}),()=>config,['http://ember/pwa/?room=abcdef123456']);return {engine,host,out,setConfig(value){config=value;engine.updateConfiguration();}};}
 test('anonymous players receive independent slots, shared match seed and replacement generations',()=>{
  const f=fixture();f.engine.receive('one',{type:'join'});f.engine.receive('two',{type:'join'});f.engine.receive('three',{type:'join'});

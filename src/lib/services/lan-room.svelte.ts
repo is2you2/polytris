@@ -1,6 +1,6 @@
 import { EmberSocket,EmberGuestSocket } from './ember-socket.ts';
-export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[]};
-export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|'computer'|null;botLevel?:import('./bot-planner.ts').BotLevel}[];joinUrls:string[]};
+export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[];teams?:Record<number,import('./multiplayer-limits.ts').Team>};
+export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;teamMode?:boolean;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|'computer'|null;team?:import('./multiplayer-limits.ts').Team;botLevel?:import('./bot-planner.ts').BotLevel}[];joinUrls:string[]};
 export type Network={port:number;clientPort:number;addresses:{interface:string;address:string;family:string;origin:string;clientOrigin:string;wsUrl:string}[];local:{origin:string;clientOrigin:string;wsUrl:string}};
 export type RemoteControl={type:'language';language:import('./i18n.ts').Locale}|{type:'viewer-ready'}|{type:'viewport';width:number;height:number;pixelRatio?:number}|{type:'pointer';x:number;y:number};
 export type RoomEvent={type:string;open?:boolean;rtcConfiguration?:RTCConfiguration;room?:Room;playerId?:number;generation?:number;from?:number;signal?:RTCSessionDescriptionInit|{type:'ice';candidate:RTCIceCandidateInit|null};match?:RoomMatch;reason?:string;control?:RemoteControl;viewport?:{width:number;height:number;pixelRatio?:number}};
@@ -60,6 +60,8 @@ export function createLanRoom(){
    network=info;room=created;await connect(created.roomId,'host',created.hostToken);
   },
   async join(id:string,viewport?:{width:number;height:number;pixelRatio?:number}){if(socket||room)leave();error='';await connect(id,'participant',undefined,viewport);},
+  configureRoom(playerCount:number,teamMode:boolean){return request('configure-room',{playerCount,teamMode});},
+  setTeam(playerId:number,team:import('./multiplayer-limits.ts').Team){return request('set-team',{playerId,team});},
   claimLocal(playerId?:number){return request('claim-local',playerId===undefined?{}:{playerId});},
   releaseLocal(playerId:number,generation:number){return request('release-local',{playerId,generation});},
   configureComputer(playerId:number,level:import('./bot-planner.ts').BotLevel|null,generation?:number){return request('configure-computer',{playerId,level,generation});},

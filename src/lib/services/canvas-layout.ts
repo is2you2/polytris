@@ -1,3 +1,4 @@
+import {MAX_ROOM_PLAYERS} from './multiplayer-limits.ts';
 import { sidebarWidth, boardMargin, minimumGutter, centredBoardSpace } from './board-profile.ts';
 import type { Action } from './game-rules.ts';
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -72,7 +73,7 @@ export function arenaLayout(width: number, height: number, status: string, selec
 }
 /** Local co-op controllers share the board but each needs an individual preview. */
 export function coopPreviewPanels(layout:ArenaLayout,playerIds:readonly number[]){
- const ids=[...new Set(playerIds)].filter(id=>Number.isInteger(id)&&id>=0&&id<4).slice(0,4);
+ const ids=[...new Set(playerIds)].filter(id=>Number.isInteger(id)&&id>=0&&id<MAX_ROOM_PLAYERS).slice(0,4);
  const gap=8,top=layout.hold.y,bottom=layout.next.y+layout.next.height;
  const availableWidth=Math.max(layout.hold.width,layout.width-boardMargin-layout.hold.x);
  const columns=ids.length>=3&&availableWidth>=208?2:1,rows=Math.ceil(ids.length/columns);

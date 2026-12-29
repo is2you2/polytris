@@ -1,4 +1,5 @@
-import { newCoop, coopAct, coopAdvance, coopProjection, coopGhostY } from './coop-rules.ts';
+import {MAX_ROOM_PLAYERS} from './multiplayer-limits.ts';
+import { newCoop, coopAct, coopAdvance, coopProjection, coopGhostY,coopGhosts } from './coop-rules.ts';
 import { createGameEffects } from './game-effects.ts';
 import { createPieceMotion } from './piece-motion.ts';
 import { transitionSounds, type SoundCue } from './game-sounds.ts';
@@ -6,7 +7,7 @@ import { gameDifficulty, type Action } from './game-rules.ts';
 import { browserStorage, saveRun, newRunId } from './leaderboard.ts';
 export function createCoopGame(playerIds:number[],seed:number,rows:number,sound:(cue:SoundCue)=>void,legacy=false){
  let state=$state(newCoop(playerIds,seed,rows,legacy)),selectionPending=$state(false),selectedBlockIndex=$state(0),recorded=false;
- const effects=createGameEffects(),motions=Array.from({length:4},()=>createPieceMotion());
+ const effects=createGameEffects(),motions=Array.from({length:MAX_ROOM_PLAYERS},()=>createPieceMotion());
  function update(next:typeof state,id?:number,action?:Action){
   const before=state;state=next;
   if(id!==undefined&&action&&before!==next){
@@ -23,7 +24,7 @@ export function createCoopGame(playerIds:number[],seed:number,rows:number,sound:
  return {
   get state(){return coopProjection(state,playerIds[0]);},
   playerState(id:number){return coopProjection(state,id);},
-  get players(){return state.players.map(p=>({playerId:p.id,state:coopProjection(state,p.id),waiting:p.waiting,ghostY:coopGhostY(state,p.id),rotation:motions[p.id].rotation}));},
+  get players(){const ghosts=coopGhosts(state);return state.players.map(p=>({playerId:p.id,state:coopProjection(state,p.id),waiting:p.waiting,ghostY:ghosts.get(p.id)!,rotation:motions[p.id].rotation}));},
   get effects(){return effects.items;},get drops(){return motions.flatMap(m=>m.drops);},
   get selectionPending(){return selectionPending;},get selectedBlockIndex(){return selectedBlockIndex;},
   selectBlock(index:number){if(selectionPending&&Number.isInteger(index)&&index>=0&&index<state.team.collection.shapes.length)selectedBlockIndex=index;},

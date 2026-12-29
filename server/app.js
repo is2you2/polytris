@@ -102,6 +102,15 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
   }
   requireValue(peer.room, 'NOT_JOINED', 'Join a room first.');
   const room = peer.room;
+  if(message.type==='configure-room'||message.type==='set-team'){
+   requireValue(peer.role==='host'&&!room.match,'HOST_ONLY','Only the host can configure a lobby.',403);
+   if(message.type==='configure-room'){
+    const count=message.playerCount;requireValue(Number.isInteger(count)&&count>=2&&count<=64,'INVALID_PLAYER_COUNT','Use 2–64 players.');
+    requireValue(!room.slots.some(s=>s.playerId>=count&&(s.peer||s.local)),'ROOM_FULL','An occupied controller cannot be removed.');
+    room.slots=Array.from({length:count-1},(_,i)=>room.slots[i]??{playerId:i+1,generation:0,peer:null,local:false,computer:null});room.playerCount=count;room.teamMode=room.mode==='versus'&&message.teamMode===true;
+   }else{requireValue(room.teamMode&&['A','B'].includes(message.team),'INVALID_REQUEST','Invalid team.');if(message.playerId===0)room.hostTeam=message.team;else{const s=room.slots.find(s=>s.playerId===message.playerId);requireValue(s,'INVALID_REQUEST','Unknown controller.');s.team=message.team;}}
+   send(peer,{type:'controller-configured',requestId:message.requestId,playerId:message.playerId??0,generation:0});broadcast(room,{type:'room-state',room:publicRoom(room)});return;
+  }
   if (message.type === 'configure-computer') {
    requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can assign computers.', 403);
    requireValue(room.mode === 'versus' && !room.match, 'INVALID_REQUEST', 'Computers can be configured before a versus match.');
@@ -120,6 +129,7 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can assign local controllers.', 403);
    requireValue(typeof message.requestId === 'string' && message.requestId.length <= 64, 'INVALID_REQUEST', 'A request id is required.');
    const claiming = message.type === 'claim-local';
+   requireValue(!claiming||1+room.slots.filter(s=>s.local&&!s.computer).length<4,'ROOM_FULL','This device supports four local controllers.');
    const slot = claiming
     ? room.slots.find(s => !s.peer && !s.local && (message.playerId === undefined || s.playerId === message.playerId) && (!room.match || room.match.playerIds.includes(s.playerId)))
     : room.slots.find(s => s.playerId === message.playerId && s.local && !s.computer);
@@ -135,7 +145,9 @@ export function createPolytrisServer({ addresses = discoverAddresses(), clientPo
    requireValue(peer.role === 'host', 'HOST_ONLY', 'Only the host can start a match.', 403);
    requireValue(!room.match, 'MATCH_ALREADY_STARTED', 'This match has already started.', 409);
    requireValue(room.slots.some(slot => slot.peer || slot.local), 'MATCH_NOT_READY', 'At least two controllers must be connected.', 409);
-   room.match = { id: randomBytes(8).toString('hex'), seed: randomBytes(4).readUInt32LE(), playerIds: [0,...room.slots.filter(slot=>slot.peer || slot.local).map(slot=>slot.playerId)], sequenceVersion: 1, startedAt: new Date().toISOString() };
+   const teams=Object.fromEntries([[0,room.hostTeam??'A'],...room.slots.filter(s=>s.peer||s.local).map(s=>[s.playerId,s.team??(s.playerId%2?'B':'A')])]);
+   requireValue(!room.teamMode||new Set(Object.values(teams)).size>=2,'MATCH_NOT_READY','Both teams need a player.');
+   room.match = { ...(room.teamMode?{teams}:{}), id: randomBytes(8).toString('hex'), seed: randomBytes(4).readUInt32LE(), playerIds: [0,...room.slots.filter(slot=>slot.peer || slot.local).map(slot=>slot.playerId)], sequenceVersion: 1, startedAt: new Date().toISOString() };
    broadcast(room, { type: 'match-start', roomId: room.id, match: room.match });
    broadcast(room, { type: 'room-state', room: publicRoom(room) });
    return;
