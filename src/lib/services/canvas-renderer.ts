@@ -156,7 +156,7 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus&&!view.humanPlayers),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
  if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s),diff.level);
  const localPreviews=view.mode==='coop'&&view.localCoopPlayers&&view.localCoopPlayers.length>1?coopPreviewPanels(l,view.localCoopPlayers):[];
- if(localPreviews.length){for(const panel of localPreviews){const player=view.coopPlayers?.find(player=>player.playerId===panel.playerId);if(!player)continue;text(ctx,`P${panel.playerId+1}`,panel.heading.x+panel.heading.width/2,panel.heading.y,14,coopPlayerColor(panel.playerId),'center',800);renderPreviews(ctx,player.state,panel.hold,panel.next);}}
+ if(localPreviews.length){for(const panel of localPreviews){const player=view.coopPlayers?.find(player=>player.playerId===panel.playerId);if(!player)continue;box(ctx,panel.heading,'#30213f',coopPlayerColor(panel.playerId),0);text(ctx,`P${panel.playerId+1}`,panel.heading.x+panel.heading.width/2,panel.heading.y+3,16,coopPlayerColor(panel.playerId),'center',800);renderPreviews(ctx,player.state,panel.hold,panel.next,coopPlayerColor(panel.playerId));}}
  else renderPreviews(ctx,s,l.hold,l.next);
 
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
@@ -202,10 +202,10 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  }
  return l;
 }
-function renderPreviews(ctx:CanvasRenderingContext2D,s:GameState,hold:Rect,next:Rect){
- box(ctx,hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,hold.width<76?'H':'HOLD',hold.x+6,hold.y+(hold.height<40?2:9));
+function renderPreviews(ctx:CanvasRenderingContext2D,s:GameState,hold:Rect,next:Rect,color?:string){
+ box(ctx,hold,'#2c203b88',s.holdUsed?'#806087':color??'#6b4f70');label(ctx,hold.width<76?'H':'HOLD',hold.x+6,hold.y+(hold.height<40?2:9));
  if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:hold.x+6,y:hold.y+(hold.height<40?18:22),width:hold.width-12,height:Math.max(1,hold.height-(hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',hold.x+hold.width/2,hold.y+Math.max(18,(hold.height-20)/2),20,'#5d748b','center');
- box(ctx,next,'#2c203b88',s.incoming.length?'#ff5378':'#6b4f70');label(ctx,next.width<76?'N':'NEXT',next.x+8,next.y+9);
+ box(ctx,next,'#2c203b88',s.incoming.length?'#ff5378':color??'#6b4f70');label(ctx,next.width<76?'N':'NEXT',next.x+8,next.y+9);
  const previews=next.height<34?[]:previewQueue(s).slice(0,next.height<80?1:next.height<150?2:3),row=previews.length?(next.height-26)/previews.length:0;
  previews.forEach((shape,i)=>{
   const showCount=row>=36;

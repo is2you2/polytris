@@ -73,13 +73,15 @@ export function arenaLayout(width: number, height: number, status: string, selec
 /** Local co-op controllers share the board but each needs an individual preview. */
 export function coopPreviewPanels(layout:ArenaLayout,playerIds:readonly number[]){
  const ids=[...new Set(playerIds)].filter(id=>Number.isInteger(id)&&id>=0&&id<4).slice(0,4);
- const gap=6,top=layout.hold.y,bottom=layout.next.y+layout.next.height;
- const height=Math.floor((bottom-top-gap*Math.max(0,ids.length-1))/Math.max(1,ids.length));
+ const gap=8,top=layout.hold.y,bottom=layout.next.y+layout.next.height;
+ const availableWidth=Math.max(layout.hold.width,layout.width-boardMargin-layout.hold.x);
+ const columns=ids.length>=3&&availableWidth>=208?2:1,rows=Math.ceil(ids.length/columns);
+ const width=Math.floor((availableWidth-gap*(columns-1))/columns),height=Math.floor((bottom-top-gap*Math.max(0,rows-1))/Math.max(1,rows));
  return ids.map((playerId,i)=>{
-  const x=layout.hold.x,y=top+i*(height+gap),width=layout.hold.width,heading={x,y,width,height:18},bodyY=y+20,bodyHeight=Math.max(1,height-20);
-  if(height<150){const half=Math.floor((width-4)/2);return {playerId,heading,hold:{x,y:bodyY,width:half,height:bodyHeight},next:{x:x+half+4,y:bodyY,width:width-half-4,height:bodyHeight}};}
+  const x=layout.hold.x+(i%columns)*(width+gap),y=top+Math.floor(i/columns)*(height+gap),heading={x,y,width,height:22},bodyY=y+26,bodyHeight=Math.max(1,height-26);
+  if(height<150||width>=160){const half=Math.floor((width-6)/2);return {playerId,heading,hold:{x,y:bodyY,width:half,height:bodyHeight},next:{x:x+half+6,y:bodyY,width:width-half-6,height:bodyHeight}};}
   const holdHeight=Math.max(32,Math.floor(bodyHeight*.3));
-  return {playerId,heading,hold:{x,y:bodyY,width,height:holdHeight},next:{x,y:bodyY+holdHeight+4,width,height:bodyHeight-holdHeight-4}};
+  return {playerId,heading,hold:{x,y:bodyY,width,height:holdHeight},next:{x,y:bodyY+holdHeight+6,width,height:bodyHeight-holdHeight-6}};
  });
 }
 /** Reserve only the right gutter: the local board remains exactly centered. */

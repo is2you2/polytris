@@ -1,14 +1,15 @@
 import { controls, keyboardChord, padTokens, activePadControls, type KeyboardBindings } from './control-bindings.ts';
-import type { LocalPlayerControls } from './local-controls.ts';
+import { MAX_LOCAL_PLAYERS,type LocalPlayerControls } from './local-controls.ts';
 import type { ControllerButton, ControllerMessage } from './controller-input.ts';
 type Config={keyboards:KeyboardBindings[];players:LocalPlayerControls[]};
 /** Input ownership lives here, independently of DOM, transport and game rules. */
-export function createLocalInput(config:()=>Config,send:(player:number,message:ControllerMessage)=>void,count:()=>number=()=>1){
+export function createLocalInput(config:()=>Config,send:(player:number,message:ControllerMessage)=>void,requestedCount:()=>number=()=>1){
+ const count=()=>Math.max(1,Math.min(MAX_LOCAL_PLAYERS,Math.floor(requestedCount())||1));
  const sources=new Map<string,{player:number;button:ControllerButton;chord?:string}>();let signature='';
  function release(source:string){const entry=sources.get(source);if(!entry)return;sources.delete(source);send(entry.player,{type:'release',source,button:entry.button});}
  function releaseAll(){const players=new Set([...sources.values()].map(s=>s.player));for(let i=0;i<count();i++)players.add(i);sources.clear();for(const i of players)send(i,{type:'releaseAll'});}
  function sync(){const next=JSON.stringify([config(),count()]);if(next!==signature){releaseAll();signature=next;}}
- function press(player:number,source:string,button:ControllerButton,chord?:string){if(player<0||player>=count()||sources.has(source))return;sources.set(source,{player,button,chord});send(player,{type:'press',source,button});}
+ function press(player:number,source:string,button:ControllerButton,chord?:string){if(!Number.isInteger(player)||player<0||player>=count()||sources.has(source))return;sources.set(source,{player,button,chord});send(player,{type:'press',source,button});}
  return {
   press,release,releaseAll,sync,
   buttons(player:number){return new Set([...sources.values()].filter(s=>s.player===player).map(s=>s.button));},

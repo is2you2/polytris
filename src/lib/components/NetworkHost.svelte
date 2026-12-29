@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {MAX_LOCAL_PLAYERS} from '#lib/services/local-controls.js';
  import {menuNavigate} from '#lib/services/menu-navigation.js';
  import { focusGame } from '#lib/services/focus.js';
  import { tr } from '#lib/services/i18n.js';
@@ -32,7 +33,7 @@
  import {canvasResolution} from '#lib/services/canvas-resolution.js';
  import InputController from './InputController.svelte';
  let {app,settings,audio,room,tutorials}:{app:App;settings:Settings;audio:GameAudio;room:LanRoom;tutorials:TutorialHistory}=$props();
- const mode=untrack(()=>app.mode==='coop'?'coop':'versus'),isCoop=mode==='coop',count=4;
+ const mode=untrack(()=>app.mode==='coop'?'coop':'versus'),isCoop=mode==='coop',count=MAX_LOCAL_PLAYERS;
  const options={mode:'versus' as const,seed:1,rows:24,legacy:untrack(()=>settings.legacy)};
  let remote:ReturnType<typeof createStateHost>|undefined;
  const sounds=Array.from({length:count},(_,i)=>untrack(()=>audio.player(i)));
@@ -90,7 +91,7 @@
   finally{creating=false;}
  }
  function claim(profile:number,preferred?:number,keyboard=true){
-  if(localSeats[profile]!==null||pendingProfiles.has(profile)||creating||disposed)return;
+  if(!Number.isInteger(profile)||profile<0||profile>=count||localIds.length>=MAX_LOCAL_PLAYERS||localSeats[profile]!==null||pendingProfiles.has(profile)||creating||disposed)return;
   if(keyboard)keyboardProfiles.add(profile);pendingProfiles.add(profile);joinError='';
   claims=claims.then(async()=>{
    if(disposed||localSeats[profile]!==null)return;
@@ -229,7 +230,7 @@
 </script>
 <svelte:window onblur={releaseLocalInputs} />
 <svelte:document onvisibilitychange={()=>{if(document.hidden)releaseLocalInputs();}} />
-<div class="canvas-game network-host" bind:this={root}>
+<div class="canvas-game network-host" class:cooperative={isCoop} bind:this={root}>
  {#if tutorialDone===false}<TutorialDialog {mode} {settings} oncomplete={completeTutorial} />{/if}
  <div class="local-screens" class:split={!isCoop&&localIds.length>1} class:four={!isCoop&&localIds.length>2}>
  {#each [0,1,2,3] as i}<div class="local-panel" class:offstage={isCoop?i!==0:!localIds.includes(i)} bind:this={panels[i]}>{#if i===0}<canvas bind:this={canvas} tabindex="0" aria-label={status[0]} onpointerdown={event=>pointerdown(0,event)}>{tr("Canvas가 필요합니다.")}</canvas>{/if}</div>{/each}
@@ -241,7 +242,7 @@
   <header><h1><PixelText text={isCoop?'CO-OP':'VS'} /></h1><span>{occupiedIds.length} / 4</span></header>
   <div class="room-actions">{#if !started}<button class="start-button" disabled={!ready} onclick={requestStart}><PixelText text={tr("시작")} /></button>{:else}<button class="secondary" onclick={()=>showRoom=false}>{tr("게임으로")}</button>{/if}<button class="secondary" onclick={()=>app.open('home')}>{tr("방 나가기")}</button></div>
   <div class="lobby-columns"><div class="controllers"><div class="slots">
-  {#each [0,1,2,3] as id}<article class="slot" class:ready={occupiedIds.includes(id)} style:--player={['#7ce4f4','#ff9dc9','#ffe66d','#a0f5bc'][id]}>
+  {#each [0,1,2,3] as id}<article class="slot" class:ready={occupiedIds.includes(id)} style:--player={['#78b9ff','#ff85b8','#a0f5bc','#ffe66d'][id]}>
    <div class="slot-title"><b>P{id+1}</b><span>{slotOwner(id)}</span></div>
    <div class="slot-actions">{#if bots[id]}
     <select class="small" aria-label={tr("P{0} 컴퓨터 난이도",[id+1])} value={bots[id]} disabled={started||pendingBots.has(id)||creating} onchange={event=>configureComputer(id,event.currentTarget.value as BotLevel)}>{#each levels as level}<option value={level.id}>{level.name}</option>{/each}</select>
@@ -257,6 +258,7 @@
  </section>{/if}
 </div>
 <style>
+ .cooperative .room-toggle{top:auto;right:auto;left:12px;bottom:12px}
  .local-screens{position:absolute;inset:0;display:grid;gap:8px}.local-screens.split{grid-template-columns:repeat(2,minmax(0,1fr))}.local-screens.four{grid-template-rows:repeat(2,minmax(0,1fr))}.local-panel{position:relative;min-width:0;min-height:0;overflow:hidden}.local-panel.offstage{position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none}.local-panel :global(canvas){position:absolute;display:block;touch-action:none;outline:none;image-rendering:pixelated}.room-panel{position:absolute;inset:0;z-index:5;background:#21182ff5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;overflow:hidden;box-sizing:border-box}.room-panel>header{display:flex;align-items:center;justify-content:space-between;width:min(920px,100%);color:#a88dad;font-size:24px}h1{margin:0;font-size:40px;color:#ffe66d}.lobby-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:24px;width:min(920px,100%)}.controllers{display:flex;flex-direction:column;gap:16px}.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.slot{padding:12px;border:2px dashed #594361;background:#191329;height:194px;flex-shrink:0;box-sizing:border-box;display:flex;flex-direction:column;min-width:0}.slot-actions{flex:1;min-height:0;overflow:visible}.slot-actions>.small{width:100%;margin-bottom:6px}select.small{color:inherit}.slot.ready{border-style:solid;border-color:var(--player);background:#30213f}.slot-title{display:flex;align-items:center;gap:12px;margin-bottom:8px;min-height:36px;flex-shrink:0}.slot b{font-size:28px;color:var(--player)}.slot-title>span{font-size:18px;overflow-wrap:anywhere;color:#cfb4d4}.join-options{display:flex;flex-direction:column;gap:8px}.join-options>span,.connection{font-size:15px;color:#a88dad}.small{font-size:16px;border:1px solid #775c80;background:#49334f;padding:7px 10px}.social-column{min-height:0;display:grid;grid-template-rows:auto minmax(220px,1fr);gap:16px;min-width:0}.social-column :global(.chat){contain:size;display:flex;flex-direction:column;flex:1;min-height:0;height:auto}.social-column :global(.messages){height:0;min-height:0;flex:1}.room-panel>header,.lobby-columns{flex-shrink:0}.lobby-columns{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-rows:minmax(440px,1fr)}.social-column>.invitation{flex-shrink:0}.social-column :global(.qr svg){width:128px}.social-column :global(.invitation){gap:12px;width:100%}.social-column :global(.address){font-size:16px;padding:10px}.room-panel .start-button{width:100%;font-size:28px;margin:0;padding:12px 20px}.room-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;width:min(920px,100%);flex-shrink:0;align-items:stretch}.room-actions>.secondary{margin:0;padding:12px 20px;font-size:22px;white-space:nowrap}button:disabled{opacity:.4}.room-toggle{position:absolute;right:12px;top:12px;z-index:4;background:#30213fcc;border:1px solid #93729d;padding:8px 16px;font-size:18px;color:#ffe2a4}.invitation{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}.connection-error{font-size:15px;color:#ffb3c9;overflow-wrap:anywhere;max-width:100%;margin:8px 0;text-align:center}.offline{color:#a0f5bc;font-size:24px}
  @media(max-width:650px){.lobby-columns{grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start;gap:12px}.slots{gap:8px}.slot{height:auto;min-height:112px}.slot-title{min-height:28px;margin-bottom:6px}.slot-title>span{font-size:15px}.join-options{gap:5px}.join-options>.small{padding:5px 8px}.slot-actions{min-height:24px}.controllers{gap:8px}.social-column{grid-template-rows:auto 180px;gap:12px}.social-column :global(.chat){flex:none;height:180px}.room-panel{padding:16px}.slot{padding:10px}.invitation :global(.invitation){flex-direction:row;gap:12px;width:100%}.invitation :global(.qr svg){width:104px}.invitation :global(.addresses){flex:1 1 0;width:0}.social-column :global(.chat){min-height:160px}.social-column :global(.messages){min-height:60px}.local-screens.split:not(.four){grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}}
  @media(max-height:650px){.room-panel{gap:12px;padding:16px}h1{font-size:30px}.slot{height:186px;padding:10px}.slot-title{margin-bottom:6px}.social-column :global(.chat){min-height:210px}.social-column :global(.messages){min-height:110px}.room-panel .start-button{padding:10px}.lobby-columns{gap:16px}}

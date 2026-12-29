@@ -48,3 +48,11 @@ test('Ember all-pad selection excludes pads claimed by another local controller'
  const f=fixture();f.config.players[0].gamepad=-1;f.config.players[1].gamepad=1;f.input.sync();f.messages.length=0;f.input.poll([pad(0,[0]),pad(1,[1])]);
  assert.ok(f.messages.some(m=>m.player===0&&m.source==='pad-0-a'));assert.ok(f.messages.some(m=>m.player===1&&m.source==='pad-1-b'));assert.equal(f.messages.some(m=>m.player===0&&m.source.startsWith('pad-1-')),false);
 });
+
+test('local input never accepts a fifth player even with oversized caller profiles',()=>{
+ const players=Array.from({length:6},(_,i)=>({...defaultPlayers()[0],keyboard:null,gamepad:i})),messages=[];
+ const input=createLocalInput(()=>({keyboards:defaultKeyboards(),players}),(player,message)=>messages.push({player,...message}),()=>8);
+ input.poll(Array.from({length:6},(_,i)=>pad(i,[0])));input.press(4,'fifth','a');input.press(5,'sixth','a');input.press(1.5,'fractional','a');
+ assert.deepEqual(messages.filter(m=>m.type==='press').map(m=>m.player),[0,1,2,3]);input.releaseAll();assert.ok(messages.every(m=>m.player>=0&&m.player<4));
+ assert.equal(assignDevice(players,4,'gamepad',7),players);
+});
