@@ -30,11 +30,13 @@ export function arenaLayout(width: number, height: number, status: string, selec
  const fit=Math.min(1,ui/(statMin*3+holdMin+nextMin));
  const statHeight=Math.max(10,Math.floor(statMin*fit))+Math.min(24,Math.floor(spare*.1));
  const holdHeight=Math.max(16,Math.floor(holdMin*fit))+Math.min(60,Math.floor(spare*.18));
- const nextHeight=Math.max(8,ui-statHeight*3-holdHeight);
  const pauseY=margin+headingHeight+gap;
  const stats=Array.from({length:3},(_,i)=>({x:left,y:pauseY+pauseHeight+gap+i*(statHeight+gap),width:side,height:statHeight}));
- const hold={x:left,y:stats[2].y+statHeight+gap,width:side,height:holdHeight};
- const next={x:left,y:hold.y+hold.height+gap,width:side,height:nextHeight};
+ // Keep previews beside the board, separate from the statistics on the left.
+ const previewHeight=opponentPreview?Math.floor(available*.42):available;
+ const rightHoldHeight=Math.min(holdHeight,Math.max(32,Math.floor(previewHeight*.28)));
+ const hold={x:right,y:margin,width:side,height:rightHoldHeight};
+ const next={x:right,y:hold.y+hold.height+gap,width:side,height:Math.max(8,previewHeight-rightHoldHeight-gap)};
  if(opponentPreview){
   const unit=(opponentHeight-2)/opponentRows;
   opponent={x:right+(side-unit*10-2)/2,y:height-margin-opponentHeight,width:unit*10+2,height:opponentHeight};
@@ -68,16 +70,28 @@ export function arenaLayout(width: number, height: number, status: string, selec
  for(const rect of [board,...stats,hold,next,heading,sidebar,notifications,...targets,menu,...(opponent?[opponent]:[])]){rect.x=Math.round(rect.x);rect.y=Math.round(rect.y);rect.width=Math.round(rect.width);rect.height=Math.round(rect.height);}
  return {width,height,compact,landscape,board,stats,hold,next,targets,menu,opponent,opponents:opponent?[opponent]:[],sidebar,heading,dense,rows,notifications,footerY:height};
 }
+/** Local co-op controllers share the board but each needs an individual preview. */
+export function coopPreviewPanels(layout:ArenaLayout,playerIds:readonly number[]){
+ const ids=[...new Set(playerIds)].filter(id=>Number.isInteger(id)&&id>=0&&id<4).slice(0,4);
+ const gap=6,top=layout.hold.y,bottom=layout.next.y+layout.next.height;
+ const height=Math.floor((bottom-top-gap*Math.max(0,ids.length-1))/Math.max(1,ids.length));
+ return ids.map((playerId,i)=>{
+  const x=layout.hold.x,y=top+i*(height+gap),width=layout.hold.width,heading={x,y,width,height:18},bodyY=y+20,bodyHeight=Math.max(1,height-20);
+  if(height<150){const half=Math.floor((width-4)/2);return {playerId,heading,hold:{x,y:bodyY,width:half,height:bodyHeight},next:{x:x+half+4,y:bodyY,width:width-half-4,height:bodyHeight}};}
+  const holdHeight=Math.max(32,Math.floor(bodyHeight*.3));
+  return {playerId,heading,hold:{x,y:bodyY,width,height:holdHeight},next:{x,y:bodyY+holdHeight+4,width,height:bodyHeight-holdHeight-4}};
+ });
+}
 /** Reserve only the right gutter: the local board remains exactly centered. */
 export function opponentPreviewRects(layout:ArenaLayout,count:number,rows:number):Rect[]{
  const total=Math.max(0,Math.min(3,Math.floor(count)));if(!total)return [];
  if(total===1&&layout.opponent)return [layout.opponent];
- const margin=8,gap=8,heading=20,available=layout.height-margin*2,side=layout.sidebar.width;
+ const margin=8,gap=8,heading=20,startY=layout.next.y+layout.next.height+gap,available=Math.max(1,layout.height-margin-startY),side=layout.sidebar.width;
  const unit=Math.max(1,Math.floor(Math.min((side-4)/10,((available-gap*(total-1))/total-heading-2)/rows)));
  // Wide viewports have room beyond the HUD-width gutter. Use two rows instead of tiny tall stacks.
  const right=layout.board.x+layout.board.width+6,rightWidth=layout.width-margin-right;
  const gridUnit=Math.max(1,Math.floor(Math.min(((rightWidth-gap)/2-2)/10,((available-gap)/2-heading-2)/rows)));
- if(total===3&&gridUnit>unit){
+ if(total===3&&(gridUnit>unit||(total*(unit*rows+2+heading)+gap*(total-1)>available&&rightWidth>=32))){
   const width=gridUnit*10+2,height=gridUnit*rows+2,slotWidth=(rightWidth-gap)/2;
   const top=layout.height-margin-(2*(height+heading)+gap);
   return Array.from({length:3},(_,i)=>({x:Math.round(i===2?right+(rightWidth-width)/2:right+(i%2)*(slotWidth+gap)+(slotWidth-width)/2),y:Math.round(top+heading+Math.floor(i/2)*(height+heading+gap)),width,height}));

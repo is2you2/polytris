@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {arenaLayout,opponentPreviewRects} from '../src/lib/services/canvas-layout.ts';
+import {arenaLayout,opponentPreviewRects,coopPreviewPanels} from '../src/lib/services/canvas-layout.ts';
 import {renderArena} from '../src/lib/services/canvas-renderer.ts';
 import {renderChatOverlay,wrapChatText,CHAT_OVERLAY_MS} from '../src/lib/services/canvas-chat.ts';
 import {newGame} from '../src/lib/services/game-rules.ts';
@@ -8,8 +8,8 @@ const overlap=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.h
 function context(){const labels=[],paints=[],transforms=[],target={globalAlpha:1};const ctx=new Proxy(target,{get(t,key){if(key==='fillText')return value=>labels.push(value);if(key==='fillRect')return (...r)=>paints.push({r,alpha:t.globalAlpha});if(key==='setTransform')return (...values)=>transforms.push(values);if(key==='createLinearGradient'||key==='createRadialGradient')return ()=>({addColorStop(){}});return t[key]??(()=>{});},set(t,key,v){t[key]=v;return true;}});return {ctx,labels,paints,transforms};}
 test('one to three opponent boards fit the right gutter without moving the centered local board',()=>{
  for(const [w,h] of [[960,540],[640,360],[480,270],[270,480],[220,480],[390,844],[844,390],[200,300]])for(const rows of [24,28,32])for(let count=1;count<=3;count++){
-  const l=arenaLayout(w,h,'running',undefined,false,true,rows,rows),rects=opponentPreviewRects(l,count,rows);assert.equal(rects.length,count);assert.equal(l.board.x+l.board.width/2,w/2);
-  for(let i=0;i<rects.length;i++){const r=rects[i];assert.ok(r.x>=0&&r.y>=20&&r.x+r.width<=w&&r.y+r.height<=h);assert.ok(!overlap(r,l.board));for(let j=i+1;j<rects.length;j++)assert.ok(!overlap({...r,y:r.y-20,height:r.height+20},{...rects[j],y:rects[j].y-20,height:rects[j].height+20}));}
+  const l=arenaLayout(w,h,'running',undefined,false,true,rows,rows),rects=opponentPreviewRects(l,count,rows);assert.equal(rects.length,count);assert.equal(l.board.x+l.board.width/2,w/2);assert.ok(l.hold.x>=l.board.x+l.board.width);assert.ok(l.next.x>=l.board.x+l.board.width);
+  for(let i=0;i<rects.length;i++){const r=rects[i];assert.ok(r.x>=0&&r.y>=20&&r.x+r.width<=w&&r.y+r.height<=h);assert.ok(!overlap(r,l.board));assert.ok(!overlap({...r,y:r.y-20,height:r.height+20},l.hold));assert.ok(!overlap({...r,y:r.y-20,height:r.height+20},l.next),JSON.stringify({w,h,rows,count,r,next:l.next}));for(let j=i+1;j<rects.length;j++)assert.ok(!overlap({...r,y:r.y-20,height:r.height+20},{...rects[j],y:rects[j].y-20,height:rects[j].height+20}));}
  }
 });
 test('human network views contain all three opponent labels and temporary chat in the stream',()=>{
@@ -39,4 +39,17 @@ test('320-edge streams retain complete pause, result and paged block-selection m
 test('co-op draws only the observed player hold/next, without other controller previews',()=>{
  const {ctx,labels}=context(),state=newGame({mode:'coop',seed:2,rows:24});renderArena(ctx,960,540,{state,mode:'coop',localVersus:true,humanPlayers:true,playerId:0,playerCount:2,bestScore:0,ghost:false,menuIndex:0,coopPlayers:[0,1].map(playerId=>({playerId,state,waiting:false,ghostY:10}))});
  assert.equal(labels.filter(s=>/^(H|HOLD)$/.test(s)).length,1,JSON.stringify(labels));assert.equal(labels.filter(s=>/^(N|NEXT)$/.test(s)).length,1);assert.ok(labels.includes('P2'));
+});
+
+test('shared local co-op exposes a hold and next panel for each local controller only',()=>{
+ const state=newGame({mode:'coop',seed:2,rows:24});
+ for(const ids of [[0,1],[0,2,3],[0,1,2,3]]){
+  const {ctx,labels}=context();const layout=renderArena(ctx,960,540,{state,mode:'coop',localCoopPlayers:ids,localVersus:true,humanPlayers:true,playerId:0,playerCount:4,bestScore:0,ghost:false,menuIndex:0,coopPlayers:[0,1,2,3].map(playerId=>({playerId,state:{...state,held:state.next[playerId%state.next.length]},waiting:false,ghostY:10}))});
+  assert.equal(labels.filter(s=>/^(H|HOLD)$/.test(s)).length,ids.length);assert.equal(labels.filter(s=>/^(N|NEXT)$/.test(s)).length,ids.length);
+  const panels=coopPreviewPanels(layout,ids);for(const panel of panels)for(const rect of [panel.heading,panel.hold,panel.next]){assert.ok(rect.width>0&&rect.height>0);assert.ok(!overlap(rect,layout.board));assert.ok(rect.x>=0&&rect.x+rect.width<=layout.width&&rect.y>=0&&rect.y+rect.height<=layout.height);}
+ }
+ for(const [width,height] of [[960,540],[540,960],[640,360],[360,640],[480,270]])for(const ids of [[0,1],[0,1,2],[0,1,2,3]]){
+  const layout=arenaLayout(width,height,'running',undefined,false,false,32,32,ids.length*6),panels=coopPreviewPanels(layout,ids),rects=panels.flatMap(p=>[p.heading,p.hold,p.next]);
+  for(let i=0;i<rects.length;i++){assert.ok(rects[i].width>0&&rects[i].height>0);assert.ok(rects[i].y+rects[i].height<=height);for(let j=i+1;j<rects.length;j++)assert.ok(!overlap(rects[i],rects[j]));}
+ }
 });

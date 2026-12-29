@@ -8,7 +8,7 @@ import { renderAttackNotice } from './canvas-attack.ts';
 import type { AttackEffect } from './attack-effects.ts';
 import { pixelText, pixelPolygon, pixelEllipse } from './pixel-art.ts';
 import { gameDifficulty, dimensions, ghostY, previewQueue, type GameState, type Shape } from './game-rules.ts';
-import { arenaLayout, opponentPreviewRects, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
+import { arenaLayout, opponentPreviewRects, coopPreviewPanels, type Rect, type HitTarget, type ArenaLayout } from './canvas-layout.ts';
 import { renderChatOverlay, type ChatOverlayMessage } from './canvas-chat.ts';
 import { renderClearEffects, renderClearNotice, effectShake } from './canvas-effects.ts';
 import { partyBackdrop, partyBurst } from './party-art.ts';
@@ -16,6 +16,7 @@ import type { ClearEffect } from './game-effects.ts';
 import { dropFootprint, type RotationMotion, type DropMotion } from './piece-motion.ts';
 export type CanvasView = {
  lobby?:LobbyView;
+ localCoopPlayers?:number[];
  coopPlayers?:{playerId:number;state:GameState;waiting:boolean;ghostY:number;rotation?:RotationMotion|null}[];
  menuProgress?:number;eliminated?:boolean;menuBlocked?:boolean;humanPlayers?:boolean;
  opponents?:{playerId:number;name?:string;state:GameState;result?:CanvasView['result']}[];chat?:ChatOverlayMessage[];
@@ -154,17 +155,9 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
  if(slots.pressure){const r={...slots.pressure,x:slots.pressure.x+slots.pressure.width-Math.min(44,slots.pressure.width),width:Math.min(44,slots.pressure.width)};renderAttackPressure(ctx,b,view.pressure,r,notificationOpacity(r,b,s));}
  if(slots.attack)renderAttackNotice(ctx,b,view.attack,view.playerId,Boolean(view.localVersus&&!view.humanPlayers),Boolean(view.reducedMotion),slots.attack,notificationOpacity(slots.attack,b,s));
  if(slots.combo)renderClearNotice(ctx,slots.combo,view.effects??[],Boolean(view.reducedMotion),notificationOpacity(slots.combo,b,s),diff.level);
- box(ctx,l.hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,l.sidebar.width<58?'H':'HOLD',l.hold.x+6,l.hold.y+(l.hold.height<40?2:9));
- if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:l.hold.x+6,y:l.hold.y+(l.hold.height<40?18:22),width:l.hold.width-12,height:Math.max(1,l.hold.height-(l.hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',l.hold.x+l.hold.width/2,l.hold.y+Math.max(18,(l.hold.height-20)/2),20,'#5d748b','center');
- box(ctx,l.next,'#2c203b88',s.incoming.length?'#ff5378':'#6b4f70');label(ctx,l.sidebar.width<58?'N':'NEXT',l.next.x+8,l.next.y+9);
- const previews=l.next.height<34?[]:previewQueue(s).slice(0,l.next.height<80?1:l.next.height<150?2:3),row=previews.length?(l.next.height-26)/previews.length:0;
- previews.forEach((shape,i)=>{
-  const showCount=row>=36;
-  ctx.globalAlpha=i===0?1:.55;
-  preview(ctx,shape,{x:l.next.x+6,y:l.next.y+25+i*row,width:l.next.width-12,height:Math.max(1,row-(showCount?18:4))});
-  if(showCount)text(ctx,`${shape.garbage?'! ':''}${shape.cells.length}칸`,l.next.x+l.next.width/2,l.next.y+25+(i+1)*row-14,14,shape.garbage?'#ff92a6':'#c0a5ca','center');
- });ctx.globalAlpha=1;
- if(s.incoming.length)text(ctx,l.next.width<76?'!':`!${s.incoming.length}`,l.next.x+l.next.width-5,l.next.y+9,14,'#ff92a6','right');
+ const localPreviews=view.mode==='coop'&&view.localCoopPlayers&&view.localCoopPlayers.length>1?coopPreviewPanels(l,view.localCoopPlayers):[];
+ if(localPreviews.length){for(const panel of localPreviews){const player=view.coopPlayers?.find(player=>player.playerId===panel.playerId);if(!player)continue;text(ctx,`P${panel.playerId+1}`,panel.heading.x+panel.heading.width/2,panel.heading.y,14,coopPlayerColor(panel.playerId),'center',800);renderPreviews(ctx,player.state,panel.hold,panel.next);}}
+ else renderPreviews(ctx,s,l.hold,l.next);
 
  if(view.miniOpponent)renderMiniOpponent(ctx,l,view.miniOpponent,view.result);
  opponents.forEach((other,i)=>renderMiniOpponent(ctx,l,other.state,other.result,l.opponents[i],other.name??`P${other.playerId+1}`,true));
@@ -208,6 +201,20 @@ function renderArenaContent(ctx:CanvasRenderingContext2D,width:number,height:num
   ctx.restore();
  }
  return l;
+}
+function renderPreviews(ctx:CanvasRenderingContext2D,s:GameState,hold:Rect,next:Rect){
+ box(ctx,hold,'#2c203b88',s.holdUsed?'#806087':'#6b4f70');label(ctx,hold.width<76?'H':'HOLD',hold.x+6,hold.y+(hold.height<40?2:9));
+ if(s.held){ctx.globalAlpha=s.holdUsed?.5:1;preview(ctx,s.held,{x:hold.x+6,y:hold.y+(hold.height<40?18:22),width:hold.width-12,height:Math.max(1,hold.height-(hold.height<40?22:26))});ctx.globalAlpha=1;}else text(ctx,'＋',hold.x+hold.width/2,hold.y+Math.max(18,(hold.height-20)/2),20,'#5d748b','center');
+ box(ctx,next,'#2c203b88',s.incoming.length?'#ff5378':'#6b4f70');label(ctx,next.width<76?'N':'NEXT',next.x+8,next.y+9);
+ const previews=next.height<34?[]:previewQueue(s).slice(0,next.height<80?1:next.height<150?2:3),row=previews.length?(next.height-26)/previews.length:0;
+ previews.forEach((shape,i)=>{
+  const showCount=row>=36;
+  ctx.globalAlpha=i===0?1:.55;
+  preview(ctx,shape,{x:next.x+6,y:next.y+25+i*row,width:next.width-12,height:Math.max(1,row-(showCount?18:4))});
+  if(showCount)text(ctx,`${shape.garbage?'! ':''}${shape.cells.length}칸`,next.x+next.width/2,next.y+25+(i+1)*row-14,14,shape.garbage?'#ff92a6':'#c0a5ca','center');
+ });ctx.globalAlpha=1;
+ if(s.incoming.length)text(ctx,next.width<76?'!':`!${s.incoming.length}`,next.x+next.width-5,next.y+9,14,'#ff92a6','right');
+
 }
 function renderWaiting(ctx:CanvasRenderingContext2D,l:ArenaLayout,view:CanvasView):ArenaLayout{
  const cx=l.width/2;label(ctx,`PLAYER ${view.playerId+1} / ${view.playerCount}`,28,64);
