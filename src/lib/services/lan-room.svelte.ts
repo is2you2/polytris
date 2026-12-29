@@ -1,4 +1,4 @@
-import { EmberSocket } from './ember-socket.ts';
+import { EmberSocket,EmberGuestSocket } from './ember-socket.ts';
 export type RoomMatch={id:string;seed:number;sequenceVersion:number;startedAt:string;playerIds:number[]};
 export type Room={roomId:string;mode:'versus'|'coop';playerCount:number;hostConnected:boolean;match:RoomMatch|null;slots:{playerId:number;connected:boolean;generation:number;owner:'local'|'remote'|'computer'|null;botLevel?:import('./bot-planner.ts').BotLevel}[];joinUrls:string[]};
 export type Network={port:number;clientPort:number;addresses:{interface:string;address:string;family:string;origin:string;clientOrigin:string;wsUrl:string}[];local:{origin:string;clientOrigin:string;wsUrl:string}};
@@ -11,7 +11,7 @@ export function createLanRoom(){
  let room=$state<Room|null>(null),network=$state<Network|null>(null),connected=$state(false),error=$state(''),playerId=$state(0),generation=$state(0);
  let chat=$state<{from:number;text:string;timestamp:string}[]>([]),peers=$state<Record<number,string>>({});
  let rtcConfiguration:RTCConfiguration={iceServers:[]};
- let socket:WebSocket|EmberSocket|undefined,epoch=0,serial=0;
+ let socket:WebSocket|EmberSocket|EmberGuestSocket|undefined,epoch=0,serial=0;
  const requests=new Map<string,{resolve:(value:{playerId:number;generation:number})=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
  function cancelRequests(){for(const request of requests.values()){clearTimeout(request.timer);request.reject(new Error('서버 연결이 종료되었습니다'));}requests.clear();}
  function request(type:string,values:Record<string,unknown>={}){return new Promise<{playerId:number;generation:number}>((resolve,reject)=>{
@@ -24,9 +24,9 @@ export function createLanRoom(){
  function leave(){cancelRequests();epoch++;const previous=socket;socket=undefined;connected=false;room=null;peers={};chat=[];if(previous){if(previous.readyState===WebSocket.OPEN)previous.send(JSON.stringify({type:'leave'}));previous.close();}emit({type:'closed'});}
  async function connect(id:string,role:'host'|'participant',hostToken?:string,viewport?:{width:number;height:number;pixelRatio?:number},embedded?:{mode:'versus'|'coop';count:number}){
   const version=epoch,url=new URL('/ws',location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';
-  const ws=embedded?new EmberSocket(id,embedded.mode,embedded.count):new WebSocket(url);socket=ws;
+  const ws=embedded?new EmberSocket(id,embedded.mode,embedded.count):role==='participant'&&window.parent!==window&&new URL(location.href).searchParams.has('polytrisParticipant')?new EmberGuestSocket():new WebSocket(url);socket=ws;
   await new Promise<void>((resolve,reject)=>{
-   let joined=false;const timeout=setTimeout(()=>{ws.close();reject(new Error('서버 연결 시간이 초과되었습니다'));},embedded?30000:8000);
+   let joined=false;const timeout=setTimeout(()=>{ws.close();reject(new Error('서버 연결 시간이 초과되었습니다'));},ws instanceof EmberSocket||ws instanceof EmberGuestSocket?30000:8000);
    ws.onopen=()=>{if(version!==epoch){ws.close();return;}send({type:'join',roomId:id,role,hostToken,viewport});};
    ws.onmessage=(event:{data:string})=>{
     if(version!==epoch)return;
@@ -37,6 +37,7 @@ export function createLanRoom(){
     if(value.type==='joined'){joined=true;clearTimeout(timeout);connected=true;room=value.room;playerId=value.playerId;generation=value.generation;resolve();}
     if(value.type==='room-state')room=value.room;
     if(value.type==='match-start'&&room)room={...room,match:value.match};
+    if(value.type==='chat'&&ws instanceof EmberGuestSocket)ws.publishChat(value);
     if(value.type==='chat')chat=[...chat.slice(-49),{from:value.from,text:value.text,timestamp:value.timestamp}];
     if(value.type==='room-closed')error='호스트가 방을 닫았습니다';
     emit(value);
@@ -45,7 +46,7 @@ export function createLanRoom(){
    ws.onclose=()=>{clearTimeout(timeout);if(!joined)reject(new Error(error||'서버 연결이 종료되었습니다'));if(version===epoch){cancelRequests();connected=false;peers={};if(joined&&!error)error='서버 연결이 종료되었습니다';emit({type:'closed'});}};
   });
  }
- return {get managedChat(){return connected&&socket instanceof EmberSocket;},openChat(){if(socket instanceof EmberSocket){socket.openChat();return true;}return false;},get rtcConfiguration(){return rtcConfiguration;},
+ return {get managedChat(){return connected&&(socket instanceof EmberSocket||socket instanceof EmberGuestSocket);},openChat(){if(socket instanceof EmberSocket||socket instanceof EmberGuestSocket){socket.openChat();return true;}return false;},get rtcConfiguration(){return rtcConfiguration;},
   get room(){return room;},get network(){return network;},get connected(){return connected;},get error(){return error;},get playerId(){return playerId;},get generation(){return generation;},get chats(){return chat;},get peers(){return peers;},
   setPeer(id:number,state:string){peers={...peers,[id]:state};},
   onEvent(listener:(event:RoomEvent)=>void){listeners.add(listener);return ()=>listeners.delete(listener);},

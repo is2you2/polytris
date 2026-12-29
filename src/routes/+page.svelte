@@ -15,7 +15,7 @@
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import LeaderboardScreen from '#lib/components/LeaderboardScreen.svelte';
 	import OptionsScreen from '#lib/components/OptionsScreen.svelte';
-	import RemotePlayer from '#lib/components/RemotePlayer.svelte';
+	import RemotePlayer from '#lib/components/StatePlayer.svelte';
  import { createLanRoom, roomFromUrl } from '#lib/services/lan-room.svelte.js';
 	import { createGameAudio } from '#lib/services/game-audio.js';
 	import { createApp } from '#lib/services/app.svelte.js';
